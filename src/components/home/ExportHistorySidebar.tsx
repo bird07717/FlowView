@@ -2,21 +2,23 @@
 
 import { useMemo, useState } from "react";
 import {
+  Activity,
+  AlertTriangle,
   CheckCircle2,
   Copy,
   Download,
-  Eye,
   FileText,
   FileType2,
   MessageSquareText,
   RotateCcw,
-  Settings,
-  AlertTriangle,
-  Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,6 +30,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { FlowViewLogo } from "@/components/brand/FlowViewLogo";
 import { cn } from "@/lib/utils";
 import { getRoleMeta } from "@/lib/role-meta";
 import type { ExportHistoryItem } from "@/types/flowview";
@@ -65,16 +68,21 @@ export function ExportHistorySidebar({
     return items.filter((item) => item.format === filter);
   }, [items, filter]);
 
-  const handleCopyText = async (item: ExportHistoryItem) => {
+  const handleCopyText = async (
+    e: React.MouseEvent,
+    item: ExportHistoryItem
+  ) => {
+    e.stopPropagation();
     try {
       await navigator.clipboard.writeText(item.snapshotText);
       toast.success("已复制微信排版快照至剪贴板");
     } catch {
-      toast.error("剪贴板写入失败，请点击「查看」手动复制");
+      toast.error("剪贴板写入失败，请点击条目查看并手动复制");
     }
   };
 
-  const handleRedownloadHint = (item: ExportHistoryItem) => {
+  const handleRedownload = (e: React.MouseEvent, item: ExportHistoryItem) => {
+    e.stopPropagation();
     if (onRedownloadItem) {
       onRedownloadItem(item);
       return;
@@ -84,47 +92,40 @@ export function ExportHistorySidebar({
 
   return (
     <aside className="flex h-full w-full shrink-0 flex-col border-r border-[#E2E8F0] bg-[#F8FAFC] lg:w-[272px]">
-      {/* Brand header */}
-      <div className="flex items-center justify-between border-b border-[#E2E8F0] bg-white px-4 py-3.5">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-[#3B82F6] via-[#4F46E5] to-[#7C3AED] text-white shadow-sm">
-            <Sparkles className="h-4 w-4 text-white" />
+      {/* Brand header — clean, no draft MVP pill */}
+      <div className="flex items-center gap-2.5 border-b border-[#E2E8F0]/80 bg-white px-4 py-3.5">
+        <FlowViewLogo size="md" />
+        <div className="min-w-0 leading-tight">
+          <div className="text-[15.5px] font-bold tracking-tight text-[#0F172A]">
+            FlowView
           </div>
-          <div className="leading-tight">
-            <div className="text-[15px] font-semibold tracking-tight text-[#0F172A]">
-              FlowView
-            </div>
-            <div className="text-[11px] font-medium text-[#64748B]">
-              Multi-View Delivery
-            </div>
+          <div className="text-[11px] font-medium text-[#64748B]">
+            多视角交付台
           </div>
         </div>
-        <span className="rounded-full border border-[#DBEAFE] bg-[#EFF6FF] px-2 py-0.5 text-[10px] font-medium text-[#1D4ED8]">
-          MVP
-        </span>
       </div>
 
-      {/* History header + filter chips */}
-      <div className="px-4 pt-4 pb-3">
-        <div className="mb-2.5 flex items-center justify-between">
-          <h2 className="text-[13px] font-semibold text-[#0F172A]">
+      {/* History header + compact segmented filter */}
+      <div className="px-3.5 pt-4 pb-2.5">
+        <div className="mb-2 flex items-center justify-between px-0.5">
+          <h2 className="text-[12.5px] font-semibold text-[#334155]">
             导出与复制历史
           </h2>
-          <span className="font-mono-tabular rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[11px] font-medium text-[#64748B]">
+          <span className="tabular-nums-sans text-[11px] font-medium text-[#94A3B8]">
             {items.length}
           </span>
         </div>
 
-        <div className="grid grid-cols-4 gap-1 rounded-lg bg-[#E2E8F0]/70 p-0.5">
+        <div className="grid grid-cols-4 gap-0.5 rounded-lg bg-[#E2E8F0]/65 p-0.5">
           {FILTER_OPTIONS.map((opt) => (
             <button
               key={opt.value}
               type="button"
               onClick={() => setFilter(opt.value)}
               className={cn(
-                "rounded-md py-1 text-[11px] font-medium transition-all",
+                "rounded-[6px] py-1 text-[11px] font-medium transition-all",
                 filter === opt.value
-                  ? "bg-white text-[#0F172A] shadow-xs"
+                  ? "bg-white text-[#0F172A] shadow-[0_1px_2px_rgba(15,23,42,0.06)]"
                   : "text-[#64748B] hover:text-[#0F172A]"
               )}
             >
@@ -134,140 +135,140 @@ export function ExportHistorySidebar({
         </div>
       </div>
 
-      {/* History list */}
-      <ScrollArea className="flex-1 px-3">
-        <div className="space-y-2 pb-4">
+      {/* Compact 2-row history items — click anywhere on row to preview snapshot */}
+      <ScrollArea className="flex-1 px-2.5">
+        <div className="space-y-1.5 pb-4">
           {filteredItems.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-3 py-8 text-center">
+            <div className="mx-1 rounded-xl border border-dashed border-[#CBD5E1] bg-white/70 px-3 py-8 text-center">
               <p className="text-[12px] font-medium text-[#64748B]">
-                暂无该类型的导出记录
+                暂无该类型记录
               </p>
               <p className="mt-1 text-[11px] text-[#94A3B8]">
-                导出 PDF / DOCX 或复制微信文本后将自动归档于此
+                导出或复制后自动归档
               </p>
             </div>
           ) : (
             filteredItems.map((item) => {
               const roleMeta = getRoleMeta(item.role);
-              const formatBadge =
+              const fmtMeta =
                 item.format === "pdf"
                   ? {
-                      icon: <FileText className="h-3.5 w-3.5 text-[#DC2626]" />,
+                      icon: <FileText className="h-4 w-4 text-[#DC2626]" />,
+                      bg: "bg-[#FEF2F2] ring-[#FECACA]/60",
                       label: "PDF",
-                      tint: "bg-[#FEF2F2] text-[#DC2626]",
                     }
                   : item.format === "docx"
                     ? {
-                        icon: <FileType2 className="h-3.5 w-3.5 text-[#2563EB]" />,
+                        icon: <FileType2 className="h-4 w-4 text-[#2563EB]" />,
+                        bg: "bg-[#EFF6FF] ring-[#BFDBFE]/60",
                         label: "DOCX",
-                        tint: "bg-[#EFF6FF] text-[#2563EB]",
                       }
                     : {
                         icon: (
-                          <MessageSquareText className="h-3.5 w-3.5 text-[#059669]" />
+                          <MessageSquareText className="h-4 w-4 text-[#059669]" />
                         ),
-                        label: "微信复制",
-                        tint: "bg-[#ECFDF5] text-[#059669]",
+                        bg: "bg-[#ECFDF5] ring-[#A7F3D0]/60",
+                        label: "微信文本",
                       };
 
               return (
                 <div
                   key={item.id}
-                  className="group rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-all hover:border-[#CBD5E1] hover:shadow-xs"
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => onPreviewItem(item)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      onPreviewItem(item);
+                    }
+                  }}
+                  title={`点击查看 ${fmtMeta.label} 快照：${item.projectName}`}
+                  className="group flex cursor-pointer items-center gap-2.5 rounded-xl border border-transparent bg-white/80 px-2.5 py-2.5 transition-all hover:border-[#DBEAFE] hover:bg-white hover:shadow-[0_2px_10px_-4px_rgba(37,99,235,0.12)]"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className={cn(
-                        "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold",
-                        formatBadge.tint
-                      )}
-                    >
-                      {formatBadge.icon}
-                      {formatBadge.label}
-                    </span>
-                    <span className="tabular-nums-sans text-[10.5px] text-[#64748B]">
-                      {item.exportedAt}
-                    </span>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => onPreviewItem(item)}
-                    className="mt-2 block w-full text-left"
+                  {/* Format icon square */}
+                  <div
+                    className={cn(
+                      "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset",
+                      fmtMeta.bg
+                    )}
                   >
-                    <p className="line-clamp-1 text-[13px] font-semibold text-[#0F172A] group-hover:text-[#2563EB]">
-                      {item.projectName}
-                    </p>
-                  </button>
-
-                  <div className="mt-1.5 flex items-center justify-between gap-1.5">
-                    <span
-                      className={cn(
-                        "inline-flex max-w-[148px] items-center gap-1 truncate rounded-full px-2 py-0.5 text-[10px] font-medium",
-                        roleMeta.bgColor,
-                        roleMeta.textColor
-                      )}
-                      title={item.versionName}
-                    >
-                      <span
-                        className={cn(
-                          "h-1.5 w-1.5 shrink-0 rounded-full",
-                          roleMeta.dotColor
-                        )}
-                      />
-                      <span className="truncate">{item.versionName}</span>
-                    </span>
-
-                    {item.compliancePassed ? (
-                      <span
-                        className="inline-flex shrink-0 items-center gap-0.5 text-[10px] font-medium text-[#059669]"
-                        title="合规已脱敏"
-                      >
-                        <CheckCircle2 className="h-3 w-3" />
-                        合规
-                      </span>
-                    ) : (
-                      <span
-                        className="inline-flex shrink-0 items-center gap-0.5 text-[10px] font-medium text-[#D97706]"
-                        title="含风险强制导出"
-                      >
-                        <AlertTriangle className="h-3 w-3" />
-                        强制
-                      </span>
-                    )}
+                    {fmtMeta.icon}
                   </div>
 
-                  <div className="mt-2.5 flex items-center gap-1.5 border-t border-[#F1F5F9] pt-2">
-                    <Button
-                      variant="ghost"
-                      size="xs"
-                      className="h-6 flex-1 justify-center gap-1 rounded-md text-[11px] text-[#334155] hover:bg-[#F1F5F9]"
-                      onClick={() => onPreviewItem(item)}
-                    >
-                      <Eye className="h-3 w-3" />
-                      {item.format === "wechat" ? "查看" : "快照"}
-                    </Button>
-                    {item.format === "wechat" ? (
-                      <Button
-                        variant="ghost"
-                        size="xs"
-                        className="h-6 flex-1 justify-center gap-1 rounded-md text-[11px] text-[#059669] hover:bg-[#ECFDF5] hover:text-[#047857]"
-                        onClick={() => handleCopyText(item)}
-                      >
-                        <Copy className="h-3 w-3" />
-                        再复制
-                      </Button>
-                    ) : (
-                      <Button
-                        variant="ghost"
-                        size="xs"
-                        className="h-6 flex-1 justify-center gap-1 rounded-md text-[11px] text-[#2563EB] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
-                        onClick={() => handleRedownloadHint(item)}
-                      >
-                        <Download className="h-3 w-3" />
-                        重下
-                      </Button>
-                    )}
+                  {/* Two crisp lines */}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="truncate text-[12.5px] font-semibold text-[#0F172A] transition-colors group-hover:text-[#2563EB]">
+                        {item.projectName}
+                      </p>
+                      <span className="tabular-nums-sans shrink-0 text-[10px] text-[#94A3B8]">
+                        {item.exportedAt.replace("今天 ", "")}
+                      </span>
+                    </div>
+
+                    <div className="mt-1 flex items-center justify-between gap-1.5">
+                      <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-[#64748B]">
+                        <span
+                          className={cn(
+                            "h-1.5 w-1.5 shrink-0 rounded-full",
+                            roleMeta.dotColor
+                          )}
+                        />
+                        <span className="truncate">{item.versionName}</span>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span className="inline-flex shrink-0 items-center">
+                              {item.compliancePassed ? (
+                                <CheckCircle2 className="h-3 w-3 text-[#059669]" />
+                              ) : (
+                                <AlertTriangle className="h-3 w-3 text-[#D97706]" />
+                              )}
+                            </span>
+                          </TooltipTrigger>
+                          <TooltipContent side="top" className="text-[11px]">
+                            {item.compliancePassed
+                              ? "合规已脱敏"
+                              : "含风险强制导出"}
+                          </TooltipContent>
+                        </Tooltip>
+                      </div>
+
+                      {/* Subtle single quick-action icon button */}
+                      {item.format === "wechat" ? (
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <button
+                              type="button"
+                              aria-label="再次复制微信文本"
+                              onClick={(e) => void handleCopyText(e, item)}
+                              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[#64748B] transition-colors hover:bg-[#ECFDF5] hover:text-[#059669]"
+                            >
+                              <Copy className="h-3.5 w-3.5" />
+                            </button>
+                          </TooltipTrigger>
+                          <TooltipContent side="top" className="text-[11px]">
+                            再复制
+                          </TooltipContent>
+                        </Tooltip>
+                      ) : (
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <button
+                              type="button"
+                              aria-label={`重新下载 ${fmtMeta.label}`}
+                              onClick={(e) => handleRedownload(e, item)}
+                              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[#64748B] transition-colors hover:bg-[#EFF6FF] hover:text-[#2563EB]"
+                            >
+                              <Download className="h-3.5 w-3.5" />
+                            </button>
+                          </TooltipTrigger>
+                          <TooltipContent side="top" className="text-[11px]">
+                            重下 {fmtMeta.label}
+                          </TooltipContent>
+                        </Tooltip>
+                      )}
+                    </div>
                   </div>
                 </div>
               );
@@ -276,58 +277,57 @@ export function ExportHistorySidebar({
         </div>
       </ScrollArea>
 
-      {/* Bottom utility toolbar */}
-      <div className="border-t border-[#E2E8F0] bg-[#F8FAFC] p-3">
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onOpenApiSettings}
-            className="h-8 flex-1 justify-start gap-1.5 rounded-lg border-[#E2E8F0] bg-white px-2.5 text-[12px] font-medium text-[#334155] hover:bg-[#F1F5F9]"
-          >
-            <Settings className="h-3.5 w-3.5 text-[#64748B]" />
-            <span className="truncate">AI 额度</span>
-            <span
-              className={cn(
-                "ml-auto h-1.5 w-1.5 shrink-0 rounded-full",
-                hasApiKeyConfigured ? "bg-[#059669]" : "bg-[#D97706]"
-              )}
-            />
-          </Button>
+      {/* Seamless lightweight footer utility bar */}
+      <div className="flex items-center justify-between gap-1 border-t border-[#E2E8F0]/80 bg-[#F8FAFC] px-2.5 py-2">
+        <button
+          type="button"
+          onClick={onOpenApiSettings}
+          className="inline-flex h-8 flex-1 items-center gap-2 rounded-lg px-2.5 text-[12px] font-medium text-[#475569] transition-colors hover:bg-white hover:text-[#0F172A] hover:shadow-[0_1px_2px_rgba(15,23,42,0.05)]"
+        >
+          <Activity className="h-3.5 w-3.5 text-[#64748B]" />
+          <span className="truncate">AI 额度</span>
+          <span
+            title={hasApiKeyConfigured ? "DeepSeek Flash 在线" : "本地兜底模式"}
+            className={cn(
+              "ml-auto h-1.5 w-1.5 shrink-0 rounded-full",
+              hasApiKeyConfigured
+                ? "bg-[#10B981] ring-2 ring-[#10B981]/20"
+                : "bg-[#F59E0B] ring-2 ring-[#F59E0B]/20"
+            )}
+          />
+        </button>
 
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8 shrink-0 gap-1 rounded-lg border-[#E2E8F0] bg-white px-2.5 text-[12px] font-medium text-[#64748B] hover:border-[#FECACA] hover:bg-[#FEF2F2] hover:text-[#DC2626]"
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <button
+              type="button"
+              className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2.5 text-[12px] font-medium text-[#64748B] transition-colors hover:bg-[#FEF2F2] hover:text-[#DC2626]"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              重置
+            </button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>重置初始演示数据？</AlertDialogTitle>
+              <AlertDialogDescription>
+                此操作将清空您当前在本地创建、编辑或删除的项目与导览状态，恢复为最初的 3 个标准演示项目与 3 条导出历史记录。
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>取消</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={() => {
+                  onResetDemo();
+                  toast.success("已恢复初始演示数据");
+                }}
+                className="bg-[#DC2626] text-white hover:bg-[#B91C1C]"
               >
-                <RotateCcw className="h-3.5 w-3.5" />
-                重置
-              </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>重置初始演示数据？</AlertDialogTitle>
-                <AlertDialogDescription>
-                  此操作将清空您当前在本地创建、编辑或删除的项目与导览状态，恢复为最初的 3 个标准演示项目与 3 条导出历史记录。
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>取消</AlertDialogCancel>
-                <AlertDialogAction
-                  onClick={() => {
-                    onResetDemo();
-                    toast.success("已恢复初始演示数据");
-                  }}
-                  className="bg-[#DC2626] text-white hover:bg-[#B91C1C]"
-                >
-                  确认重置
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-        </div>
+                确认重置
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </aside>
   );

@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Menu, Sparkles } from "lucide-react";
+import { Menu } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { FlowViewLogo } from "@/components/brand/FlowViewLogo";
 import { ExportHistorySidebar } from "@/components/home/ExportHistorySidebar";
 import { WorkspaceBanner } from "@/components/home/WorkspaceBanner";
 import { ProjectGridRow } from "@/components/home/ProjectGridRow";
@@ -188,8 +189,8 @@ export default function HomePage() {
             >
               <Menu className="h-4.5 w-4.5" />
             </Button>
-            <span className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-[#0F172A]">
-              <Sparkles className="h-4 w-4 text-[#4F46E5]" />
+            <span className="inline-flex items-center gap-2 text-[15px] font-bold tracking-tight text-[#0F172A]">
+              <FlowViewLogo size="sm" />
               FlowView
             </span>
           </div>
