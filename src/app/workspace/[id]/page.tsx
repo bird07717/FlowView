@@ -54,6 +54,14 @@ export default function WorkspacePage() {
   );
 
   const [assistantTab, setAssistantTab] = useState("audit");
+  const [viewMode, setViewMode] = useState<"editor" | "matrix">("editor");
+  const [previewVersionOverrideId, setPreviewVersionOverrideId] = useState<
+    string | null
+  >(null);
+  const [externalSourceTrigger, setExternalSourceTrigger] = useState<{
+    nonce: number;
+    ref?: string;
+  } | null>(null);
   const [highlightedBlockId, setHighlightedBlockId] = useState<string | null>(
     null
   );
@@ -79,10 +87,13 @@ export default function WorkspacePage() {
 
   const locateBlock = useCallback((blockId?: string, label?: string) => {
     if (!blockId) return;
-    const el = document.querySelector(`[data-block-id="${blockId}"]`);
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
+    setViewMode("editor");
+    window.requestAnimationFrame(() => {
+      const el = document.querySelector(`[data-block-id="${blockId}"]`);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    });
     setHighlightedBlockId(blockId);
     setHighlightedLabel(label ?? null);
     if (highlightTimerRef.current) {
@@ -158,6 +169,18 @@ export default function WorkspacePage() {
     const patch = computeAllFixesPatch(activeVersion);
     updateVersion(project.id, activeVersion.id, patch);
     toast.success("已一键脱敏并修复全部待处理风险");
+  };
+
+  const handleFixAllForVersion = (targetVersionId: string) => {
+    const target = project.versions.find((v) => v.id === targetVersionId);
+    if (!target) return;
+    const patch = computeAllFixesPatch(target);
+    updateVersion(project.id, target.id, patch);
+    toast.success(`已一键完成「${target.name}」合规隔离`);
+  };
+
+  const openMaterialsWithRef = (ref?: string) => {
+    setExternalSourceTrigger({ nonce: Date.now(), ref });
   };
 
   const executeExport = async (
@@ -248,16 +271,28 @@ export default function WorkspacePage() {
       />
 
       <main className="mx-auto grid w-full max-w-[1480px] flex-1 grid-cols-1 gap-5 px-4 py-5 sm:px-5 lg:grid-cols-10">
-        {/* Left 70%: Editable Interactive Deliverable Canvas */}
+        {/* Left 70%: Editable Interactive Deliverable Canvas & Multi-View Isolation Matrix */}
         <section className="min-w-0 lg:col-span-7">
           <DeliverableCanvas
+            project={project}
             version={activeVersion}
+            viewMode={viewMode}
+            onChangeViewMode={setViewMode}
+            onSelectVersion={(versionId) =>
+              setActiveVersion(project.id, versionId)
+            }
+            onPreviewVersion={(versionId) => {
+              setPreviewVersionOverrideId(versionId);
+              setSharePreviewOpen(true);
+            }}
+            onFixAllVersion={handleFixAllForVersion}
             highlightedBlockId={highlightedBlockId}
             highlightedLabel={highlightedLabel}
             onPatchVersion={handlePatchVersion}
             onApplyIssueFix={handleApplyIssueFix}
             onUpdateOpportunity={handleUpdateOpportunity}
-            onClickSource={(ref) => toast.info(`原始依据：${ref}`)}
+            onClickSource={(ref) => openMaterialsWithRef(ref)}
+            onOpenMaterials={() => openMaterialsWithRef()}
           />
         </section>
 
@@ -283,6 +318,7 @@ export default function WorkspacePage() {
             onAddChatMessage={(msg) => addChatMessage(project.id, msg)}
             onAppendMaterial={(mat) => appendMaterial(project.id, mat)}
             onResolveGapsById={(ids) => resolveGapsById(project.id, ids)}
+            externalSourceTrigger={externalSourceTrigger}
           />
         </aside>
       </main>
@@ -315,10 +351,21 @@ export default function WorkspacePage() {
       {/* Clean White-Label Share Preview Modal */}
       <SharePreviewModal
         open={sharePreviewOpen}
-        onOpenChange={setSharePreviewOpen}
+        onOpenChange={(next) => {
+          setSharePreviewOpen(next);
+          if (!next) setPreviewVersionOverrideId(null);
+        }}
         project={project}
-        version={activeVersion}
+        version={
+          (previewVersionOverrideId
+            ? project.versions.find((v) => v.id === previewVersionOverrideId)
+            : null) ?? activeVersion
+        }
         onRequestExport={(fmt) => {
+          if (previewVersionOverrideId) {
+            setActiveVersion(project.id, previewVersionOverrideId);
+          }
+          setPreviewVersionOverrideId(null);
           setSharePreviewOpen(false);
           handleRequestExport(fmt);
         }}

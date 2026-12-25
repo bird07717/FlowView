@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Edit3,
+  Layers,
   MapPin,
   Plus,
   Printer,
@@ -18,15 +19,23 @@ import { InspectionVideoBlock } from "@/components/workspace/InspectionVideoBloc
 import { GenericTableBlock } from "@/components/workspace/GenericTableBlock";
 import { QuoteSheetBlock } from "@/components/workspace/QuoteSheetBlock";
 import { InternalDealBlock } from "@/components/workspace/InternalDealBlock";
+import { MultiViewMatrix } from "@/components/workspace/MultiViewMatrix";
 import { cn } from "@/lib/utils";
 import type {
   AuditIssue,
   HiddenOpportunity,
+  Project,
   ProjectVersion,
 } from "@/types/flowview";
 
 interface DeliverableCanvasProps {
+  project: Project;
   version: ProjectVersion;
+  viewMode: "editor" | "matrix";
+  onChangeViewMode: (mode: "editor" | "matrix") => void;
+  onSelectVersion: (versionId: string) => void;
+  onPreviewVersion: (versionId: string) => void;
+  onFixAllVersion: (versionId: string) => void;
   highlightedBlockId: string | null;
   highlightedLabel?: string | null;
   onPatchVersion: (patch: Partial<ProjectVersion>) => void;
@@ -36,16 +45,24 @@ interface DeliverableCanvasProps {
     status: HiddenOpportunity["status"]
   ) => void;
   onClickSource: (sourceRef: string) => void;
+  onOpenMaterials?: () => void;
 }
 
 export function DeliverableCanvas({
+  project,
   version,
+  viewMode,
+  onChangeViewMode,
+  onSelectVersion,
+  onPreviewVersion,
+  onFixAllVersion,
   highlightedBlockId,
   highlightedLabel,
   onPatchVersion,
   onApplyIssueFix,
   onUpdateOpportunity,
   onClickSource,
+  onOpenMaterials,
 }: DeliverableCanvasProps) {
   const [printCheckMode, setPrintCheckMode] = useState(false);
 
@@ -132,69 +149,118 @@ export function DeliverableCanvas({
 
   return (
     <div className="space-y-3">
-      {/* Flat, de-noised fused toolbar */}
+      {/* Flat, de-noised fused toolbar with Single-Editor <-> Multi-View Matrix toggle */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-        <div className="flex items-center gap-1 rounded-lg bg-[#E2E8F0]/60 p-0.5 text-[12px] font-medium">
-          <button
-            type="button"
-            onClick={() => setPrintCheckMode(false)}
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 transition-all",
-              !printCheckMode
-                ? "bg-white text-[#0F172A] shadow-2xs"
-                : "text-[#64748B] hover:text-[#0F172A]"
-            )}
-          >
-            <Edit3 className="h-3.5 w-3.5" />
-            交互编辑
-          </button>
-          <button
-            type="button"
-            onClick={() => setPrintCheckMode(true)}
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 transition-all",
-              printCheckMode
-                ? "bg-white text-[#0F172A] shadow-2xs"
-                : "text-[#64748B] hover:text-[#0F172A]"
-            )}
-          >
-            <Printer className="h-3.5 w-3.5" />
-            A4 打印检查
-            {isOverflowing ? (
-              <span className="h-1.5 w-1.5 rounded-full bg-[#DC2626]" title="竖版宽表将溢出" />
-            ) : null}
-          </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Primary View Switcher: 单页精编 vs 多视角隔离对照 */}
+          <div className="flex items-center gap-1 rounded-lg border border-[#DBEAFE] bg-white p-0.5 text-[12px] font-medium shadow-2xs">
+            <button
+              type="button"
+              onClick={() => onChangeViewMode("editor")}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 transition-all",
+                viewMode === "editor"
+                  ? "bg-[#2563EB] font-semibold text-white shadow-2xs"
+                  : "text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A]"
+              )}
+            >
+              <Edit3 className="h-3.5 w-3.5" />
+              单页精编
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeViewMode("matrix")}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 transition-all",
+                viewMode === "matrix"
+                  ? "bg-gradient-to-r from-[#2563EB] to-[#4F46E5] font-semibold text-white shadow-2xs"
+                  : "text-[#1D4ED8] hover:bg-[#EFF6FF]"
+              )}
+            >
+              <Layers className="h-3.5 w-3.5" />
+              多视角隔离对照
+              <span
+                className={cn(
+                  "tabular-nums-sans rounded-full px-1.5 py-0.2 text-[10px] font-bold",
+                  viewMode === "matrix"
+                    ? "bg-white/20 text-white"
+                    : "bg-[#EFF6FF] text-[#2563EB]"
+                )}
+              >
+                {project.versions.length}
+              </span>
+            </button>
+          </div>
+
+          {/* A4 Print Boundary Check Toggle (only in Single-Page Editor mode) */}
+          {viewMode === "editor" ? (
+            <button
+              type="button"
+              onClick={() => setPrintCheckMode((prev) => !prev)}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[12px] font-medium transition-all",
+                printCheckMode
+                  ? "border-[#93C5FD] bg-[#EFF6FF] text-[#1D4ED8] shadow-2xs"
+                  : "border-[#E2E8F0] bg-white/85 text-[#64748B] hover:text-[#0F172A]"
+              )}
+            >
+              <Printer className="h-3.5 w-3.5" />
+              A4 打印检查
+              {isOverflowing ? (
+                <span
+                  className="h-1.5 w-1.5 rounded-full bg-[#DC2626]"
+                  title="竖版宽表将溢出"
+                />
+              ) : null}
+            </button>
+          ) : null}
         </div>
 
-        <div className="flex items-center rounded-lg border border-[#E2E8F0] bg-white/80 p-0.5 text-[11px] font-medium">
-          <button
-            type="button"
-            onClick={switchToPortrait}
-            className={cn(
-              "rounded-md px-2.5 py-1 transition-colors",
-              version.printOrientation === "portrait"
-                ? "bg-[#F1F5F9] text-[#0F172A]"
-                : "text-[#64748B] hover:text-[#0F172A]"
-            )}
-          >
-            A4 纵向
-          </button>
-          <button
-            type="button"
-            onClick={switchToLandscape}
-            className={cn(
-              "rounded-md px-2.5 py-1 transition-colors",
-              version.printOrientation === "landscape"
-                ? "bg-[#ECFDF5] font-semibold text-[#047857]"
-                : "text-[#64748B] hover:text-[#0F172A]"
-            )}
-          >
-            A4 横向防截断
-          </button>
-        </div>
+        {viewMode === "editor" ? (
+          <div className="flex items-center rounded-lg border border-[#E2E8F0] bg-white/80 p-0.5 text-[11px] font-medium">
+            <button
+              type="button"
+              onClick={switchToPortrait}
+              className={cn(
+                "rounded-md px-2.5 py-1 transition-colors",
+                version.printOrientation === "portrait"
+                  ? "bg-[#F1F5F9] text-[#0F172A]"
+                  : "text-[#64748B] hover:text-[#0F172A]"
+              )}
+            >
+              A4 纵向
+            </button>
+            <button
+              type="button"
+              onClick={switchToLandscape}
+              className={cn(
+                "rounded-md px-2.5 py-1 transition-colors",
+                version.printOrientation === "landscape"
+                  ? "bg-[#ECFDF5] font-semibold text-[#047857]"
+                  : "text-[#64748B] hover:text-[#0F172A]"
+              )}
+            >
+              A4 横向防截断
+            </button>
+          </div>
+        ) : null}
       </div>
 
-      {/* Print Guard Alert Strip */}
+      {viewMode === "matrix" ? (
+        <MultiViewMatrix
+          project={project}
+          activeVersionId={version.id}
+          onEnterEditVersion={(versionId) => {
+            onSelectVersion(versionId);
+            onChangeViewMode("editor");
+          }}
+          onPreviewVersion={onPreviewVersion}
+          onFixAllVersion={onFixAllVersion}
+          onOpenMaterials={onOpenMaterials}
+        />
+      ) : (
+        <>
+          {/* Print Guard Alert Strip */}
       {printCheckMode ? (
         isOverflowing ? (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-2.5 text-[12px] text-[#991B1B]">
@@ -505,6 +571,8 @@ export function DeliverableCanvas({
           </div>
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 }

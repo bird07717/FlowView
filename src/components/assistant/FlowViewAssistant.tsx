@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   MessageSquarePlus,
   Paperclip,
@@ -43,6 +43,7 @@ interface FlowViewAssistantProps {
   onAddChatMessage: (msg: ChatMessage) => void;
   onAppendMaterial: (material: SourceMaterial) => void;
   onResolveGapsById: (ids: string[]) => void;
+  externalSourceTrigger?: { nonce: number; ref?: string } | null;
 }
 
 function nowTime(): string {
@@ -68,6 +69,7 @@ export function FlowViewAssistant({
   onAddChatMessage,
   onAppendMaterial,
   onResolveGapsById,
+  externalSourceTrigger,
 }: FlowViewAssistantProps) {
   const [engine, setEngine] = useState<"deepseek" | "local_fallback" | null>(
     null
@@ -87,6 +89,12 @@ export function FlowViewAssistant({
     setHighlightRef(ref ?? null);
     setMaterialsOpen(true);
   };
+
+  useEffect(() => {
+    if (!externalSourceTrigger) return;
+    setHighlightRef(externalSourceTrigger.ref ?? null);
+    setMaterialsOpen(true);
+  }, [externalSourceTrigger]);
 
   const handleRunAudit = async (overrideVersion?: ProjectVersion) => {
     const targetVersion = overrideVersion ?? version;
