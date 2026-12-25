@@ -23,7 +23,7 @@ import type { ExportHistoryItem } from "@/types/flowview";
 function HomeSkeleton() {
   return (
     <div className="flex min-h-screen bg-[#F8FAFC]">
-      <div className="hidden w-[272px] shrink-0 border-r border-[#E2E8F0] bg-[#F8FAFC] p-4 lg:block">
+      <div className="hidden w-[280px] shrink-0 border-r border-[#E2E8F0] bg-[#F8FAFC] p-4 lg:block">
         <div className="h-9 w-36 animate-pulse rounded-lg bg-white" />
         <div className="mt-6 space-y-3">
           <div className="h-24 animate-pulse rounded-xl bg-white" />

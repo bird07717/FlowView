@@ -181,3 +181,10 @@
 .flowview-beacon-in {
   animation: flowview-beacon-in 0.22s ease-out forwards;
 }
+
+/* 修复 Radix ScrollArea 内联 display:table 导致长文本撑破 flex-1/truncate 并遮挡右侧元素 */
+[data-slot="scroll-area-viewport"] > div {
+  display: block !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}

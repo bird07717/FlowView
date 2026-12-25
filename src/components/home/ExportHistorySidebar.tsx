@@ -13,7 +13,6 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { toast } from "sonner";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Tooltip,
   TooltipContent,
@@ -91,7 +90,7 @@ export function ExportHistorySidebar({
   };
 
   return (
-    <aside className="flex h-full w-full shrink-0 flex-col border-r border-[#E2E8F0] bg-[#F8FAFC] lg:w-[272px]">
+    <aside className="flex h-full w-full shrink-0 flex-col overflow-hidden border-r border-[#E2E8F0] bg-[#F8FAFC] lg:w-[280px]">
       {/* Brand header — clean, no draft MVP pill */}
       <div className="flex items-center gap-2.5 border-b border-[#E2E8F0]/80 bg-white px-4 py-3.5">
         <FlowViewLogo size="md" />
@@ -136,7 +135,7 @@ export function ExportHistorySidebar({
       </div>
 
       {/* Compact 2-row history items — click anywhere on row to preview snapshot */}
-      <ScrollArea className="flex-1 px-2.5">
+      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-2.5">
         <div className="space-y-1.5 pb-4">
           {filteredItems.length === 0 ? (
             <div className="mx-1 rounded-xl border border-dashed border-[#CBD5E1] bg-white/70 px-3 py-8 text-center">
@@ -184,7 +183,7 @@ export function ExportHistorySidebar({
                     }
                   }}
                   title={`点击查看 ${fmtMeta.label} 快照：${item.projectName}`}
-                  className="group flex cursor-pointer items-center gap-2.5 rounded-xl border border-transparent bg-white/80 px-2.5 py-2.5 transition-all hover:border-[#DBEAFE] hover:bg-white hover:shadow-[0_2px_10px_-4px_rgba(37,99,235,0.12)]"
+                  className="group flex w-full max-w-full cursor-pointer items-center gap-2.5 overflow-hidden rounded-xl border border-transparent bg-white/80 px-2.5 py-2.5 transition-all hover:border-[#DBEAFE] hover:bg-white hover:shadow-[0_2px_10px_-4px_rgba(37,99,235,0.12)]"
                 >
                   {/* Format icon square */}
                   <div
@@ -275,7 +274,7 @@ export function ExportHistorySidebar({
             })
           )}
         </div>
-      </ScrollArea>
+      </div>
 
       {/* Seamless lightweight footer utility bar */}
       <div className="flex items-center justify-between gap-1 border-t border-[#E2E8F0]/80 bg-[#F8FAFC] px-2.5 py-2">
