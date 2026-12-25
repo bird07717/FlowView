@@ -6,25 +6,47 @@ import {
   type CreateProjectDraftInput,
 } from "@/lib/local-parse-fallback";
 import { checkAndConsumeRateLimit, clampInputText } from "@/lib/rate-limit";
-import type { GuardrailRule, Project, ProjectVersion } from "@/types/flowview";
+import type {
+  GuardrailRule,
+  Project,
+  ProjectVersion,
+  VersionRippleAction,
+} from "@/types/flowview";
 
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 
-const APPEND_SYSTEM_PROMPT = `你是 FlowView 的增量物料解析引擎。用户为已有项目追加了一段新消息/聊天记录/反馈。
-请提取：
-1. newRules：新出现的红线禁忌（如“千万别提南渡桥”）。
-2. newGaps：新发现的未确认缺口（如有）。
-3. resolvedGapIds：传入的 gaps 中被本次新消息明确解决/确认的缺口 id 列表。
-4. suggestedPatch：若新消息明确要求修改当前版本（如补入确认的配件单价、清理禁提词、或反馈打印最右列丢列需改 printOrientation:"landscape"），给出局部补丁。
+const APPEND_SYSTEM_PROMPT = `你是 FlowView 的跨视角增量物料分发引擎。用户为已有项目录入了一段新的补充信息/客户反馈/内部确认结果。
+该项目下同时存在多个不同受众视角版本（如 client 业主白标版、partner 渠道报价版、internal 内部推进版）。
+请严格遵守各版本的角色与信息隔离边界（例如：渠道报价/内部底价绝不能写入业主白标版；业主的禁提词红线应挂到业主版；待定报价补齐应写入渠道报价版的 quoteItems；内部底价或商机进展应写入内部版的 internalDealBoard 或 sections），为每个版本规划联动分发动作（versionDispatches）。
+同时提取：
+- resolvedGapIds：existingGaps 中被本次新信息明确解决的缺口 id 列表；
+- newGaps：新出现的未决疑问缺口（如有）。
+
 必须仅返回合法 JSON 对象：
 {
-  "summary": "简明变更摘要",
-  "newRules": [{ "label": "短名", "type": "custom_semantic", "description": "规则描述", "keywords": ["禁词"], "sourceRef": "追加物料" }],
-  "newGaps": [{ "text": "缺口描述", "sourceRef": "追加物料" }],
+  "summary": "跨视角分发总摘要",
   "resolvedGapIds": ["gap-id"],
-  "suggestedPatch": { ...可选局部字段... },
-  "suggestedPatchDescription": "建议修改说明"
+  "newGaps": [{ "text": "新缺口描述", "sourceRef": "追加补充内容" }],
+  "versionDispatches": [
+    {
+      "versionId": "必须与输入 versions 中的 id 完全一致",
+      "impacted": true,
+      "actionBadge": "4~7字短标签，如 新增红线拦截 / 补齐挂起报价槽 / 更新内部商机 / 版式防截断修复 / 敏感报价已隔离",
+      "changeSummary": "一句话讲清对该版本的具体修改或隔离原因",
+      "newRules": [
+        { "label": "规则短名", "type": "custom_semantic", "description": "规则说明", "keywords": ["禁词"] }
+      ],
+      "patch": {
+        "docHeaderBrand": "可选新页眉",
+        "introText": "可选新导语",
+        "footerNote": "可选新页脚",
+        "printOrientation": "portrait 或 landscape（仅需改版式时传）",
+        "quoteItems": "可选完整更新后的 quoteItems 数组（仅当该版本原本有 quoteItems 且需补入单价/配件时传）",
+        "internalDealBoard": "可选完整更新后的 internalDealBoard 对象（仅当该版本原本有 internalDealBoard 且需更新核价/商机时传）"
+      }
+    }
+  ]
 }`;
 
 const CREATE_SYSTEM_PROMPT = `你是 FlowView 的项目初始化解析引擎。根据项目名称、各受众版本配置（名称/角色/注意事项）以及导入的原始文本物料，为每个版本生成专业、克制、符合角色边界的交付文档初稿（docHeaderBrand, docTitle, docSubtitle, introText, sections, footerNote）以及项目全局缺口 gaps。
@@ -58,9 +80,8 @@ export async function POST(req: Request) {
   if (!rateLimit.allowed) {
     if (mode === "append") {
       const project = body.project as Project;
-      const activeVersion = body.activeVersion as ProjectVersion;
       const appendedText = clampInputText(String(body.appendedText ?? ""), 6000);
-      const fallback = runLocalAppendParse(appendedText, project, activeVersion);
+      const fallback = runLocalAppendParse(appendedText, project);
       return NextResponse.json(
         {
           engine: "local_fallback",
@@ -88,92 +109,207 @@ export async function POST(req: Request) {
     );
   }
 
-  // ---- APPEND MODE ----
+  // ---- APPEND MODE (Cross-View Multi-Version Ripple) ----
   if (mode === "append") {
     const project = body.project as Project;
-    const activeVersion = body.activeVersion as ProjectVersion;
     const appendedText = clampInputText(String(body.appendedText ?? ""), 6000);
-    if (!project || !activeVersion || !appendedText.trim()) {
+    if (!project || !Array.isArray(project.versions) || !appendedText.trim()) {
       return NextResponse.json({ error: "缺少追加参数" }, { status: 400 });
     }
+
+    const localBaseline = runLocalAppendParse(appendedText, project);
 
     if (!hasServerDeepSeekKey()) {
       return NextResponse.json({
         engine: "local_fallback",
         model: DEEPSEEK_MODEL,
         rateLimit,
-        ...runLocalAppendParse(appendedText, project, activeVersion),
+        ...localBaseline,
       });
     }
 
     try {
       const raw = await callDeepSeekJson<{
         summary?: string;
-        newRules?: Array<{
-          label?: string;
-          type?: GuardrailRule["type"];
-          description?: string;
-          keywords?: string[];
-          sourceRef?: string;
-        }>;
         newGaps?: Array<{ text?: string; sourceRef?: string }>;
         resolvedGapIds?: string[];
-        suggestedPatch?: Partial<ProjectVersion>;
-        suggestedPatchDescription?: string;
+        versionDispatches?: Array<{
+          versionId?: string;
+          impacted?: boolean;
+          actionBadge?: string;
+          changeSummary?: string;
+          newRules?: Array<{
+            label?: string;
+            type?: GuardrailRule["type"];
+            description?: string;
+            keywords?: string[];
+            sourceRef?: string;
+          }>;
+          patch?: Partial<ProjectVersion>;
+        }>;
       }>({
         systemPrompt: APPEND_SYSTEM_PROMPT,
         userPrompt: JSON.stringify(
           {
             appendedText,
             existingGaps: project.gaps,
-            activeVersion: {
-              id: activeVersion.id,
-              name: activeVersion.name,
-              role: activeVersion.role,
-              docHeaderBrand: activeVersion.docHeaderBrand,
-              introText: clampInputText(activeVersion.introText, 800),
-              footerNote: clampInputText(activeVersion.footerNote, 500),
-              printOrientation: activeVersion.printOrientation,
-              quoteItems: activeVersion.quoteItems,
-            },
+            versions: project.versions.map((v) => ({
+              id: v.id,
+              name: v.name,
+              role: v.role,
+              notes: clampInputText(v.notes, 300),
+              docHeaderBrand: v.docHeaderBrand,
+              introText: clampInputText(v.introText, 500),
+              footerNote: clampInputText(v.footerNote, 350),
+              printOrientation: v.printOrientation,
+              hasWideTable:
+                Boolean(v.inspectionRows?.length) ||
+                Boolean(v.genericTable && v.genericTable.columns.length >= 6),
+              quoteItems: v.quoteItems,
+              internalDealBoard: v.internalDealBoard,
+            })),
           },
           null,
           2
         ),
-        maxTokens: 3072,
+        maxTokens: 4096,
         temperature: 0.2,
       });
 
-      const newRules: GuardrailRule[] = (
-        Array.isArray(raw.newRules) ? raw.newRules : []
-      )
-        .filter((r) => r.label && r.description)
-        .map((r, idx) => ({
-          id: `app-rule-${Date.now().toString(36)}-${idx}`,
-          label: r.label!,
-          type: r.type ?? "custom_semantic",
-          enabled: true,
-          description: r.description!,
-          keywords: Array.isArray(r.keywords) ? r.keywords : undefined,
-          sourceRef: r.sourceRef || "追加新内容解析",
-        }));
+      const rawDispatches = Array.isArray(raw.versionDispatches)
+        ? raw.versionDispatches
+        : [];
+
+      const versionDispatches: VersionRippleAction[] = project.versions.map(
+        (ver, vIdx) => {
+          const matched = rawDispatches.find((d) => d.versionId === ver.id);
+          const fallbackDispatch = localBaseline.versionDispatches.find(
+            (d) => d.versionId === ver.id
+          );
+
+          if (!matched) {
+            return (
+              fallbackDispatch ?? {
+                versionId: ver.id,
+                versionName: ver.name,
+                role: ver.role,
+                impacted: false,
+                actionBadge: "保持隔离不变",
+                changeSummary: "经权限边界评估，当前视角无需变更。",
+                newRules: [],
+              }
+            );
+          }
+
+          const newRules: GuardrailRule[] = (
+            Array.isArray(matched.newRules) ? matched.newRules : []
+          )
+            .filter((r) => r.label && r.description)
+            .map((r, rIdx) => ({
+              id: `app-rule-${Date.now().toString(36)}-${vIdx}-${rIdx}`,
+              label: r.label!,
+              type: r.type ?? "custom_semantic",
+              enabled: true,
+              description: r.description!,
+              keywords: Array.isArray(r.keywords) ? r.keywords : undefined,
+              sourceRef: r.sourceRef || "追加补充内容",
+            }));
+
+          // Sanitize patch fields so AI cannot accidentally wipe arrays/tables with invalid shapes
+          const cleanPatch: Partial<ProjectVersion> = {};
+          if (matched.patch && typeof matched.patch === "object") {
+            const p = matched.patch;
+            if (typeof p.docHeaderBrand === "string" && p.docHeaderBrand.trim()) {
+              cleanPatch.docHeaderBrand = p.docHeaderBrand.trim();
+            }
+            if (typeof p.introText === "string" && p.introText.trim()) {
+              cleanPatch.introText = p.introText.trim();
+            }
+            if (typeof p.footerNote === "string" && p.footerNote.trim()) {
+              cleanPatch.footerNote = p.footerNote.trim();
+            }
+            if (
+              p.printOrientation === "landscape" ||
+              p.printOrientation === "portrait"
+            ) {
+              cleanPatch.printOrientation = p.printOrientation;
+              if (p.printOrientation === "landscape") {
+                cleanPatch.issues = ver.issues.map((i) =>
+                  i.category === "layout_overflow"
+                    ? { ...i, resolved: true }
+                    : i
+                );
+              }
+            }
+            if (
+              ver.quoteItems &&
+              Array.isArray(p.quoteItems) &&
+              p.quoteItems.length > 0
+            ) {
+              cleanPatch.quoteItems = p.quoteItems;
+            }
+            if (
+              ver.internalDealBoard &&
+              p.internalDealBoard &&
+              typeof p.internalDealBoard === "object"
+            ) {
+              cleanPatch.internalDealBoard = {
+                ...ver.internalDealBoard,
+                ...p.internalDealBoard,
+                hiddenOpportunities: Array.isArray(
+                  p.internalDealBoard.hiddenOpportunities
+                )
+                  ? p.internalDealBoard.hiddenOpportunities
+                  : ver.internalDealBoard.hiddenOpportunities,
+              };
+            }
+          }
+
+          const hasChanges =
+            newRules.length > 0 || Object.keys(cleanPatch).length > 0;
+          const impacted = Boolean(matched.impacted && hasChanges) || hasChanges;
+
+          return {
+            versionId: ver.id,
+            versionName: ver.name,
+            role: ver.role,
+            impacted,
+            actionBadge:
+              matched.actionBadge ||
+              (impacted ? "同步联动更新" : "保持隔离不变"),
+            changeSummary:
+              matched.changeSummary ||
+              (impacted
+                ? "已按该受众角色边界生成更新项。"
+                : "经权限边界评估，无需修改此受众视角。"),
+            newRules,
+            patch: Object.keys(cleanPatch).length > 0 ? cleanPatch : undefined,
+          };
+        }
+      );
 
       const newGaps = (Array.isArray(raw.newGaps) ? raw.newGaps : [])
         .filter((g) => g.text)
-        .map((g) => ({ text: g.text!, sourceRef: g.sourceRef || "追加物料" }));
+        .map((g) => ({
+          text: g.text!,
+          sourceRef: g.sourceRef || "追加补充内容",
+        }));
+
+      const resolvedGapIds = Array.from(
+        new Set([
+          ...(Array.isArray(raw.resolvedGapIds) ? raw.resolvedGapIds : []),
+          ...localBaseline.resolvedGapIds,
+        ])
+      );
 
       return NextResponse.json({
         engine: "deepseek",
         model: DEEPSEEK_MODEL,
         rateLimit,
-        summary: raw.summary || "DeepSeek 已完成增量解析。",
-        newRules,
+        summary: raw.summary || localBaseline.summary,
         newGaps,
-        resolvedGapIds: Array.isArray(raw.resolvedGapIds)
-          ? raw.resolvedGapIds
-          : [],
-        suggestedPatch: raw.suggestedPatch,
-        suggestedPatchDescription: raw.suggestedPatchDescription,
+        resolvedGapIds,
+        versionDispatches,
       });
     } catch (error) {
       console.error("[/api/ai/parse append] DeepSeek failed:", error);
@@ -181,7 +317,7 @@ export async function POST(req: Request) {
         engine: "local_fallback",
         model: DEEPSEEK_MODEL,
         rateLimit,
-        ...runLocalAppendParse(appendedText, project, activeVersion),
+        ...localBaseline,
       });
     }
   }

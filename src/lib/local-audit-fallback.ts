@@ -1,9 +1,11 @@
 import type {
+  AppendRippleResult,
   AuditIssue,
   GuardrailRule,
   Project,
   ProjectVersion,
   SourceMaterial,
+  VersionRippleAction,
 } from "@/types/flowview";
 
 function makeId(prefix: string): string {
@@ -373,94 +375,313 @@ export function runLocalAssistant(
   };
 }
 
-export interface AppendParseResult {
-  summary: string;
-  newRules: GuardrailRule[];
-  newGaps: { text: string; sourceRef: string }[];
-  resolvedGapIds: string[];
-  suggestedPatch?: Partial<ProjectVersion>;
-  suggestedPatchDescription?: string;
-}
-
 export function runLocalAppendParse(
   appendedText: string,
-  project: Project,
-  activeVersion: ProjectVersion
-): AppendParseResult {
-  const newRules: GuardrailRule[] = [];
+  project: Project
+): Omit<AppendRippleResult, "engine"> {
+  const text = appendedText.trim();
   const newGaps: { text: string; sourceRef: string }[] = [];
-  const resolvedGapIds: string[] = [];
-  const patch: Partial<ProjectVersion> = {};
-  const patchDesc: string[] = [];
+  const resolvedGapIds = new Set<string>();
 
-  if (/南渡桥/.test(appendedText) && /别提|禁提|不要提/.test(appendedText)) {
-    newRules.push({
-      id: makeId("rule-nd"),
-      label: "禁提「南渡桥」",
-      type: "custom_semantic",
-      enabled: true,
-      description:
-        "周一给袁工的望桐桥样页中严禁出现“南渡桥”三个字，中心本次仅批了望桐桥专项经费。",
-      keywords: ["南渡桥"],
-      sourceRef: "追加消息：贺旭晚间确认",
-    });
-    if (activeVersion.footerNote.includes("南渡")) {
-      patch.footerNote =
-        "注：本页为望桐桥水下巡查影像索引格式样例，具体作业范围以双方最终确认方案为准。";
-      patchDesc.push("清理页脚中的南渡桥字样");
-    }
+  // Detect banned phrase (e.g. "别提南渡桥" / "禁提xxx" / "别承诺xxx")
+  const banMatch = text.match(
+    /(?:千万)?(?:别提|禁提|不要提|勿提|不要出现|别写)[“"'「]?([^”"'」，。；\n]{2,14})[”"'」]?/
+  );
+  const bannedTerm = /南渡桥/.test(text) && /别提|禁提|不要/.test(text)
+    ? "南渡桥"
+    : banMatch?.[1]?.trim() ?? null;
+
+  const hasBeaconConfirm = /信标|定位附件|定位信标/.test(text);
+  const priceMatch = text.match(/(\d+(?:\.\d+)?)\s*(?:万|w)/i);
+  const parsedAmount = priceMatch
+    ? Math.round(Number(priceMatch[1]) * 10000)
+    : 15000;
+
+  const hasLayoutFeedback = /最右边一列没了|最右列|裁切|丢列|横向打印/.test(text);
+  const hasSingleBridgePricing =
+    /(?:单桥|只跑望桐|单跑望桐|闫姐).*?(\d+(?:\.\d+)?)\s*万/.test(text);
+  const singleBridgeMatch = text.match(
+    /(?:单桥|只跑望桐|单跑望桐|底价)[^0-9]{0,10}(\d+(?:\.\d+)?)\s*万/
+  );
+
+  const hasFirmwareConfirm = /固件|时间戳|CSV|UTC/i.test(text);
+  const hasDebrisWaterDepth = /水深|渔网|尼龙网|夹不动|机械爪/.test(text);
+
+  if (hasBeaconConfirm) {
+    project.gaps
+      .filter((g) => !g.resolved && /配件/.test(g.text))
+      .forEach((g) => resolvedGapIds.add(g.id));
+  }
+  if (hasSingleBridgePricing) {
+    project.gaps
+      .filter((g) => !g.resolved && /单桥|闫姐|6\.8/.test(g.text))
+      .forEach((g) => resolvedGapIds.add(g.id));
+  }
+  if (hasLayoutFeedback) {
+    project.gaps
+      .filter((g) => !g.resolved && /最右列|裁切|7\s*号墩/.test(g.text))
+      .forEach((g) => resolvedGapIds.add(g.id));
+  }
+  if (hasFirmwareConfirm) {
+    project.gaps
+      .filter((g) => !g.resolved && /固件|时间戳|魏巍/.test(g.text))
+      .forEach((g) => resolvedGapIds.add(g.id));
+  }
+  if (hasDebrisWaterDepth) {
+    project.gaps
+      .filter((g) => !g.resolved && /水深|机械爪|杂物/.test(g.text))
+      .forEach((g) => resolvedGapIds.add(g.id));
   }
 
-  if (/信标|定位附件|定位信标/.test(appendedText)) {
-    const gap = project.gaps.find((g) => g.text.includes("配件"));
-    if (gap) resolvedGapIds.push(gap.id);
-    patchDesc.push("核销「配件待确认」缺口");
-    if (activeVersion.quoteItems) {
-      patch.quoteItems = activeVersion.quoteItems.map((item) =>
-        item.unitPrice === null
-          ? {
-              ...item,
-              name: "水下定位信标附件",
-              spec: "依据追加确认微信补入（目录参考价 1.5 万）",
-              unitPrice: 15000,
-              pendingNote: undefined,
-            }
-          : item
-      );
-      patchDesc.push("补入水下定位信标附件 ¥15,000");
-    }
-  }
-
-  if (/最右边一列没了|最右列|裁切|丢列/.test(appendedText)) {
-    patch.printOrientation = "landscape";
-    patch.issues = activeVersion.issues.map((i) =>
-      i.category === "layout_overflow" ? { ...i, resolved: true } : i
-    );
-    patchDesc.push("切换当前版本为 A4 横向防截断排版");
-  }
-
-  if (/[？?]|待确认|还没问|问一下/.test(appendedText)) {
-    const firstQ = appendedText
+  if (/[？?]|待确认|还没问|需核实/.test(text)) {
+    const firstQ = text
       .split(/\r?\n/)
-      .find((l) => /[？?]|待确认|还没问/.test(l));
+      .find((l) => /[？?]|待确认|还没问|需核实/.test(l));
     if (firstQ) {
       newGaps.push({
         text: firstQ.trim().slice(0, 100),
-        sourceRef: "追加物料",
+        sourceRef: "追加补充内容",
       });
     }
   }
 
+  const versionDispatches: VersionRippleAction[] = project.versions.map(
+    (ver) => {
+      const verRules: GuardrailRule[] = [];
+      const patch: Partial<ProjectVersion> = {};
+      const notes: string[] = [];
+      let badge = "保持隔离不变";
+
+      // 1. Client / External White-Label View rules & sanitization
+      if (ver.role === "client") {
+        if (bannedTerm) {
+          verRules.push({
+            id: makeId("rule-ban"),
+            label: `禁提「${bannedTerm}」`,
+            type: "custom_semantic",
+            enabled: true,
+            description: `依据最新补充要求，面向业主视角严禁出现“${bannedTerm}”相关表述。`,
+            keywords: [bannedTerm],
+            sourceRef: "追加补充内容",
+          });
+          notes.push(`新增红线规则「禁提 ${bannedTerm}」`);
+          badge = "新增红线拦截";
+
+          if (ver.footerNote.includes(bannedTerm) || ver.footerNote.includes("南渡")) {
+            patch.footerNote =
+              "注：本页为当前确认范围格式样例，具体作业范围以最终审定方案为准。";
+            notes.push(`自动净化页脚中的「${bannedTerm}」关联表述`);
+          }
+          if (ver.introText.includes(bannedTerm)) {
+            patch.introText = ver.introText.replaceAll(bannedTerm, "目标范围");
+            notes.push(`自动替换导语中的「${bannedTerm}」字样`);
+          }
+        }
+
+        if (hasLayoutFeedback) {
+          const hasWide =
+            Boolean(ver.inspectionRows?.length) ||
+            Boolean(ver.genericTable && ver.genericTable.columns.length >= 6);
+          if (hasWide || ver.printOrientation === "portrait") {
+            patch.printOrientation = "landscape";
+            patch.issues = ver.issues.map((i) =>
+              i.category === "layout_overflow" ? { ...i, resolved: true } : i
+            );
+            notes.push("切换为 A4 横向防截断自适应排版，消除最右列打印丢列");
+            badge = verRules.length > 0 ? "红线 + 版式修复" : "版式防截断修复";
+          }
+        }
+
+        if (hasFirmwareConfirm && ver.genericTable) {
+          patch.genericTable = {
+            ...ver.genericTable,
+            rows: ver.genericTable.rows.map((r) =>
+              r[0]?.includes("科研接口")
+                ? [r[0], r[1], r[2], "已核实支持", "v2.4 固件支持独立导出帧级时间戳 CSV"]
+                : r
+            ),
+          };
+          notes.push("同步研发已核实的固件帧级时间戳支持说明（不夸大未验证项）");
+          badge = "同步已验证技术口径";
+        }
+
+        if (hasDebrisWaterDepth && /别承诺|夹不动|不能/.test(text)) {
+          verRules.push({
+            id: makeId("rule-debris"),
+            label: "禁承诺机械爪直接清网",
+            type: "custom_semantic",
+            enabled: true,
+            description: "轻型展示夹爪无法直接清理水下缠绕渔网，严禁对业主过度承诺。",
+            keywords: ["保证清理渔网", "一次清完渔网"],
+            sourceRef: "追加补充内容",
+          });
+          notes.push("新增防过度承诺红线：禁止承诺轻型机械爪直接清理渔网");
+          badge = "防过度承诺拦截";
+        }
+
+        // Explicitly note commercial isolation when pricing arrived in the input
+        if (
+          notes.length === 0 &&
+          (hasBeaconConfirm || hasSingleBridgePricing || priceMatch)
+        ) {
+          return {
+            versionId: ver.id,
+            versionName: ver.name,
+            role: ver.role,
+            impacted: false,
+            actionBadge: "敏感报价已隔离",
+            changeSummary:
+              "新内容中的渠道/内部价格信息已被自动阻断，不写入业主白标版本。",
+            newRules: [],
+          };
+        }
+      }
+
+      // 2. Partner / Channel View quote slot & scope sync
+      if (ver.role === "partner") {
+        if (hasBeaconConfirm && ver.quoteItems && ver.quoteItems.length > 0) {
+          const hasPending = ver.quoteItems.some((q) => q.unitPrice === null);
+          patch.quoteItems = hasPending
+            ? ver.quoteItems.map((item) =>
+                item.unitPrice === null
+                  ? {
+                      ...item,
+                      name: "水下定位信标附件",
+                      spec: `依据补充确认补入渠道报价单（目录参考价 ¥${parsedAmount.toLocaleString("zh-CN")}）`,
+                      unitPrice: parsedAmount,
+                      pendingNote: undefined,
+                    }
+                  : item
+              )
+            : [
+                ...ver.quoteItems,
+                {
+                  id: makeId("q-addon"),
+                  name: "水下定位信标附件",
+                  spec: "依据补充确认新增选配项",
+                  qty: 1,
+                  unitPrice: parsedAmount,
+                },
+              ];
+          notes.push(
+            `自动填补挂起配件槽位：水下定位信标附件 +¥${parsedAmount.toLocaleString("zh-CN")}`
+          );
+          badge = "补齐挂起报价槽";
+        }
+
+        if (hasDebrisWaterDepth && ver.quoteItems) {
+          patch.quoteItems = ver.quoteItems.map((item) =>
+            item.unitPrice === null
+              ? {
+                  ...item,
+                  spec: "已确认水深及渔网缠绕工况，轻型爪不适用，待特种割网工装核价（维持暂空）",
+                }
+              : item
+          );
+          notes.push("更新进水口清理挂起项工况说明，维持报价留空防亏损");
+          badge = "更新挂起项边界";
+        }
+
+        if (hasLayoutFeedback && notes.length === 0) {
+          return {
+            versionId: ver.id,
+            versionName: ver.name,
+            role: ver.role,
+            impacted: false,
+            actionBadge: "保持隔离不变",
+            changeSummary: "业主样页版式调整不影响当前渠道独立报价单。",
+            newRules: [],
+          };
+        }
+      }
+
+      // 3. Internal View deal board & R&D/Commercial sync
+      if (ver.role === "internal") {
+        if (hasBeaconConfirm && ver.internalDealBoard) {
+          const totalEst = ((168000 + parsedAmount) / 10000).toFixed(1);
+          patch.internalDealBoard = {
+            ...ver.internalDealBoard,
+            hiddenOpportunities:
+              ver.internalDealBoard.hiddenOpportunities.map((opp, idx) =>
+                idx === 0
+                  ? {
+                      ...opp,
+                      title: "沅砺工程自购汐眼 S2 标准包 + 水下定位信标附件",
+                      estimatedValue: `明确为 ${totalEst} 万元（含定位信标 ${(parsedAmount / 10000).toFixed(1)} 万）`,
+                    }
+                  : opp
+              ),
+          };
+          notes.push(
+            `同步更新内部隐藏购机商机估值为 ${totalEst} 万元（配件需求已确认）`
+          );
+          badge = "更新内部商机估值";
+        }
+
+        if (hasSingleBridgePricing && ver.internalDealBoard) {
+          const amt = singleBridgeMatch?.[1] ?? "3.8";
+          patch.internalDealBoard = {
+            ...(patch.internalDealBoard ?? ver.internalDealBoard),
+            revisedPlan: `内部已核定：单跑望桐桥服务费含往返差旅底价按 ${amt} 万元掌握（仅限内部留底）`,
+          };
+          notes.push(`写入内部核定单桥底价 ${amt} 万元至核价 Diff 看板`);
+          badge = "写入内部核定底价";
+        }
+
+        if (hasFirmwareConfirm) {
+          patch.footerNote =
+            "内部同步：研发已确认固件帧级时间戳导出能力，可向课题组提供示例报文。";
+          notes.push("同步研发固件核查结论至内部产研协同单");
+          badge = "同步研发核查结论";
+        }
+
+        // Generic fallback for internal view when external rules/info arrive
+        if (notes.length === 0 && (bannedTerm || text.length >= 12)) {
+          const brief = text.replace(/\s+/g, " ").slice(0, 68);
+          patch.sections = ver.sections.map((s, idx) =>
+            idx === 0
+              ? {
+                  ...s,
+                  body: `${s.body}\n• [最新补充同步] ${brief}${text.length > 68 ? "…" : ""}`,
+                }
+              : s
+          );
+          notes.push("将最新补充线索归档至内部推进动作记录");
+          badge = "同步内部跟进记录";
+        }
+      }
+
+      const impacted =
+        verRules.length > 0 || Object.keys(patch).length > 0;
+
+      return {
+        versionId: ver.id,
+        versionName: ver.name,
+        role: ver.role,
+        impacted,
+        actionBadge: impacted ? badge : "保持隔离不变",
+        changeSummary: impacted
+          ? notes.join("；")
+          : "经权限边界评估，无需修改此受众视角。",
+        newRules: verRules,
+        patch: Object.keys(patch).length > 0 ? patch : undefined,
+      };
+    }
+  );
+
+  const impactedCount = versionDispatches.filter((d) => d.impacted).length;
+  const totalNewRules = versionDispatches.reduce(
+    (sum, d) => sum + d.newRules.length,
+    0
+  );
+
   return {
     summary:
-      patchDesc.length > 0 || newRules.length > 0
-        ? `已增量识别 ${newRules.length} 条新规则、核销 ${resolvedGapIds.length} 个旧缺口${patchDesc.length > 0 ? `，建议应用：${patchDesc.join("；")}` : ""}。`
-        : "已归档新物料；如包含新的红线或待定项，可手动在「规则」Tab 补充。",
-    newRules,
+      impactedCount > 0
+        ? `已按受众权限边界生成跨视角分发方案：将联动更新 ${impactedCount}/${project.versions.length} 个视角${totalNewRules > 0 ? `（含新增 ${totalNewRules} 条防串台红线）` : ""}${resolvedGapIds.size > 0 ? `，并自动核销 ${resolvedGapIds.size} 项信息缺口` : ""}。`
+        : "已完成补充内容解析，当前各视角暂无结构变更，点击确认后将归档至项目原始物料库。",
     newGaps,
-    resolvedGapIds,
-    suggestedPatch: Object.keys(patch).length > 0 ? patch : undefined,
-    suggestedPatchDescription:
-      patchDesc.length > 0 ? patchDesc.join("；") : undefined,
+    resolvedGapIds: Array.from(resolvedGapIds),
+    versionDispatches,
   };
 }

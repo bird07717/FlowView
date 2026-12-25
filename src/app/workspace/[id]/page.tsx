@@ -45,8 +45,7 @@ export default function WorkspacePage() {
   const addRule = useFlowViewStore((s) => s.addRule);
   const removeRule = useFlowViewStore((s) => s.removeRule);
   const toggleGap = useFlowViewStore((s) => s.toggleGap);
-  const resolveGapsById = useFlowViewStore((s) => s.resolveGapsById);
-  const appendMaterial = useFlowViewStore((s) => s.appendMaterial);
+  const applyCrossViewAppend = useFlowViewStore((s) => s.applyCrossViewAppend);
   const addChatMessage = useFlowViewStore((s) => s.addChatMessage);
   const addExportHistory = useFlowViewStore((s) => s.addExportHistory);
   const updateOpportunityStatus = useFlowViewStore(
@@ -55,6 +54,9 @@ export default function WorkspacePage() {
 
   const [assistantTab, setAssistantTab] = useState("audit");
   const [viewMode, setViewMode] = useState<"editor" | "matrix">("editor");
+  const [recentlyUpdatedVersionIds, setRecentlyUpdatedVersionIds] = useState<
+    string[]
+  >([]);
   const [previewVersionOverrideId, setPreviewVersionOverrideId] = useState<
     string | null
   >(null);
@@ -259,7 +261,13 @@ export default function WorkspacePage() {
       <WorkspaceHeader
         project={project}
         activeVersion={activeVersion}
-        onSelectVersion={(versionId) => setActiveVersion(project.id, versionId)}
+        recentlyUpdatedVersionIds={recentlyUpdatedVersionIds}
+        onSelectVersion={(versionId) => {
+          setActiveVersion(project.id, versionId);
+          setRecentlyUpdatedVersionIds((prev) =>
+            prev.filter((id) => id !== versionId)
+          );
+        }}
         onAddVersion={(version) => addVersion(project.id, version)}
         onOpenPreview={() => setSharePreviewOpen(true)}
         onRequestExport={handleRequestExport}
@@ -316,8 +324,13 @@ export default function WorkspacePage() {
             }
             onToggleGap={(gapId) => toggleGap(project.id, gapId)}
             onAddChatMessage={(msg) => addChatMessage(project.id, msg)}
-            onAppendMaterial={(mat) => appendMaterial(project.id, mat)}
-            onResolveGapsById={(ids) => resolveGapsById(project.id, ids)}
+            onApplyCrossViewAppend={(mat, ripple) => {
+              applyCrossViewAppend(project.id, mat, ripple);
+              const impactedIds = ripple.versionDispatches
+                .filter((d) => d.impacted)
+                .map((d) => d.versionId);
+              setRecentlyUpdatedVersionIds(impactedIds);
+            }}
             externalSourceTrigger={externalSourceTrigger}
           />
         </aside>

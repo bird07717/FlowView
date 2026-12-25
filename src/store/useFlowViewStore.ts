@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type {
+  AppendRippleResult,
   ExportHistoryItem,
   GuardrailRule,
   HiddenOpportunity,
@@ -37,6 +38,11 @@ interface FlowViewState {
   addRule: (projectId: string, versionId: string, rule: GuardrailRule) => void;
   removeRule: (projectId: string, versionId: string, ruleId: string) => void;
   appendMaterial: (projectId: string, material: SourceMaterial) => void;
+  applyCrossViewAppend: (
+    projectId: string,
+    material: SourceMaterial,
+    ripple: AppendRippleResult
+  ) => void;
   toggleGap: (projectId: string, gapId: string) => void;
   resolveGapsById: (projectId: string, gapIds: string[]) => void;
   updateOpportunityStatus: (
@@ -194,6 +200,49 @@ export const useFlowViewStore = create<FlowViewState>()(
                 }
               : p
           ),
+        })),
+
+      applyCrossViewAppend: (projectId, material, ripple) =>
+        set((state) => ({
+          projects: state.projects.map((p) => {
+            if (p.id !== projectId) return p;
+
+            const dispatchMap = new Map(
+              ripple.versionDispatches.map((d) => [d.versionId, d])
+            );
+
+            const nextVersions = p.versions.map((ver) => {
+              const dispatch = dispatchMap.get(ver.id);
+              if (!dispatch || !dispatch.impacted) return ver;
+              return {
+                ...ver,
+                ...(dispatch.patch ?? {}),
+                rules:
+                  dispatch.newRules.length > 0
+                    ? [...ver.rules, ...dispatch.newRules]
+                    : ver.rules,
+              };
+            });
+
+            const resolvedSet = new Set(ripple.resolvedGapIds);
+            const updatedGaps = p.gaps.map((g) =>
+              resolvedSet.has(g.id) ? { ...g, resolved: true } : g
+            );
+            const addedGaps = ripple.newGaps.map((ng, idx) => ({
+              id: `gap-app-${Date.now().toString(36)}-${idx}`,
+              text: ng.text,
+              sourceRef: ng.sourceRef,
+              resolved: false,
+            }));
+
+            return {
+              ...p,
+              updatedAt: nowStamp(),
+              materials: [...p.materials, material],
+              versions: nextVersions,
+              gaps: [...updatedGaps, ...addedGaps],
+            };
+          }),
         })),
 
       toggleGap: (projectId, gapId) =>

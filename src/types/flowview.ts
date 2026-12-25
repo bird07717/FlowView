@@ -121,6 +121,25 @@ export interface ProjectGap {
   resolved: boolean;
 }
 
+export interface VersionRippleAction {
+  versionId: string;
+  versionName: string;
+  role: AudienceRole;
+  impacted: boolean;
+  actionBadge: string;
+  changeSummary: string;
+  newRules: GuardrailRule[];
+  patch?: Partial<ProjectVersion>;
+}
+
+export interface AppendRippleResult {
+  engine: "deepseek" | "local_fallback";
+  summary: string;
+  newGaps: { text: string; sourceRef: string }[];
+  resolvedGapIds: string[];
+  versionDispatches: VersionRippleAction[];
+}
+
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant";

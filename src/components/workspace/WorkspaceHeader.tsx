@@ -50,6 +50,7 @@ import type { AudienceRole, Project, ProjectVersion } from "@/types/flowview";
 interface WorkspaceHeaderProps {
   project: Project;
   activeVersion: ProjectVersion;
+  recentlyUpdatedVersionIds?: string[];
   onSelectVersion: (versionId: string) => void;
   onAddVersion: (version: ProjectVersion) => void;
   onOpenPreview: () => void;
@@ -60,6 +61,7 @@ interface WorkspaceHeaderProps {
 export function WorkspaceHeader({
   project,
   activeVersion,
+  recentlyUpdatedVersionIds = [],
   onSelectVersion,
   onAddVersion,
   onOpenPreview,
@@ -190,6 +192,11 @@ export function WorkspaceHeader({
               >
                 <span className={cn("h-1.5 w-1.5 rounded-full", meta.dotColor)} />
                 <span className="max-w-[130px] truncate">{ver.name}</span>
+                {recentlyUpdatedVersionIds.includes(ver.id) ? (
+                  <span className="inline-flex items-center rounded-full bg-[#059669] px-1.5 py-0.2 text-[9.5px] font-semibold text-white">
+                    已联动
+                  </span>
+                ) : null}
                 {verHigh > 0 ? (
                   <span className="font-mono-tabular inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#DC2626] px-1 text-[10px] font-bold text-white">
                     {verHigh}

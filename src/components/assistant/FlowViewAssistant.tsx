@@ -19,6 +19,7 @@ import { RuleSettingsTab } from "@/components/assistant/RuleSettingsTab";
 import { SourceMaterialsDrawer } from "@/components/assistant/SourceMaterialsDrawer";
 import { AppendMaterialModal } from "@/components/assistant/AppendMaterialModal";
 import type {
+  AppendRippleResult,
   AuditIssue,
   ChatMessage,
   GuardrailRule,
@@ -41,8 +42,10 @@ interface FlowViewAssistantProps {
   onRemoveRule: (ruleId: string) => void;
   onToggleGap: (gapId: string) => void;
   onAddChatMessage: (msg: ChatMessage) => void;
-  onAppendMaterial: (material: SourceMaterial) => void;
-  onResolveGapsById: (ids: string[]) => void;
+  onApplyCrossViewAppend: (
+    material: SourceMaterial,
+    ripple: AppendRippleResult
+  ) => void;
   externalSourceTrigger?: { nonce: number; ref?: string } | null;
 }
 
@@ -67,8 +70,7 @@ export function FlowViewAssistant({
   onRemoveRule,
   onToggleGap,
   onAddChatMessage,
-  onAppendMaterial,
-  onResolveGapsById,
+  onApplyCrossViewAppend,
   externalSourceTrigger,
 }: FlowViewAssistantProps) {
   const [engine, setEngine] = useState<"deepseek" | "local_fallback" | null>(
@@ -388,29 +390,26 @@ export function FlowViewAssistant({
         open={appendOpen}
         onOpenChange={setAppendOpen}
         project={project}
-        activeVersion={version}
-        onApplyAppend={(rawText, result) => {
-          onAppendMaterial({
+        onApplyRipple={(rawText, result) => {
+          const material: SourceMaterial = {
             id: `mat-app-${Date.now().toString(36)}`,
             type: "appended",
-            title: "追加新物料记录",
+            title: "追加补充内容记录",
             timestamp: nowTime(),
             content: rawText,
-          });
-          result.newRules.forEach((rule) => onAddRule(rule));
-          if (result.resolvedGapIds.length > 0) {
-            onResolveGapsById(result.resolvedGapIds);
-          }
-          if (result.suggestedPatch) {
-            onPatchVersion(result.suggestedPatch);
-          }
+          };
+          onApplyCrossViewAppend(material, result);
+          const impactedSummary = result.versionDispatches
+            .filter((d) => d.impacted)
+            .map((d) => `${d.versionName}（${d.actionBadge}）`)
+            .join(" · ");
           onAddChatMessage({
             id: `msg-app-${Date.now().toString(36)}`,
             role: "assistant",
             intent: "append",
             engine: result.engine,
-            content: `已归档追加物料。${result.summary}`,
-            appliedSummary: result.suggestedPatchDescription,
+            content: `已完成跨视角联动分发：${result.summary}`,
+            appliedSummary: impactedSummary || "已归档至原始物料库",
             timestamp: nowTime(),
           });
           setEngine(result.engine);
