@@ -38,7 +38,10 @@ import {
   buildLocalProjectFromDraft,
   type VersionDraftConfig,
 } from "@/lib/local-parse-fallback";
-import { SAMPLE_CREATE_PROJECT_INPUT } from "@/data/seed-projects";
+import {
+  SAMPLE_CREATE_PROJECT_INPUT,
+  TRIAL_RAW_FRAGMENT_SAMPLES,
+} from "@/data/seed-projects";
 import type { AudienceRole, Project } from "@/types/flowview";
 
 interface CreateProjectModalProps {
@@ -118,6 +121,9 @@ export function CreateProjectModal({
   const [isParsingFile, setIsParsingFile] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [parseStage, setParseStage] = useState("");
+  const [prefilledBannerNote, setPrefilledBannerNote] = useState<string | null>(
+    null
+  );
 
   const resetForm = () => {
     setName("");
@@ -129,6 +135,7 @@ export function CreateProjectModal({
     setUploadedFiles([]);
     setIsSubmitting(false);
     setParseStage("");
+    setPrefilledBannerNote(null);
   };
 
   const handleAddPreset = (preset: AudienceRole | "custom") => {
@@ -249,40 +256,101 @@ export function CreateProjectModal({
       setSceneTag(SAMPLE_CREATE_PROJECT_INPUT.sceneTag);
       setDeadline(SAMPLE_CREATE_PROJECT_INPUT.deadline);
       setRawText(SAMPLE_CREATE_PROJECT_INPUT.rawText);
-      setVersions([
-        {
-          id: `ver-sample-client-${Date.now().toString(36)}`,
-          name: "业主复核白标版 · 赵主任",
-          role: "client",
-          tags: ["白标脱敏", "禁报价", "需标样例"],
-          notes:
-            "发给澄浦港务赵主任：严禁出现沧汀公司名与 9.5 万服务打包价；标题须标注“复检样例”；注意宽表横向 A4 打印避免裁切最右列。",
-        },
-        {
-          id: `ver-sample-partner-${Date.now().toString(36)}`,
-          name: "渠道设备报价版 · 王工",
-          role: "partner",
-          tags: ["锁定抬头", "渠道专供"],
-          notes:
-            "抬头锁定为“远航港工服务有限公司”，单独呈现 S2 标准包渠道价，强流悬停与 3B 桩水深待确认项勿瞎编。",
-        },
-      ]);
+      setVersions(
+        SAMPLE_CREATE_PROJECT_INPUT.versions.map((v, idx) => ({
+          id: `ver-sample-${idx}-${Date.now().toString(36)}`,
+          name: v.name,
+          role: v.role,
+          tags: [...v.tags],
+          notes: v.notes,
+        }))
+      );
+      setPrefilledBannerNote(
+        "已填入测试样例物料与受众配置，请核对或按需调整下方表单后点击「开始 AI 解析」。"
+      );
+      return;
+    }
+
+    if (
+      !initialPrompt?.trim() &&
+      (!initialFiles || initialFiles.length === 0)
+    ) {
+      resetForm();
       return;
     }
 
     if (initialPrompt && initialPrompt.trim()) {
       const trimmed = initialPrompt.trim();
-      const isShortTitle = !trimmed.includes("\n") && trimmed.length <= 32;
-      if (isShortTitle) {
-        setName(trimmed);
+
+      // 1. Check if it matches one of the built-in trial raw fragment samples
+      const matchedSample = TRIAL_RAW_FRAGMENT_SAMPLES.find(
+        (s) => s.rawText.trim() === trimmed
+      );
+      if (matchedSample) {
+        setName(matchedSample.name);
+        setSceneTag(matchedSample.sceneTag);
+        setDeadline(matchedSample.deadline);
+        setRawText(matchedSample.rawText);
+        setVersions(
+          matchedSample.versions.map((v, idx) => ({
+            id: `ver-trial-${idx}-${Date.now().toString(36)}`,
+            name: v.name,
+            role: v.role,
+            tags: [...v.tags],
+            notes: v.notes,
+          }))
+        );
+        setPrefilledBannerNote(
+          "已根据首页试跑碎片原料为您预填项目基本信息与多视角版本草稿，请核对配置后点击「开始 AI 解析」。"
+        );
       } else {
-        const firstLine = trimmed.split(/\r?\n/)[0]?.trim() ?? "";
-        const guessedName = firstLine
-          .replace(/^[【\[\s•\-*]+/, "")
-          .replace(/[】\]]+$/, "")
-          .slice(0, 24);
-        if (guessedName) setName(guessedName);
-        setRawText(trimmed);
+        const isShortTitle = !trimmed.includes("\n") && trimmed.length <= 32;
+        if (isShortTitle) {
+          setName(trimmed);
+        } else {
+          // Smartly extract explicit "项目：xxx" line or first meaningful non-section-header line
+          const explicitProjectLine = trimmed.match(
+            /(?:项目名称|项目)[：:\s]+([^\r\n]{3,36})/
+          );
+          const meaningfulLine = trimmed
+            .split(/\r?\n/)
+            .map((l) => l.trim())
+            .find(
+              (l) =>
+                l.length >= 4 &&
+                !/^[【\[].*[】\]]$/.test(l) &&
+                !/^(原跟进记录|线索背景|手机随记|沟通记录)/.test(l)
+            );
+          const guessedName = (
+            explicitProjectLine?.[1]?.trim() ||
+            meaningfulLine?.replace(/^[•\-*\d.\s]+/, "").slice(0, 26) ||
+            "新建多视角交付项目"
+          ).trim();
+
+          setName(guessedName);
+          setRawText(trimmed);
+
+          const deadlineMatch = trimmed.match(
+            /((?:本周|下周|明天|后天|周[一二三四五六日天]|\d+月\d+日)[^，。；\r\n]{0,16}前)/
+          );
+          if (deadlineMatch?.[1]) {
+            setDeadline(deadlineMatch[1]);
+          }
+
+          const hasPartner = /代理|渠道|抬头开|单独发我|单独报/.test(trimmed);
+          setVersions(
+            hasPartner
+              ? [
+                  createVersionDraft("client"),
+                  createVersionDraft("partner"),
+                  createVersionDraft("internal"),
+                ]
+              : [createVersionDraft("client"), createVersionDraft("internal")]
+          );
+          setPrefilledBannerNote(
+            "已将首页输入的原始物料带入表单并初步预填版本结构，请核对或补充注意事项后点击「开始 AI 解析」。"
+          );
+        }
       }
     }
 
@@ -395,6 +463,12 @@ export function CreateProjectModal({
         </DialogHeader>
 
         <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
+          {prefilledBannerNote ? (
+            <div className="rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] px-3.5 py-2.5 text-[12px] leading-relaxed text-[#1E40AF]">
+              ✨ {prefilledBannerNote}
+            </div>
+          ) : null}
+
           {/* Step 1: Basic Info */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">

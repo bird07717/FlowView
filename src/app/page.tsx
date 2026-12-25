@@ -128,13 +128,6 @@ export default function HomePage() {
     setCreateOpen(true);
   };
 
-  const openSampleCreate = () => {
-    setCreateInitPrompt("");
-    setCreateInitFiles([]);
-    setCreateAutoSample(true);
-    setCreateOpen(true);
-  };
-
   return (
     <div className="flex min-h-screen bg-[#F8FAFC]">
       {/* Desktop Left Sidebar */}
@@ -208,7 +201,6 @@ export default function HomePage() {
             <WorkspaceBanner
               featuredProjectId={featuredProject?.id}
               onStartPrompt={openPromptCreate}
-              onStartSample={openSampleCreate}
               onOpenAllProjects={() => setDrawerOpen(true)}
             />
 

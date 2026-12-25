@@ -7,38 +7,52 @@ import {
   FileSpreadsheet,
   FolderSearch,
   Paperclip,
+  RefreshCw,
   Sparkles,
+  Wand2,
   X,
 } from "lucide-react";
+import { TRIAL_RAW_FRAGMENT_SAMPLES } from "@/data/seed-projects";
 import { cn } from "@/lib/utils";
 
 interface WorkspaceBannerProps {
   featuredProjectId?: string;
   onStartPrompt: (payload: { prompt: string; files: File[] }) => void;
-  onStartSample: () => void;
   onOpenAllProjects: () => void;
 }
 
 export function WorkspaceBanner({
   featuredProjectId,
   onStartPrompt,
-  onStartSample,
   onOpenAllProjects,
 }: WorkspaceBannerProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [prompt, setPrompt] = useState("");
   const [files, setFiles] = useState<File[]>([]);
+  const [trialIndex, setTrialIndex] = useState<number | null>(null);
 
   const handleSubmit = () => {
     onStartPrompt({ prompt: prompt.trim(), files });
-    setPrompt("");
-    setFiles([]);
   };
 
   const handlePickFiles = (list: FileList | null) => {
     if (!list || list.length === 0) return;
     setFiles((prev) => [...prev, ...Array.from(list)]);
   };
+
+  const handleFillTrialSample = () => {
+    const nextIdx =
+      trialIndex === null
+        ? 0
+        : (trialIndex + 1) % TRIAL_RAW_FRAGMENT_SAMPLES.length;
+    const sample = TRIAL_RAW_FRAGMENT_SAMPLES[nextIdx];
+    if (!sample) return;
+    setTrialIndex(nextIdx);
+    setPrompt(sample.rawText);
+  };
+
+  const activeSample =
+    trialIndex !== null ? TRIAL_RAW_FRAGMENT_SAMPLES[trialIndex] : null;
 
   return (
     <section className="flowview-hero-banner relative overflow-hidden rounded-3xl border border-[#DBEAFE]/90 px-5 py-9 sm:px-10 sm:py-11">
@@ -60,7 +74,7 @@ export function WorkspaceBanner({
         }}
       />
 
-      <div className="relative z-10 mx-auto flex max-w-[700px] flex-col items-center text-center">
+      <div className="relative z-10 mx-auto flex max-w-[720px] flex-col items-center text-center">
         {/* Subtle brand pill */}
         <div className="inline-flex items-center gap-1.5 rounded-full border border-[#DBEAFE] bg-white/80 px-3.5 py-1 text-[11.5px] font-medium text-[#3B5BDB] shadow-[0_1px_2px_rgba(37,99,235,0.06)] backdrop-blur-sm">
           <Sparkles className="h-3 w-3 text-[#6366F1]" />
@@ -72,24 +86,46 @@ export function WorkspaceBanner({
           今天想编排哪份多视角交付件？
         </h1>
 
-        {/* Live floating Prompt-to-Workspace Command Bar */}
+        {/* Live floating Command Bar (always opens configuration form on submit) */}
         <div className="flowview-command-shadow mt-6 w-full rounded-2xl bg-white/95 p-3 text-left backdrop-blur-md transition-shadow duration-200 sm:p-3.5">
+          {activeSample ? (
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#DBEAFE] bg-[#EFF6FF]/85 px-2.5 py-1.5 text-[11px]">
+              <span className="font-medium text-[#1D4ED8]">
+                ⚡ 已载入{activeSample.chipLabel}
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleFillTrialSample}
+                  className="inline-flex items-center gap-1 font-semibold text-[#2563EB] hover:underline"
+                >
+                  <RefreshCw className="h-2.5 w-2.5" />
+                  换一组样例
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPrompt("");
+                    setTrialIndex(null);
+                  }}
+                  aria-label="清空试跑原料"
+                  className="text-[#64748B] hover:text-[#0F172A]"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          ) : null}
+
           <textarea
             value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            onKeyDown={(e) => {
-              if (
-                e.key === "Enter" &&
-                !e.shiftKey &&
-                !e.nativeEvent.isComposing
-              ) {
-                e.preventDefault();
-                handleSubmit();
-              }
+            onChange={(e) => {
+              setPrompt(e.target.value);
+              if (trialIndex !== null) setTrialIndex(null);
             }}
-            rows={2}
-            placeholder="粘贴微信聊天记录、手机随记，或输入项目名称开始编排..."
-            className="min-h-[48px] w-full resize-none border-0 bg-transparent px-1.5 py-1 text-[14px] leading-relaxed text-[#0F172A] outline-none placeholder:text-[#94A3B8]"
+            rows={prompt.includes("\n") ? 5 : 2}
+            placeholder="粘贴杂乱沟通记录、手机随记，或点击下方「填入碎片原料试跑」，再点「开始编排」核对多视角表单..."
+            className="min-h-[52px] w-full resize-none border-0 bg-transparent px-1.5 py-1 text-[13.5px] leading-relaxed text-[#0F172A] outline-none placeholder:text-[#94A3B8]"
           />
 
           {/* Selected files preview chips */}
@@ -118,7 +154,7 @@ export function WorkspaceBanner({
           ) : null}
 
           <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#F1F5F9] pt-2.5">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <input
                 ref={fileInputRef}
                 type="file"
@@ -138,9 +174,15 @@ export function WorkspaceBanner({
                 <Paperclip className="h-3.5 w-3.5" />
                 上传 Excel / 文本
               </button>
-              <span className="hidden text-[11px] text-[#94A3B8] sm:inline">
-                自动拆分 业主 / 渠道 / 内部版
-              </span>
+
+              <button
+                type="button"
+                onClick={handleFillTrialSample}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#DBEAFE] bg-[#EFF6FF]/80 px-2.5 text-[12px] font-medium text-[#1D4ED8] transition-colors hover:bg-[#DBEAFE]"
+              >
+                <Wand2 className="h-3.5 w-3.5 text-[#4F46E5]" />
+                {trialIndex === null ? "填入碎片原料试跑" : "切换试跑原料"}
+              </button>
             </div>
 
             <button
@@ -171,11 +213,11 @@ export function WorkspaceBanner({
 
           <button
             type="button"
-            onClick={onStartSample}
+            onClick={handleFillTrialSample}
             className="inline-flex items-center gap-1.5 rounded-full border border-white/90 bg-white/75 px-3.5 py-1.5 text-[12px] font-medium text-[#334155] shadow-[0_1px_2px_rgba(15,23,42,0.04)] backdrop-blur-sm transition-all hover:border-[#BFDBFE] hover:bg-white hover:text-[#2563EB]"
           >
-            <FileSpreadsheet className="h-3 w-3 text-[#6366F1]" />
-            一键填入样例建项
+            <Wand2 className="h-3 w-3 text-[#6366F1]" />
+            一键载入真实销售碎片试跑
           </button>
 
           <button

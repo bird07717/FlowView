@@ -1,4 +1,4 @@
-import type { ExportHistoryItem, Project } from "@/types/flowview";
+import type { AudienceRole, ExportHistoryItem, Project } from "@/types/flowview";
 
 export const SEED_PROJECTS: Project[] = [
   {
@@ -940,17 +940,36 @@ export const SEED_EXPORT_HISTORY: ExportHistoryItem[] = [
   },
 ];
 
-// 供新建项目弹窗「填入测试样例物料」一键体验完整建项与解析流程
-export const SAMPLE_CREATE_PROJECT_INPUT = {
-  name: "澄浦港 3 号泊位码头桩基水下复检",
-  sceneTag: "港口码头 · 渠道协同",
-  deadline: "下周三 18:00 前提交业主复核单",
-  rawText: `【原跟进记录】
-代理商：远航港工服务（王工）
+export interface TrialFragmentSample {
+  id: string;
+  chipLabel: string;
+  name: string;
+  sceneTag: string;
+  deadline: string;
+  rawText: string;
+  versions: Array<{
+    name: string;
+    role: AudienceRole;
+    tags: string[];
+    notes: string;
+  }>;
+}
+
+// 供首页起手框「填入碎片原料试跑」与新建项目表单预填体验（保留完整表单核对流程）
+export const TRIAL_RAW_FRAGMENT_SAMPLES: TrialFragmentSample[] = [
+  {
+    id: "trial-port-channel",
+    chipLabel: "试跑样例 A：港口桩基复检（业主白标 + 渠道报价 + 内部推进）",
+    name: "澄浦港 3 号泊位码头桩基水下复检",
+    sceneTag: "港口码头 · 渠道三方",
+    deadline: "下周三 18:00 前提交业主复核样页",
+    rawText: `【原跟进记录】
+项目：澄浦港 3 号泊位码头桩基水下复检
+代理商：远航港工服务有限公司（王工）
 业主方：澄浦港务设备科（赵主任）
 需求：3 号泊位高桩码头水下 12 根受撞桩基复检，业主担心去年施工队的报告和现场桩号对不上。
 
-【12/24 微信聊天 · 王工】
+【12/24 沟通记录 · 王工】
 14:12 王工：林工，赵主任下周要拿一页复检清单去开会，切记别放你们沧汀的公司名，也别写那套 9.5 万的服务打包价！
 14:15 王工：我们自己想看看买一台 S2 标准包的渠道价，抬头开「远航港工服务有限公司」，单独发我一份。
 14:18 王工：对了，去年 3B 桩水深和水流流速还没测到，待定项先别瞎编数字。
@@ -959,4 +978,63 @@ export const SAMPLE_CREATE_PROJECT_INPUT = {
 • 澄浦港 3 号泊位，记得在给赵主任的标题里标上“复检样例”
 • 问一下研发：强流工况下 S2 怎么稳定悬停？
 • 表格列数比较多，注意横向 A4 打印别裁切右列`,
-};
+    versions: [
+      {
+        name: "业主复核白标版 · 赵主任",
+        role: "client",
+        tags: ["白标脱敏", "禁报价", "需标样例"],
+        notes:
+          "发给澄浦港务赵主任：严禁出现沧汀公司名与 9.5 万服务打包价；标题须标注“复检样例”；注意宽表横向 A4 打印避免裁切最右列。",
+      },
+      {
+        name: "渠道设备报价版 · 王工",
+        role: "partner",
+        tags: ["锁定抬头", "渠道专供"],
+        notes:
+          "抬头锁定为“远航港工服务有限公司”，单独呈现 S2 标准包渠道价，3B 桩水深与强流悬停待确认项勿瞎编。",
+      },
+      {
+        name: "内部核价与产研协同版",
+        role: "internal",
+        tags: ["强流评估", "商机跟进"],
+        notes:
+          "内部流转：向研发核实强流悬停技术边界，同步追踪远航港工自购 S2 标准包潜在商机。",
+      },
+    ],
+  },
+  {
+    id: "trial-municipal-direct",
+    chipLabel: "试跑样例 B：市政暗涵排口声呐排查（直客方案 + 产研排期单）",
+    name: "临江大道市政暗涵水下声呐排口排查",
+    sceneTag: "市政水务 · 直客对接",
+    deadline: "周五 12:00 前发李科长初版方案",
+    rawText: `【线索背景】
+项目：临江大道市政暗涵水下声呐排口排查
+客户：临江市排水管理处（李科长 / 现场周队长）
+预算摸底：处里应急排查专项预算约 12 万上限（李科长叮嘱正式汇报材料先别写死总价，按单公里分段报）。
+
+【12/25 现场随记】
+• 涵洞浑水能见度几乎为零，光学相机看不清，必须挂图像声呐选配件
+• 周队长问泥沙淤积厚度能不能直接测出来？我没敢打包票，得问研发魏巍声呐测淤泥边界准不准
+• 周五中午前给李科长发初版技术与分段报价方案，不要塞通用企业宣传套话
+• 下周二如果要带样机去暗涵口实测，得协调工程部排期`,
+    versions: [
+      {
+        name: "排水处技术与分段方案版 · 李科长",
+        role: "client",
+        tags: ["分段报价", "禁夸大声呐测淤", "去宣传套话"],
+        notes:
+          "发给临江市排水处李科长：采用单公里分段参考口径，勿直接写死 12 万预算上限；在研发确认前不得承诺声呐可精确测量淤泥厚度；去除空泛企业宣传介绍。",
+      },
+      {
+        name: "内部声呐评估与样机排期单 · 魏巍",
+        role: "internal",
+        tags: ["声呐边界核实", "工程排期"],
+        notes:
+          "面向内部研发与工程团队：核实浑水暗涵工况下图像声呐识别淤积边界的真实精度，并协调下周二现场样机实测排期。",
+      },
+    ],
+  },
+];
+
+export const SAMPLE_CREATE_PROJECT_INPUT = TRIAL_RAW_FRAGMENT_SAMPLES[0];

@@ -24,20 +24,20 @@ export function QuickTourBanner({ onDismiss }: QuickTourBannerProps) {
         </div>
         <div className="space-y-1.5">
           <h3 className="text-[13px] font-semibold text-[#0F172A]">
-            首次体验快速导览
+            核心亮点快速导览
           </h3>
           <div className="space-y-1 text-[12px] leading-relaxed text-[#475569]">
             <p>
               <span className="mr-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-[#2563EB] text-[10px] font-bold text-white">
                 1
               </span>
-              点进「<strong>北洄河跨河桥梁水下巡查</strong>」体验三方版本切换、聚光灯定位拆雷、照片↔视频时间轴跳秒联动与 A4 横向防截断导出。
+              点进「<strong>北洄河跨河桥梁水下巡查</strong>」，顶部一键切换「<strong>多视角隔离对照</strong>」矩阵，体验行内波浪线高亮 + 红绿 Diff 脱敏撤回、视频跳秒联动及对外伴随发送话术包。
             </p>
             <p>
               <span className="mr-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-[#2563EB] text-[10px] font-bold text-white">
                 2
               </span>
-              在右侧助手点击「<strong>重新 DeepSeek 语义审校</strong>」或「<strong>追加内容</strong>」（内置贺旭晚间确认芯片），实时测试 L2 隐性越界拦截与增量规则提取。
+              在工作台右侧点击「<strong>追加内容</strong>」输入补充信息，查看<strong>跨视角联动分发路线图</strong>并一键更新多版本；或在首页点击「<strong>填入碎片原料试跑</strong>」➔「<strong>开始编排</strong>」进入表单核对建项。
             </p>
           </div>
         </div>
