@@ -11,6 +11,7 @@ import {
   Eye,
   FileText,
   FileType2,
+  MessageSquareQuote,
   MessageSquareText,
   Plus,
   Share2,
@@ -45,6 +46,7 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { getRoleMeta } from "@/lib/role-meta";
+import { buildOutboundCompanionNote } from "@/lib/sales-collab-kit";
 import type { AudienceRole, Project, ProjectVersion } from "@/types/flowview";
 
 interface WorkspaceHeaderProps {
@@ -309,6 +311,34 @@ export function WorkspaceHeader({
                   <div className="font-medium text-[#0F172A]">复制微信排版文本</div>
                   <div className="text-[10px] text-[#64748B]">
                     写入剪贴板并记录历史
+                  </div>
+                </div>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={async () => {
+                  const companion = buildOutboundCompanionNote(
+                    project,
+                    activeVersion
+                  );
+                  try {
+                    await navigator.clipboard.writeText(companion.message);
+                    toast.success(
+                      `已复制「${companion.recipientBadge}」伴随发送话术`
+                    );
+                  } catch {
+                    toast.error("复制话术失败");
+                  }
+                }}
+                className="cursor-pointer gap-2 text-[12px]"
+              >
+                <MessageSquareQuote className="h-4 w-4 text-[#4F46E5]" />
+                <div>
+                  <div className="font-medium text-[#0F172A]">
+                    复制伴随发送话术
+                  </div>
+                  <div className="text-[10px] text-[#64748B]">
+                    配 PDF/Word 发对方的防串台留言
                   </div>
                 </div>
               </DropdownMenuItem>

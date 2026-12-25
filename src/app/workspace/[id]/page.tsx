@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { WorkspaceHeader } from "@/components/workspace/WorkspaceHeader";
 import { DeliverableCanvas } from "@/components/workspace/DeliverableCanvas";
+import type { AppliedFixRecord } from "@/components/workspace/InlineRiskBanner";
 import { ExportConfirmModal } from "@/components/workspace/ExportConfirmModal";
 import { SharePreviewModal } from "@/components/workspace/SharePreviewModal";
 import { FlowViewAssistant } from "@/components/assistant/FlowViewAssistant";
@@ -17,6 +18,7 @@ import { computeAllFixesPatch, computeIssueFixPatch } from "@/lib/apply-issue-fi
 import { exportVersionToPdf } from "@/lib/export-pdf";
 import { exportVersionToDocx } from "@/lib/export-docx";
 import { buildWechatText, copyVersionToWechat } from "@/lib/export-wechat";
+import { buildOutboundCompanionNote } from "@/lib/sales-collab-kit";
 import type {
   AuditIssue,
   HiddenOpportunity,
@@ -72,6 +74,26 @@ export default function WorkspacePage() {
   const [pendingExportFormat, setPendingExportFormat] = useState<
     "pdf" | "docx" | "wechat" | null
   >(null);
+  const [undoRecordsByVersion, setUndoRecordsByVersion] = useState<
+    Record<
+      string,
+      Array<
+        AppliedFixRecord & {
+          restoreSnapshot: Pick<
+            ProjectVersion,
+            | "docHeaderBrand"
+            | "docTitle"
+            | "docSubtitle"
+            | "introText"
+            | "footerNote"
+            | "quoteHeader"
+            | "sections"
+            | "printOrientation"
+          >;
+        }
+      >
+    >
+  >({});
   const highlightTimerRef = useRef<number | null>(null);
 
   // Support share links: /workspace/[id]?preview=1&version=...
@@ -152,7 +174,19 @@ export default function WorkspacePage() {
     updateVersion(project.id, activeVersion.id, patch);
   };
 
+  const captureRestoreSnapshot = (ver: ProjectVersion) => ({
+    docHeaderBrand: ver.docHeaderBrand,
+    docTitle: ver.docTitle,
+    docSubtitle: ver.docSubtitle,
+    introText: ver.introText,
+    footerNote: ver.footerNote,
+    quoteHeader: ver.quoteHeader,
+    sections: ver.sections.map((s) => ({ ...s })),
+    printOrientation: ver.printOrientation,
+  });
+
   const handleApplyIssueFix = (issue: AuditIssue) => {
+    const restoreSnapshot = captureRestoreSnapshot(activeVersion);
     const patch = computeIssueFixPatch(activeVersion, issue);
     updateVersion(project.id, activeVersion.id, {
       ...patch,
@@ -160,17 +194,118 @@ export default function WorkspacePage() {
         i.id === issue.id ? { ...i, resolved: true } : i
       ),
     });
+
+    if (
+      issue.category !== "layout_overflow" &&
+      issue.suggestedFix !== "SWITCH_LANDSCAPE" &&
+      issue.matchedText
+    ) {
+      setUndoRecordsByVersion((prev) => {
+        const list = prev[activeVersion.id] ?? [];
+        const filtered = list.filter((item) => item.issueId !== issue.id);
+        return {
+          ...prev,
+          [activeVersion.id]: [
+            ...filtered,
+            {
+              issueId: issue.id,
+              issueTitle: issue.title,
+              targetBlockId: issue.targetBlockId,
+              beforeText: issue.matchedText,
+              afterText: issue.suggestedFix,
+              restoreSnapshot,
+            },
+          ],
+        };
+      });
+    }
+
     toast.success(
       issue.category === "layout_overflow"
         ? "已切换 A4 横向防截断自适应排版"
-        : `已修复「${issue.title}」`
+        : `已采纳脱敏改写「${issue.title}」（可在画布下方一键撤回）`
     );
   };
 
+  const handleUndoIssueFix = (issueId: string) => {
+    const list = undoRecordsByVersion[activeVersion.id] ?? [];
+    const rec = list.find((item) => item.issueId === issueId);
+    if (!rec) return;
+
+    const targetIssue = activeVersion.issues.find((i) => i.id === issueId);
+    const restorePatch: Partial<ProjectVersion> = {};
+
+    if (rec.targetBlockId === "docHeaderBrand") {
+      restorePatch.docHeaderBrand = rec.restoreSnapshot.docHeaderBrand;
+    } else if (rec.targetBlockId === "docTitle") {
+      restorePatch.docTitle = rec.restoreSnapshot.docTitle;
+      restorePatch.docSubtitle = rec.restoreSnapshot.docSubtitle;
+    } else if (rec.targetBlockId === "introText") {
+      restorePatch.introText = rec.restoreSnapshot.introText;
+    } else if (rec.targetBlockId === "footerNote") {
+      restorePatch.footerNote = rec.restoreSnapshot.footerNote;
+    } else if (rec.targetBlockId === "quoteHeader") {
+      restorePatch.quoteHeader = rec.restoreSnapshot.quoteHeader;
+    } else if (
+      rec.targetBlockId &&
+      activeVersion.sections.some((s) => s.id === rec.targetBlockId)
+    ) {
+      const oldSec = rec.restoreSnapshot.sections.find(
+        (s) => s.id === rec.targetBlockId
+      );
+      if (oldSec) {
+        restorePatch.sections = activeVersion.sections.map((s) =>
+          s.id === rec.targetBlockId ? { ...oldSec } : s
+        );
+      }
+    } else {
+      Object.assign(restorePatch, rec.restoreSnapshot);
+    }
+
+    updateVersion(project.id, activeVersion.id, {
+      ...restorePatch,
+      issues: activeVersion.issues.map((i) =>
+        i.id === issueId ? { ...i, resolved: false } : i
+      ),
+    });
+
+    setUndoRecordsByVersion((prev) => ({
+      ...prev,
+      [activeVersion.id]: (prev[activeVersion.id] ?? []).filter(
+        (item) => item.issueId !== issueId
+      ),
+    }));
+
+    toast.info(`已撤回「${targetIssue?.title ?? rec.issueTitle}」改写，恢复原句`);
+  };
+
   const handleApplyAllFixes = () => {
+    const restoreSnapshot = captureRestoreSnapshot(activeVersion);
+    const unresolvedTextIssues = activeVersion.issues.filter(
+      (i) =>
+        !i.resolved &&
+        i.category !== "layout_overflow" &&
+        i.suggestedFix !== "SWITCH_LANDSCAPE" &&
+        Boolean(i.matchedText)
+    );
     const patch = computeAllFixesPatch(activeVersion);
     updateVersion(project.id, activeVersion.id, patch);
-    toast.success("已一键脱敏并修复全部待处理风险");
+
+    if (unresolvedTextIssues.length > 0) {
+      setUndoRecordsByVersion((prev) => ({
+        ...prev,
+        [activeVersion.id]: unresolvedTextIssues.map((iss) => ({
+          issueId: iss.id,
+          issueTitle: iss.title,
+          targetBlockId: iss.targetBlockId,
+          beforeText: iss.matchedText,
+          afterText: iss.suggestedFix,
+          restoreSnapshot,
+        })),
+      }));
+    }
+
+    toast.success("已一键脱敏并修复全部待处理风险（各段落均支持单独撤回）");
   };
 
   const handleFixAllForVersion = (targetVersionId: string) => {
@@ -191,20 +326,35 @@ export default function WorkspacePage() {
     compliancePassed: boolean
   ) => {
     const snapshotText = buildWechatText(project.name, versionToExport);
+    const companion = buildOutboundCompanionNote(project, versionToExport);
     try {
       if (format === "pdf") {
         toast.loading("正在生成防截断高清 PDF...", { id: "export-task" });
         await exportVersionToPdf(project.name, versionToExport);
-        toast.success("PDF 已生成并开始下载（已归档至首页历史）", {
+        toast.success("PDF 已下载 · 可顺手复制伴随话术发给对方", {
           id: "export-task",
+          action: {
+            label: "复制伴随话术",
+            onClick: () => {
+              void navigator.clipboard.writeText(companion.message);
+              toast.success("已复制防串台伴随发送话术");
+            },
+          },
         });
       } else if (format === "docx") {
         toast.loading("正在生成自适应中文 Word (.docx)...", {
           id: "export-task",
         });
         await exportVersionToDocx(project.name, versionToExport);
-        toast.success("Word 文档已生成并开始下载（已归档至首页历史）", {
+        toast.success("Word 已下载 · 可顺手复制伴随话术发给对方", {
           id: "export-task",
+          action: {
+            label: "复制伴随话术",
+            onClick: () => {
+              void navigator.clipboard.writeText(companion.message);
+              toast.success("已复制防串台伴随发送话术");
+            },
+          },
         });
       } else {
         await copyVersionToWechat(project.name, versionToExport);
@@ -296,8 +446,10 @@ export default function WorkspacePage() {
             onFixAllVersion={handleFixAllForVersion}
             highlightedBlockId={highlightedBlockId}
             highlightedLabel={highlightedLabel}
+            recentFixes={undoRecordsByVersion[activeVersion.id] ?? []}
             onPatchVersion={handlePatchVersion}
             onApplyIssueFix={handleApplyIssueFix}
+            onUndoIssueFix={handleUndoIssueFix}
             onUpdateOpportunity={handleUpdateOpportunity}
             onClickSource={(ref) => openMaterialsWithRef(ref)}
             onOpenMaterials={() => openMaterialsWithRef()}

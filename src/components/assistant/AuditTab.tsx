@@ -1,17 +1,23 @@
 "use client";
 
+import { useState } from "react";
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
+  Copy,
   Lightbulb,
   Loader2,
   MapPin,
+  MessageSquareShare,
   Paperclip,
   RefreshCw,
   ShieldAlert,
   Sparkles,
 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { buildGapFollowUpDraft } from "@/lib/sales-collab-kit";
 import { cn } from "@/lib/utils";
 import type { AuditIssue, Project, ProjectVersion } from "@/types/flowview";
 
@@ -55,6 +61,12 @@ export function AuditTab({
     project.versions
       .flatMap((v) => v.internalDealBoard?.hiddenOpportunities ?? [])
       .filter((o) => o.status === "pending");
+
+  const [expandedGapId, setExpandedGapId] = useState<string | null>(null);
+  const [customGapDrafts, setCustomGapDrafts] = useState<Record<string, string>>(
+    {}
+  );
+  const [copiedGapId, setCopiedGapId] = useState<string | null>(null);
 
   return (
     <div className="space-y-3.5">
@@ -203,6 +215,21 @@ export function AuditTab({
                   {iss.reason}
                 </p>
 
+                {!isLayout && iss.matchedText ? (
+                  <div className="mt-2 space-y-1 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-2 text-[10.5px]">
+                    <div className="rounded bg-[#FEF2F2] px-1.5 py-0.5 text-[#B91C1C]">
+                      <span className="mr-1 font-mono font-bold">−</span>
+                      <span className="line-through">{iss.matchedText}</span>
+                    </div>
+                    <div className="rounded bg-[#ECFDF5] px-1.5 py-0.5 font-medium text-[#047857]">
+                      <span className="mr-1 font-mono font-bold">+</span>
+                      <span>
+                        {iss.suggestedFix || "（直接剥离该敏感表述）"}
+                      </span>
+                    </div>
+                  </div>
+                ) : null}
+
                 {iss.sourceRef ? (
                   <button
                     type="button"
@@ -271,26 +298,104 @@ export function AuditTab({
             </div>
           ))}
 
-          <div className="space-y-1.5">
-            {project.gaps.map((gap) => (
-              <label
-                key={gap.id}
-                className={cn(
-                  "flex cursor-pointer items-start gap-2 rounded-lg border px-2.5 py-2 text-[11px] leading-snug transition-colors",
-                  gap.resolved
-                    ? "border-[#E2E8F0] bg-[#F8FAFC] text-[#94A3B8] line-through"
-                    : "border-[#E2E8F0] bg-[#FFFBEB]/40 text-[#475569] hover:border-[#FDE68A] hover:bg-[#FFFBEB]"
-                )}
-              >
-                <input
-                  type="checkbox"
-                  checked={gap.resolved}
-                  onChange={() => onToggleGap(gap.id)}
-                  className="mt-0.5 h-3.5 w-3.5 rounded accent-[#059669]"
-                />
-                <span className="flex-1">{gap.text}</span>
-              </label>
-            ))}
+          <div className="space-y-2">
+            {project.gaps.map((gap) => {
+              const followUp = buildGapFollowUpDraft(project, gap);
+              const isExpanded = expandedGapId === gap.id && !gap.resolved;
+              const draftText = customGapDrafts[gap.id] ?? followUp.draft;
+
+              return (
+                <div
+                  key={gap.id}
+                  className={cn(
+                    "rounded-xl border px-2.5 py-2 text-[11px] leading-snug transition-colors",
+                    gap.resolved
+                      ? "border-[#E2E8F0] bg-[#F8FAFC] text-[#94A3B8]"
+                      : "border-[#FDE68A]/90 bg-[#FFFBEB]/45 text-[#475569]"
+                  )}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <label className="flex flex-1 cursor-pointer items-start gap-2">
+                      <input
+                        type="checkbox"
+                        checked={gap.resolved}
+                        onChange={() => onToggleGap(gap.id)}
+                        className="mt-0.5 h-3.5 w-3.5 rounded accent-[#059669]"
+                      />
+                      <span className={cn(gap.resolved && "line-through")}>
+                        {gap.text}
+                      </span>
+                    </label>
+
+                    {!gap.resolved ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedGapId((prev) =>
+                            prev === gap.id ? null : gap.id
+                          )
+                        }
+                        className={cn(
+                          "inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-semibold transition-colors",
+                          isExpanded
+                            ? "border-[#2563EB] bg-[#2563EB] text-white"
+                            : "border-[#DBEAFE] bg-white text-[#1D4ED8] hover:bg-[#EFF6FF]"
+                        )}
+                        title="对外留白不瞎承诺，对内一键生成核实追问消息"
+                      >
+                        <MessageSquareShare className="h-2.5 w-2.5" />
+                        拟追问
+                      </button>
+                    ) : null}
+                  </div>
+
+                  {isExpanded ? (
+                    <div className="mt-2 space-y-1.5 rounded-lg border border-[#DBEAFE] bg-white p-2">
+                      <div className="flex items-center justify-between gap-1 text-[10px]">
+                        <span className="font-semibold text-[#1D4ED8]">
+                          {followUp.targetLabel}（防过度承诺·协同追问）
+                        </span>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await navigator.clipboard.writeText(draftText);
+                              setCopiedGapId(gap.id);
+                              toast.success(`已复制「${followUp.targetLabel}」追问话术`);
+                              window.setTimeout(
+                                () => setCopiedGapId(null),
+                                1800
+                              );
+                            } catch {
+                              toast.error("复制失败");
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 rounded bg-[#EFF6FF] px-1.5 py-0.5 font-semibold text-[#2563EB] hover:bg-[#DBEAFE]"
+                        >
+                          {copiedGapId === gap.id ? (
+                            <Check className="h-2.5 w-2.5 text-[#059669]" />
+                          ) : (
+                            <Copy className="h-2.5 w-2.5" />
+                          )}
+                          {copiedGapId === gap.id ? "已复制" : "复制追问"}
+                        </button>
+                      </div>
+                      <textarea
+                        value={draftText}
+                        onChange={(e) =>
+                          setCustomGapDrafts((prev) => ({
+                            ...prev,
+                            [gap.id]: e.target.value,
+                          }))
+                        }
+                        rows={3}
+                        className="w-full resize-none rounded border border-[#E2E8F0] bg-[#F8FAFC] p-1.5 text-[11px] leading-relaxed text-[#1E293B] outline-none focus:border-[#2563EB] focus:bg-white"
+                      />
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
           </div>
         </div>
       ) : null}

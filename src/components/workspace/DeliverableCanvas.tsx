@@ -13,8 +13,11 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
-import { AutoResizeTextarea } from "@/components/workspace/AutoResizeTextarea";
-import { InlineRiskBanner } from "@/components/workspace/InlineRiskBanner";
+import { HighlightedTextField } from "@/components/workspace/HighlightedTextField";
+import {
+  InlineRiskBanner,
+  type AppliedFixRecord,
+} from "@/components/workspace/InlineRiskBanner";
 import { InspectionVideoBlock } from "@/components/workspace/InspectionVideoBlock";
 import { GenericTableBlock } from "@/components/workspace/GenericTableBlock";
 import { QuoteSheetBlock } from "@/components/workspace/QuoteSheetBlock";
@@ -38,8 +41,10 @@ interface DeliverableCanvasProps {
   onFixAllVersion: (versionId: string) => void;
   highlightedBlockId: string | null;
   highlightedLabel?: string | null;
+  recentFixes?: AppliedFixRecord[];
   onPatchVersion: (patch: Partial<ProjectVersion>) => void;
   onApplyIssueFix: (issue: AuditIssue) => void;
+  onUndoIssueFix?: (issueId: string) => void;
   onUpdateOpportunity: (
     oppId: string,
     status: HiddenOpportunity["status"]
@@ -58,8 +63,10 @@ export function DeliverableCanvas({
   onFixAllVersion,
   highlightedBlockId,
   highlightedLabel,
+  recentFixes = [],
   onPatchVersion,
   onApplyIssueFix,
+  onUndoIssueFix,
   onUpdateOpportunity,
   onClickSource,
   onOpenMaterials,
@@ -75,6 +82,9 @@ export function DeliverableCanvas({
 
   const issuesFor = (blockId: string) =>
     version.issues.filter((i) => !i.resolved && i.targetBlockId === blockId);
+
+  const recentFixesFor = (blockId: string) =>
+    recentFixes.filter((r) => r.targetBlockId === blockId);
 
   const hasHighRisk = (blockId: string) =>
     issuesFor(blockId).some((i) => i.severity === "high");
@@ -325,12 +335,15 @@ export function DeliverableCanvas({
                   <div className="mb-0.5 text-[10px] font-medium tracking-wider text-[#94A3B8]">
                     页眉来源标识
                   </div>
-                  <input
+                  <HighlightedTextField
                     value={version.docHeaderBrand}
-                    onChange={(e) =>
-                      onPatchVersion({ docHeaderBrand: e.target.value })
+                    onChange={(docHeaderBrand) =>
+                      onPatchVersion({ docHeaderBrand })
                     }
-                    className="w-full bg-transparent text-[12.5px] font-semibold text-[#334155] outline-none"
+                    issues={issuesFor("docHeaderBrand")}
+                    multiline={false}
+                    ariaLabel="页眉来源标识"
+                    className="text-[12.5px] font-semibold text-[#334155]"
                   />
                 </div>
                 <span className="tabular-nums-sans shrink-0 rounded-full bg-[#F1F5F9] px-2.5 py-0.5 text-[10.5px] font-medium text-[#64748B]">
@@ -341,7 +354,9 @@ export function DeliverableCanvas({
               </div>
               <InlineRiskBanner
                 issues={issuesFor("docHeaderBrand")}
+                recentFixes={recentFixesFor("docHeaderBrand")}
                 onApplyFix={onApplyIssueFix}
+                onUndoFix={onUndoIssueFix}
                 onClickSource={onClickSource}
               />
             </div>
@@ -349,9 +364,11 @@ export function DeliverableCanvas({
             {/* Title & Subtitle Block */}
             <div data-block-id="docTitle" className={blockClass("docTitle")}>
               {renderBlockAccent("docTitle")}
-              <AutoResizeTextarea
+              <HighlightedTextField
                 value={version.docTitle}
                 onChange={(v) => onPatchVersion({ docTitle: v })}
+                issues={issuesFor("docTitle")}
+                minRows={1}
                 className="text-[22px] leading-snug font-bold tracking-tight text-[#0F172A] sm:text-[24px]"
                 ariaLabel="文档标题"
               />
@@ -365,7 +382,9 @@ export function DeliverableCanvas({
               />
               <InlineRiskBanner
                 issues={issuesFor("docTitle")}
+                recentFixes={recentFixesFor("docTitle")}
                 onApplyFix={onApplyIssueFix}
+                onUndoFix={onUndoIssueFix}
                 onClickSource={onClickSource}
               />
             </div>
@@ -376,16 +395,19 @@ export function DeliverableCanvas({
               <div className="mb-1 text-[10px] font-medium text-[#94A3B8]">
                 导语说明
               </div>
-              <AutoResizeTextarea
+              <HighlightedTextField
                 value={version.introText}
                 onChange={(v) => onPatchVersion({ introText: v })}
+                issues={issuesFor("introText")}
                 minRows={2}
                 className="text-[13.5px] leading-[1.75] text-[#334155]"
                 ariaLabel="导语说明"
               />
               <InlineRiskBanner
                 issues={issuesFor("introText")}
+                recentFixes={recentFixesFor("introText")}
                 onApplyFix={onApplyIssueFix}
+                onUndoFix={onUndoIssueFix}
                 onClickSource={onClickSource}
               />
             </div>
@@ -517,7 +539,7 @@ export function DeliverableCanvas({
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
-                  <AutoResizeTextarea
+                  <HighlightedTextField
                     value={sec.body}
                     onChange={(v) =>
                       onPatchVersion({
@@ -526,12 +548,15 @@ export function DeliverableCanvas({
                         ),
                       })
                     }
+                    issues={issuesFor(sec.id)}
                     minRows={2}
                     className="mt-1 text-[13px] leading-[1.75] text-[#475569]"
                   />
                   <InlineRiskBanner
                     issues={issuesFor(sec.id)}
+                    recentFixes={recentFixesFor(sec.id)}
                     onApplyFix={onApplyIssueFix}
+                    onUndoFix={onUndoIssueFix}
                     onClickSource={onClickSource}
                   />
                 </div>
@@ -554,9 +579,10 @@ export function DeliverableCanvas({
                 <div className="mb-1 text-[10px] font-medium text-[#94A3B8]">
                   页脚备注
                 </div>
-                <AutoResizeTextarea
+                <HighlightedTextField
                   value={version.footerNote}
                   onChange={(v) => onPatchVersion({ footerNote: v })}
+                  issues={issuesFor("footerNote")}
                   minRows={1}
                   className="text-[12px] leading-relaxed text-[#64748B]"
                   ariaLabel="页脚备注"
@@ -564,7 +590,9 @@ export function DeliverableCanvas({
               </div>
               <InlineRiskBanner
                 issues={issuesFor("footerNote")}
+                recentFixes={recentFixesFor("footerNote")}
                 onApplyFix={onApplyIssueFix}
+                onUndoFix={onUndoIssueFix}
                 onClickSource={onClickSource}
               />
             </div>

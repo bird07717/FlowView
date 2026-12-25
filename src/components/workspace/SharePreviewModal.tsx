@@ -1,7 +1,16 @@
 "use client";
 
-import { Check, Copy, FileText, FileType2, Link2, Lock } from "lucide-react";
-import { useState } from "react";
+import {
+  Check,
+  Copy,
+  FileText,
+  FileType2,
+  Link2,
+  Lock,
+  MessageSquareQuote,
+  ShieldCheck,
+} from "lucide-react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -14,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { InspectionVideoBlock } from "@/components/workspace/InspectionVideoBlock";
 import { GenericTableBlock } from "@/components/workspace/GenericTableBlock";
 import { QuoteSheetBlock } from "@/components/workspace/QuoteSheetBlock";
+import { buildOutboundCompanionNote } from "@/lib/sales-collab-kit";
 import type { Project, ProjectVersion } from "@/types/flowview";
 
 interface SharePreviewModalProps {
@@ -32,6 +42,24 @@ export function SharePreviewModal({
   onRequestExport,
 }: SharePreviewModalProps) {
   const [copiedLink, setCopiedLink] = useState(false);
+  const [copiedCompanion, setCopiedCompanion] = useState(false);
+  const companion = buildOutboundCompanionNote(project, version);
+  const [companionDraft, setCompanionDraft] = useState(companion.message);
+
+  useEffect(() => {
+    setCompanionDraft(buildOutboundCompanionNote(project, version).message);
+  }, [project, version]);
+
+  const handleCopyCompanion = async () => {
+    try {
+      await navigator.clipboard.writeText(companionDraft);
+      setCopiedCompanion(true);
+      toast.success("已复制防串台伴随发送话术，可直接粘贴发给对方");
+      window.setTimeout(() => setCopiedCompanion(false), 1800);
+    } catch {
+      toast.error("复制话术失败");
+    }
+  };
 
   const handleCopyShareLink = async () => {
     const url =
@@ -110,6 +138,59 @@ export function SharePreviewModal({
         </DialogHeader>
 
         <div className="flex-1 overflow-y-auto p-5 sm:p-8">
+          {/* Outbound Companion Message Kit (Sales Last-Mile Package) */}
+          <div className="mx-auto mb-5 max-w-[900px] rounded-2xl border border-[#BFDBFE] bg-gradient-to-r from-[#EFF6FF] via-white to-[#ECFDF5]/50 p-4 shadow-2xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#2563EB] px-2.5 py-0.5 text-[11px] font-semibold text-white">
+                  <MessageSquareQuote className="h-3 w-3" />
+                  {companion.recipientBadge}
+                </span>
+                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#047857]">
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  {companion.guardrailNote}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  onClick={() => void handleCopyCompanion()}
+                  className="h-7 gap-1 border-[#93C5FD] bg-white text-[11px] font-semibold text-[#1D4ED8] hover:bg-[#EFF6FF]"
+                >
+                  {copiedCompanion ? (
+                    <Check className="h-3 w-3 text-[#059669]" />
+                  ) : (
+                    <Copy className="h-3 w-3" />
+                  )}
+                  {copiedCompanion ? "已复制话术" : "复制伴随发送话术"}
+                </Button>
+                <Button
+                  type="button"
+                  size="xs"
+                  onClick={async () => {
+                    await handleCopyCompanion();
+                    onRequestExport("pdf");
+                  }}
+                  className="h-7 gap-1 bg-[#2563EB] text-[11px] font-semibold text-white hover:bg-[#1D4ED8]"
+                >
+                  <FileText className="h-3 w-3" />
+                  导出 PDF + 复制话术
+                </Button>
+              </div>
+            </div>
+
+            <textarea
+              value={companionDraft}
+              onChange={(e) => setCompanionDraft(e.target.value)}
+              rows={2}
+              aria-label="伴随发送话术"
+              className="mt-2.5 w-full resize-none rounded-xl border border-[#DBEAFE] bg-white/95 px-3 py-2 text-[12px] leading-relaxed text-[#1E293B] outline-none focus:border-[#2563EB]"
+            />
+          </div>
+
           <div className="flowview-paper-shadow mx-auto max-w-[900px] space-y-5 rounded-2xl border border-[#E2E8F0] bg-white p-6 sm:p-10">
             <div className="flex items-center justify-between border-b border-[#F1F5F9] pb-3 text-[12px] text-[#64748B]">
               <span className="font-medium text-[#334155]">
