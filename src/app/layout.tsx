@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import "@fontsource-variable/plus-jakarta-sans";
+import "@fontsource-variable/noto-sans-sc";
+import "@fontsource-variable/jetbrains-mono";
 import { Toaster } from "sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import "./globals.css";

@@ -83,9 +83,9 @@ export function ExportHistorySidebar({
   };
 
   return (
-    <aside className="flex h-full w-full shrink-0 flex-col border-r border-[#E2E8F0] bg-[#FFFFFF] lg:w-[276px]">
+    <aside className="flex h-full w-full shrink-0 flex-col border-r border-[#E2E8F0] bg-[#F8FAFC] lg:w-[272px]">
       {/* Brand header */}
-      <div className="flex items-center justify-between border-b border-[#E2E8F0] px-4 py-4">
+      <div className="flex items-center justify-between border-b border-[#E2E8F0] bg-white px-4 py-3.5">
         <div className="flex items-center gap-2.5">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-[#2563EB] to-[#4F46E5] text-white shadow-sm">
             <Sparkles className="h-4 w-4" />
@@ -115,7 +115,7 @@ export function ExportHistorySidebar({
           </span>
         </div>
 
-        <div className="grid grid-cols-4 gap-1 rounded-lg bg-[#F1F5F9] p-1">
+        <div className="grid grid-cols-4 gap-1 rounded-lg bg-[#E2E8F0]/70 p-0.5">
           {FILTER_OPTIONS.map((opt) => (
             <button
               key={opt.value}
@@ -136,7 +136,7 @@ export function ExportHistorySidebar({
 
       {/* History list */}
       <ScrollArea className="flex-1 px-3">
-        <div className="space-y-2.5 pb-4">
+        <div className="space-y-2 pb-4">
           {filteredItems.length === 0 ? (
             <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-3 py-8 text-center">
               <p className="text-[12px] font-medium text-[#64748B]">
@@ -173,7 +173,7 @@ export function ExportHistorySidebar({
               return (
                 <div
                   key={item.id}
-                  className="group rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-3 transition-all hover:border-[#CBD5E1] hover:shadow-xs"
+                  className="group rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-all hover:border-[#CBD5E1] hover:shadow-xs"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span
@@ -185,7 +185,7 @@ export function ExportHistorySidebar({
                       {formatBadge.icon}
                       {formatBadge.label}
                     </span>
-                    <span className="font-mono-tabular text-[10px] text-[#64748B]">
+                    <span className="tabular-nums-sans text-[10.5px] text-[#64748B]">
                       {item.exportedAt}
                     </span>
                   </div>

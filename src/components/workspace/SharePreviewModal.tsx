@@ -115,7 +115,7 @@ export function SharePreviewModal({
               <span className="font-medium text-[#334155]">
                 {version.docHeaderBrand}
               </span>
-              <span className="font-mono-tabular text-[11px]">
+              <span className="tabular-nums-sans text-[11px]">
                 只读交付件 · {version.printOrientation === "landscape" ? "A4 横向" : "A4 纵向"}
               </span>
             </div>

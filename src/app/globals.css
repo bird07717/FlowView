@@ -44,8 +44,8 @@
 
 /* FlowView HEX 语义色系：避开 oklch()，确保 modern-screenshot / PDF 导出跨浏览器稳定 */
 :root {
-  --font-app-sans: Inter, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-app-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-app-sans: "Plus Jakarta Sans Variable", "Noto Sans SC Variable", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-app-mono: "JetBrains Mono Variable", "Noto Sans SC Variable", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   --background: #F8FAFC;
   --foreground: #0F172A;
@@ -68,7 +68,7 @@
   --ring: #2563EB;
   --radius: 0.625rem;
 
-  --sidebar: #FFFFFF;
+  --sidebar: #F8FAFC;
   --sidebar-foreground: #0F172A;
   --sidebar-primary: #2563EB;
   --sidebar-primary-foreground: #FFFFFF;
@@ -89,27 +89,27 @@
     font-family: var(--font-app-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
   }
 }
 
+/* 纯英文/数字/时间码/编号/金额使用 JetBrains Mono */
 .font-mono-tabular {
   font-family: var(--font-app-mono);
   font-variant-numeric: tabular-nums;
 }
 
-/* 首页深海蓝靛流光渐变 Hero Banner */
-.flowview-hero-banner {
-  background-image:
-    radial-gradient(600px circle at 88% 15%, rgba(56, 189, 248, 0.28), transparent 55%),
-    radial-gradient(500px circle at 12% 110%, rgba(79, 70, 229, 0.35), transparent 60%),
-    linear-gradient(125deg, #0F172A 0%, #1E3A8A 48%, #0284C7 100%);
+/* 含中文+数字的时间/计数标签使用主黑体 + 等宽数字，防止中文回退锯齿窄等宽字 */
+.tabular-nums-sans {
+  font-family: var(--font-app-sans);
+  font-variant-numeric: tabular-nums;
 }
 
-.flowview-hero-grid {
+/* 首页深海蓝靛兜底渐变（底图加载前平滑呈现） */
+.flowview-hero-banner {
   background-image:
-    linear-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
-  background-size: 32px 32px;
+    radial-gradient(600px circle at 88% 15%, rgba(56, 189, 248, 0.25), transparent 55%),
+    linear-gradient(125deg, #0B1228 0%, #1E3A8A 52%, #0284C7 100%);
 }
 
 .flowview-card-shadow {
@@ -117,9 +117,50 @@
 }
 
 .flowview-card-shadow:hover {
-  box-shadow: 0 10px 24px -8px rgba(15, 23, 42, 0.10);
+  box-shadow: 0 12px 26px -10px rgba(15, 23, 42, 0.11);
 }
 
 .flowview-paper-shadow {
-  box-shadow: 0 4px 20px -4px rgba(15, 23, 42, 0.06);
+  box-shadow: 0 4px 20px -6px rgba(15, 23, 42, 0.06);
+}
+
+/* 工作页画布 Spotlight 聚光灯定位呼吸光晕 */
+@keyframes flowview-locate-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.42), 0 12px 30px -12px rgba(37, 99, 235, 0.28);
+    background-color: #EFF6FF;
+  }
+  38% {
+    box-shadow: 0 0 0 10px rgba(37, 99, 235, 0), 0 14px 32px -12px rgba(37, 99, 235, 0.22);
+    background-color: #F5F9FF;
+  }
+  58% {
+    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.32), 0 10px 26px -12px rgba(37, 99, 235, 0.24);
+    background-color: #EFF6FF;
+  }
+  100% {
+    box-shadow: 0 0 0 10px rgba(37, 99, 235, 0), 0 4px 16px -8px rgba(37, 99, 235, 0.14);
+    background-color: #F8FAFF;
+  }
+}
+
+.flowview-locate-spotlight {
+  border-color: #3B82F6 !important;
+  animation: flowview-locate-pulse 1.2s ease-out 2;
+  background-color: #F8FAFF;
+}
+
+@keyframes flowview-beacon-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.flowview-beacon-in {
+  animation: flowview-beacon-in 0.22s ease-out forwards;
 }

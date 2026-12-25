@@ -57,6 +57,7 @@ export default function WorkspacePage() {
   const [highlightedBlockId, setHighlightedBlockId] = useState<string | null>(
     null
   );
+  const [highlightedLabel, setHighlightedLabel] = useState<string | null>(null);
   const [sharePreviewOpen, setSharePreviewOpen] = useState(false);
   const [pendingExportFormat, setPendingExportFormat] = useState<
     "pdf" | "docx" | "wechat" | null
@@ -76,19 +77,21 @@ export default function WorkspacePage() {
     }
   }, [hydrated, project, setActiveVersion]);
 
-  const locateBlock = useCallback((blockId?: string) => {
+  const locateBlock = useCallback((blockId?: string, label?: string) => {
     if (!blockId) return;
     const el = document.querySelector(`[data-block-id="${blockId}"]`);
     if (el) {
       el.scrollIntoView({ behavior: "smooth", block: "center" });
     }
     setHighlightedBlockId(blockId);
+    setHighlightedLabel(label ?? null);
     if (highlightTimerRef.current) {
       window.clearTimeout(highlightTimerRef.current);
     }
     highlightTimerRef.current = window.setTimeout(() => {
       setHighlightedBlockId(null);
-    }, 1800);
+      setHighlightedLabel(null);
+    }, 2400);
   }, []);
 
   if (!hydrated) {
@@ -240,7 +243,7 @@ export default function WorkspacePage() {
         onClickRiskPill={() => {
           setAssistantTab("audit");
           const first = activeVersion.issues.find((i) => !i.resolved);
-          locateBlock(first?.targetBlockId);
+          locateBlock(first?.targetBlockId, first?.title);
         }}
       />
 
@@ -250,6 +253,7 @@ export default function WorkspacePage() {
           <DeliverableCanvas
             version={activeVersion}
             highlightedBlockId={highlightedBlockId}
+            highlightedLabel={highlightedLabel}
             onPatchVersion={handlePatchVersion}
             onApplyIssueFix={handleApplyIssueFix}
             onUpdateOpportunity={handleUpdateOpportunity}

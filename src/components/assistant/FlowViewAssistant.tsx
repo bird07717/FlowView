@@ -35,7 +35,7 @@ interface FlowViewAssistantProps {
   onPatchVersion: (patch: Partial<ProjectVersion>) => void;
   onApplyIssueFix: (issue: AuditIssue) => void;
   onApplyAllFixes: () => void;
-  onLocateIssue: (blockId?: string) => void;
+  onLocateIssue: (blockId?: string, label?: string) => void;
   onToggleRule: (ruleId: string) => void;
   onAddRule: (rule: GuardrailRule) => void;
   onRemoveRule: (ruleId: string) => void;

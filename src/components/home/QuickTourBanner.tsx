@@ -31,13 +31,13 @@ export function QuickTourBanner({ onDismiss }: QuickTourBannerProps) {
               <span className="mr-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-[#2563EB] text-[10px] font-bold text-white">
                 1
               </span>
-              点击「<strong>北洄河跨河桥梁水下巡查</strong>」进入标杆工作页，查看 3 个受众版本、预埋串台风险与待拆雷清单（Phase 2–3 将完整解锁左 70% 编辑与右 30% DeepSeek 审校）。
+              点进「<strong>北洄河跨河桥梁水下巡查</strong>」体验三方版本切换、聚光灯定位拆雷、照片↔视频时间轴跳秒联动与 A4 横向防截断导出。
             </p>
             <p>
               <span className="mr-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-[#2563EB] text-[10px] font-bold text-white">
                 2
               </span>
-              点击右上角「<strong>+ 新建项目</strong>」可配置多版本注意事项并导入 <code>.xlsx</code> / 文本，体验一键填入样例快速建项并自动归入首页。
+              在右侧助手点击「<strong>重新 DeepSeek 语义审校</strong>」或「<strong>追加内容</strong>」（内置贺旭晚间确认芯片），实时测试 L2 隐性越界拦截与增量规则提取。
             </p>
           </div>
         </div>

@@ -111,25 +111,25 @@ export function InspectionVideoBlock({
         <table className="w-full min-w-[780px] border-collapse text-left text-[12px]">
           <thead className="bg-[#F8FAFC] text-[#475569]">
             <tr className="border-b border-[#E2E8F0]">
-              <th className="w-[78px] px-2.5 py-2.5 font-semibold whitespace-nowrap">
+              <th className="w-[70px] px-2.5 py-2.5 font-semibold whitespace-nowrap">
                 桥名
               </th>
-              <th className="w-[68px] px-2.5 py-2.5 font-semibold whitespace-nowrap">
+              <th className="w-[72px] px-2.5 py-2.5 font-semibold whitespace-nowrap">
                 桥墩编号
               </th>
-              <th className="w-[92px] px-2.5 py-2.5 font-semibold whitespace-nowrap">
+              <th className="w-[88px] px-2.5 py-2.5 font-semibold whitespace-nowrap">
                 朝向
               </th>
-              <th className="w-[126px] px-2.5 py-2.5 font-semibold whitespace-nowrap">
+              <th className="w-[128px] px-2.5 py-2.5 font-semibold whitespace-nowrap">
                 拍摄时间
               </th>
               <th className="w-[122px] px-2.5 py-2.5 font-semibold whitespace-nowrap">
                 原始文件名
               </th>
-              <th className="w-[98px] px-2.5 py-2.5 font-semibold whitespace-nowrap">
+              <th className="w-[86px] px-2.5 py-2.5 font-semibold whitespace-nowrap">
                 视频时间
               </th>
-              <th className="min-w-[196px] px-2.5 py-2.5 font-semibold whitespace-nowrap">
+              <th className="min-w-[180px] px-2.5 py-2.5 font-semibold whitespace-nowrap">
                 异常摘要（第 7 列）
               </th>
             </tr>
@@ -189,7 +189,7 @@ export function InspectionVideoBlock({
                       />
                     )}
                   </td>
-                  <td className="font-mono-tabular px-2.5 py-2 text-[11px] text-[#64748B]">
+                  <td className="font-mono-tabular px-2.5 py-2 text-[11px] whitespace-nowrap text-[#64748B]">
                     {row.capturedAt}
                   </td>
                   <td className="font-mono-tabular px-2.5 py-2 text-[11px] text-[#475569]">

@@ -98,7 +98,7 @@ export function HistoryPreviewModal({
               <span className={cn("h-1.5 w-1.5 rounded-full", roleMeta.dotColor)} />
               {item.versionName}
             </span>
-            <span className="font-mono-tabular rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[#475569]">
+            <span className="tabular-nums-sans rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[#475569]">
               {item.format.toUpperCase()} · {item.exportedAt}
             </span>
             {item.compliancePassed ? (
@@ -156,7 +156,7 @@ export function HistoryPreviewModal({
                 <span className="font-medium text-[#334155]">
                   {snap.docHeaderBrand}
                 </span>
-                <span className="font-mono-tabular">
+                <span className="tabular-nums-sans">
                   {snap.printOrientation === "landscape"
                     ? "A4 横向排版"
                     : "A4 纵向排版"}

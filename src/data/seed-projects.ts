@@ -417,7 +417,7 @@ S2 的彩页之前寄过了，贺工说机器价格也给他一份，以后不�
     activeVersionId: "ver-a-client",
     statusHighlight: {
       tone: "info",
-      text: "💡 48万商机待纠偏 · 含校方相机预算",
+      text: "48万商机待纠偏 · 含校方相机预算",
     },
     materials: [
       {
@@ -647,7 +647,7 @@ S2 的彩页之前寄过了，贺工说机器价格也给他一份，以后不�
     activeVersionId: "ver-c-client",
     statusHighlight: {
       tone: "warning",
-      text: "⚠️ 16万预期冲突 · 清理项缺水深待空",
+      text: "16万预期冲突 · 清理项缺水深待空",
     },
     materials: [
       {

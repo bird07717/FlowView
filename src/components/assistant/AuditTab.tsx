@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Lightbulb,
   Loader2,
+  MapPin,
   Paperclip,
   RefreshCw,
   ShieldAlert,
@@ -21,7 +22,7 @@ interface AuditTabProps {
   complianceScore: number | null;
   lastSummary: string | null;
   onRunAudit: () => void;
-  onLocateIssue: (blockId?: string) => void;
+  onLocateIssue: (blockId?: string, label?: string) => void;
   onApplyFix: (issue: AuditIssue) => void;
   onApplyAllFixes: () => void;
   onToggleGap: (gapId: string) => void;
@@ -56,83 +57,95 @@ export function AuditTab({
       .filter((o) => o.status === "pending");
 
   return (
-    <div className="space-y-4">
-      {/* Compliance score bar + re-audit trigger */}
-      <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
-        <div className="flex items-center justify-between text-[12px]">
-          <span className="font-semibold text-[#0F172A]">当前版本合规评分</span>
-          <span
-            className={cn(
-              "font-mono-tabular text-[15px] font-bold",
-              displayScore >= 90
-                ? "text-[#059669]"
-                : displayScore >= 65
-                  ? "text-[#D97706]"
-                  : "text-[#DC2626]"
-            )}
-          >
-            {displayScore} / 100
-          </span>
-        </div>
+    <div className="space-y-3.5">
+      {/* Compact single-row compliance bar (frees +110px space) */}
+      <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-[11.5px] font-semibold text-[#334155]">
+                合规评分
+              </span>
+              <span
+                className={cn(
+                  "font-mono-tabular text-[15px] font-bold leading-none",
+                  displayScore >= 90
+                    ? "text-[#059669]"
+                    : displayScore >= 65
+                      ? "text-[#D97706]"
+                      : "text-[#DC2626]"
+                )}
+              >
+                {displayScore}
+              </span>
+              <span className="font-mono-tabular text-[10px] text-[#94A3B8]">
+                /100
+              </span>
+            </div>
+            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
+              <div
+                className={cn(
+                  "h-full rounded-full transition-all duration-500",
+                  displayScore >= 90
+                    ? "bg-[#059669]"
+                    : displayScore >= 65
+                      ? "bg-[#D97706]"
+                      : "bg-[#DC2626]"
+                )}
+                style={{ width: `${displayScore}%` }}
+              />
+            </div>
+          </div>
 
-        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
-          <div
-            className={cn(
-              "h-full rounded-full transition-all duration-500",
-              displayScore >= 90
-                ? "bg-[#059669]"
-                : displayScore >= 65
-                  ? "bg-[#D97706]"
-                  : "bg-[#DC2626]"
-            )}
-            style={{ width: `${displayScore}%` }}
-          />
+          <div className="flex shrink-0 items-center gap-1">
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              disabled={isAuditing}
+              onClick={onRunAudit}
+              title="重新 DeepSeek 语义审校"
+              className="h-7 gap-1 border-[#CBD5E1] bg-white px-2 text-[11px] font-medium text-[#334155] hover:border-[#2563EB] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
+            >
+              {isAuditing ? (
+                <Loader2 className="h-3 w-3 animate-spin" />
+              ) : (
+                <RefreshCw className="h-3 w-3" />
+              )}
+              {isAuditing ? "审校中" : "重检"}
+            </Button>
+
+            {unresolvedIssues.length > 0 ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={onApplyAllFixes}
+                className="h-7 gap-1 border-[#BFDBFE] bg-[#EFF6FF] px-2 text-[11px] font-semibold text-[#1D4ED8] hover:border-[#2563EB] hover:bg-[#2563EB] hover:text-white"
+              >
+                <Sparkles className="h-3 w-3" />
+                全修
+              </Button>
+            ) : null}
+          </div>
         </div>
 
         {lastSummary ? (
-          <p className="mt-2 text-[11px] leading-relaxed text-[#475569]">
+          <p className="mt-2 border-t border-[#E2E8F0]/70 pt-1.5 text-[11px] leading-snug text-[#64748B]">
             {lastSummary}
           </p>
         ) : null}
-
-        <div className="mt-2.5 flex items-center gap-2">
-          <Button
-            type="button"
-            size="xs"
-            disabled={isAuditing}
-            onClick={onRunAudit}
-            className="h-7 flex-1 gap-1.5 bg-[#0F172A] text-[11px] font-medium text-white hover:bg-[#1E293B]"
-          >
-            {isAuditing ? (
-              <Loader2 className="h-3 w-3 animate-spin" />
-            ) : (
-              <RefreshCw className="h-3 w-3" />
-            )}
-            {isAuditing ? "三层语义审校中..." : "重新 DeepSeek 语义审校"}
-          </Button>
-          {unresolvedIssues.length > 0 ? (
-            <Button
-              type="button"
-              size="xs"
-              onClick={onApplyAllFixes}
-              className="h-7 shrink-0 gap-1 bg-[#2563EB] text-[11px] font-medium text-white hover:bg-[#1D4ED8]"
-            >
-              <Sparkles className="h-3 w-3" />
-              全修
-            </Button>
-          ) : null}
-        </div>
       </div>
 
-      {/* Issues list */}
+      {/* Clean white risk cards with 3px left accent strip (reduces visual noise) */}
       <div className="space-y-2.5">
         {unresolvedIssues.length === 0 ? (
-          <div className="flex items-start gap-2 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] p-3 text-[12px] text-[#047857]">
+          <div className="flex items-start gap-2 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5]/70 p-3 text-[12px] text-[#047857]">
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
             <div>
               <div className="font-semibold">未检测到串台或越界风险</div>
-              <p className="mt-0.5 text-[11px] opacity-90">
-                可尝试在左侧输入一句隐晦原厂表述（如“我们研发部刷过固件”），再点击上方重新语义审校测试 L2 识别能力。
+              <p className="mt-0.5 text-[11px] leading-relaxed opacity-90">
+                可尝试在左侧输入一句隐晦原厂表述（如“我们研发部刷过固件”），再点击「重检」实测 L2 语义识别。
               </p>
             </div>
           </div>
@@ -146,28 +159,38 @@ export function AuditTab({
             return (
               <div
                 key={iss.id}
-                className={cn(
-                  "rounded-xl border p-3 text-[12px] transition-all",
-                  isHigh
-                    ? "border-[#FECACA] bg-[#FEF2F2]"
-                    : "border-[#FDE68A] bg-[#FFFBEB]"
-                )}
+                className="relative overflow-hidden rounded-xl border border-[#E2E8F0] bg-white p-3 pl-3.5 text-[12px] shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-all hover:border-[#CBD5E1] hover:shadow-xs"
               >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "absolute top-2.5 bottom-2.5 left-0 w-[3px] rounded-full",
+                    isHigh ? "bg-[#DC2626]" : "bg-[#D97706]"
+                  )}
+                />
+
                 <div className="flex items-start justify-between gap-2">
                   <div
                     className={cn(
                       "flex items-center gap-1.5 font-semibold",
-                      isHigh ? "text-[#DC2626]" : "text-[#B45309]"
+                      isHigh ? "text-[#B91C1C]" : "text-[#B45309]"
                     )}
                   >
                     {isHigh ? (
-                      <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+                      <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-[#DC2626]" />
                     ) : (
-                      <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                      <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#D97706]" />
                     )}
                     <span>{iss.title}</span>
                   </div>
-                  <span className="shrink-0 rounded bg-white/80 px-1.5 py-0.5 text-[9px] font-semibold text-[#64748B]">
+                  <span
+                    className={cn(
+                      "shrink-0 rounded px-1.5 py-0.5 text-[9.5px] font-semibold",
+                      isHigh
+                        ? "bg-[#FEF2F2] text-[#DC2626]"
+                        : "bg-[#FFFBEB] text-[#B45309]"
+                    )}
+                  >
                     {iss.category === "semantic_risk"
                       ? "L2语义"
                       : isLayout
@@ -184,7 +207,7 @@ export function AuditTab({
                   <button
                     type="button"
                     onClick={() => onOpenSource(iss.sourceRef)}
-                    className="mt-1.5 inline-flex max-w-full items-center gap-1 truncate text-left text-[10px] font-medium text-[#2563EB] hover:underline"
+                    className="mt-1.5 inline-flex max-w-full items-center gap-1 truncate text-left text-[10.5px] font-medium text-[#2563EB] hover:underline"
                   >
                     <Paperclip className="h-2.5 w-2.5 shrink-0" />
                     <span className="truncate">溯源：{iss.sourceRef}</span>
@@ -196,24 +219,26 @@ export function AuditTab({
                     type="button"
                     variant="outline"
                     size="xs"
-                    onClick={() => onLocateIssue(iss.targetBlockId)}
-                    className="h-6 bg-white text-[11px] text-[#334155]"
+                    onClick={() => onLocateIssue(iss.targetBlockId, iss.title)}
+                    className="h-6 gap-1 border-[#E2E8F0] bg-[#F8FAFC] text-[11px] font-medium text-[#334155] hover:border-[#2563EB] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
                   >
+                    <MapPin className="h-3 w-3" />
                     定位画布
                   </Button>
                   <Button
                     type="button"
+                    variant="outline"
                     size="xs"
                     onClick={() => onApplyFix(iss)}
                     className={cn(
-                      "h-6 gap-1 text-[11px] text-white",
+                      "h-6 gap-1 bg-white text-[11px] font-semibold transition-colors",
                       isHigh
-                        ? "bg-[#DC2626] hover:bg-[#B91C1C]"
-                        : "bg-[#D97706] hover:bg-[#B45309]"
+                        ? "border-[#FCA5A5] text-[#DC2626] hover:border-[#DC2626] hover:bg-[#DC2626] hover:text-white"
+                        : "border-[#FCD34D] text-[#B45309] hover:border-[#D97706] hover:bg-[#D97706] hover:text-white"
                     )}
                   >
                     <Sparkles className="h-3 w-3" />
-                    {isLayout ? "一键切横向" : "一键AI脱敏"}
+                    {isLayout ? "切 A4 横向" : "一键脱敏"}
                   </Button>
                 </div>
               </div>
@@ -223,7 +248,7 @@ export function AuditTab({
       </div>
 
       {/* Gaps & Hidden Opportunities */}
-      {(project.gaps.length > 0 || pendingOpps.length > 0) ? (
+      {project.gaps.length > 0 || pendingOpps.length > 0 ? (
         <div className="space-y-2 border-t border-[#E2E8F0] pt-3">
           <div className="flex items-center justify-between text-[12px] font-semibold text-[#0F172A]">
             <span className="inline-flex items-center gap-1.5">
@@ -238,10 +263,10 @@ export function AuditTab({
               className="rounded-lg border border-[#DDD6FE] bg-[#F5F3FF] px-3 py-2 text-[11px]"
             >
               <div className="font-semibold text-[#5B21B6]">
-                💡 隐藏商机：{opp.title}
+                隐藏商机：{opp.title}
               </div>
               <div className="mt-0.5 text-[#6D28D9]">
-                预估：{opp.estimatedValue}（切换「内部推进版」可拆立）
+                预估：{opp.estimatedValue}（切至「内部推进版」可拆立）
               </div>
             </div>
           ))}
@@ -254,7 +279,7 @@ export function AuditTab({
                   "flex cursor-pointer items-start gap-2 rounded-lg border px-2.5 py-2 text-[11px] leading-snug transition-colors",
                   gap.resolved
                     ? "border-[#E2E8F0] bg-[#F8FAFC] text-[#94A3B8] line-through"
-                    : "border-[#FDE68A] bg-[#FFFBEB]/60 text-[#475569] hover:bg-[#FFFBEB]"
+                    : "border-[#E2E8F0] bg-[#FFFBEB]/40 text-[#475569] hover:border-[#FDE68A] hover:bg-[#FFFBEB]"
                 )}
               >
                 <input

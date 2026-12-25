@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Edit3,
+  MapPin,
   Plus,
   Printer,
   Sparkles,
@@ -27,6 +28,7 @@ import type {
 interface DeliverableCanvasProps {
   version: ProjectVersion;
   highlightedBlockId: string | null;
+  highlightedLabel?: string | null;
   onPatchVersion: (patch: Partial<ProjectVersion>) => void;
   onApplyIssueFix: (issue: AuditIssue) => void;
   onUpdateOpportunity: (
@@ -39,6 +41,7 @@ interface DeliverableCanvasProps {
 export function DeliverableCanvas({
   version,
   highlightedBlockId,
+  highlightedLabel,
   onPatchVersion,
   onApplyIssueFix,
   onUpdateOpportunity,
@@ -59,15 +62,44 @@ export function DeliverableCanvas({
   const hasHighRisk = (blockId: string) =>
     issuesFor(blockId).some((i) => i.severity === "high");
 
-  const blockClass = (blockId: string) =>
-    cn(
-      "rounded-xl p-2 -mx-2 transition-all duration-300",
-      hasHighRisk(blockId)
-        ? "border-l-4 border-l-[#DC2626] bg-[#FEF2F2]/40 pl-3"
-        : "border-l-4 border-l-transparent hover:bg-[#F8FAFC]/80",
-      highlightedBlockId === blockId &&
-        "ring-2 ring-[#2563EB] bg-[#EFF6FF]/60"
+  const isSpotlighting = Boolean(highlightedBlockId);
+
+  const blockClass = (blockId: string) => {
+    const isTarget = highlightedBlockId === blockId;
+    const isRisk = hasHighRisk(blockId);
+    return cn(
+      "relative rounded-xl border p-2.5 pl-4 transition-all duration-300",
+      isTarget
+        ? "flowview-locate-spotlight z-10 border-[#3B82F6]"
+        : isRisk
+          ? "border-[#FECACA]/75 bg-[#FFFBFB]"
+          : "border-transparent hover:border-[#E2E8F0] hover:bg-[#F8FAFC]/60",
+      isSpotlighting && !isTarget && "opacity-55"
     );
+  };
+
+  const renderBlockAccent = (blockId: string) => {
+    const isTarget = highlightedBlockId === blockId;
+    const isRisk = hasHighRisk(blockId);
+    if (!isTarget && !isRisk) return null;
+    return (
+      <>
+        <span
+          aria-hidden="true"
+          className={cn(
+            "pointer-events-none absolute top-3 bottom-3 left-0 w-[3px] rounded-full transition-colors",
+            isTarget ? "bg-[#2563EB]" : "bg-[#EF4444]/85"
+          )}
+        />
+        {isTarget ? (
+          <span className="flowview-beacon-in pointer-events-none absolute -top-2.5 right-3 z-20 inline-flex items-center gap-1 rounded-full bg-[#2563EB] px-2.5 py-0.5 text-[10.5px] font-semibold text-white shadow-md">
+            <MapPin className="h-3 w-3" />
+            {highlightedLabel ? `已定位 · ${highlightedLabel}` : "已定位至此"}
+          </span>
+        ) : null}
+      </>
+    );
+  };
 
   const switchToLandscape = () => {
     onPatchVersion({
@@ -99,17 +131,17 @@ export function DeliverableCanvas({
   };
 
   return (
-    <div className="space-y-4">
-      {/* Canvas Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2 shadow-xs">
-        <div className="flex items-center gap-1 rounded-lg bg-[#F1F5F9] p-1 text-[12px] font-medium">
+    <div className="space-y-3">
+      {/* Flat, de-noised fused toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+        <div className="flex items-center gap-1 rounded-lg bg-[#E2E8F0]/60 p-0.5 text-[12px] font-medium">
           <button
             type="button"
             onClick={() => setPrintCheckMode(false)}
             className={cn(
               "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 transition-all",
               !printCheckMode
-                ? "bg-white text-[#0F172A] shadow-xs"
+                ? "bg-white text-[#0F172A] shadow-2xs"
                 : "text-[#64748B] hover:text-[#0F172A]"
             )}
           >
@@ -122,47 +154,43 @@ export function DeliverableCanvas({
             className={cn(
               "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 transition-all",
               printCheckMode
-                ? "bg-white text-[#0F172A] shadow-xs"
+                ? "bg-white text-[#0F172A] shadow-2xs"
                 : "text-[#64748B] hover:text-[#0F172A]"
             )}
           >
             <Printer className="h-3.5 w-3.5" />
-            A4 打印边界检查
+            A4 打印检查
             {isOverflowing ? (
-              <span className="rounded-full bg-[#FEF2F2] px-1.5 py-0.5 text-[10px] font-bold text-[#DC2626]">
-                溢出
-              </span>
+              <span className="h-1.5 w-1.5 rounded-full bg-[#DC2626]" title="竖版宽表将溢出" />
             ) : null}
           </button>
         </div>
 
-        <div className="flex items-center gap-2 text-[11px]">
-          <div className="flex items-center rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-0.5 font-medium">
-            <button
-              type="button"
-              onClick={switchToPortrait}
-              className={cn(
-                "rounded-md px-2 py-1 transition-colors",
-                version.printOrientation === "portrait"
-                  ? "bg-white text-[#0F172A] shadow-xs"
-                  : "text-[#64748B]"
-              )}
-            >
-              A4 纵向
-            </button>
-            <button
-              type="button"
-              onClick={switchToLandscape}
-              className={cn(
-                "rounded-md px-2 py-1 transition-colors",
-                version.printOrientation === "landscape"
-                  ? "bg-[#059669] text-white shadow-xs"
-                  : "text-[#64748B]"
-              )}
-            >
-              A4 横向防截断
-            </button>
-          </div>
+        <div className="flex items-center rounded-lg border border-[#E2E8F0] bg-white/80 p-0.5 text-[11px] font-medium">
+          <button
+            type="button"
+            onClick={switchToPortrait}
+            className={cn(
+              "rounded-md px-2.5 py-1 transition-colors",
+              version.printOrientation === "portrait"
+                ? "bg-[#F1F5F9] text-[#0F172A]"
+                : "text-[#64748B] hover:text-[#0F172A]"
+            )}
+          >
+            A4 纵向
+          </button>
+          <button
+            type="button"
+            onClick={switchToLandscape}
+            className={cn(
+              "rounded-md px-2.5 py-1 transition-colors",
+              version.printOrientation === "landscape"
+                ? "bg-[#ECFDF5] font-semibold text-[#047857]"
+                : "text-[#64748B] hover:text-[#0F172A]"
+            )}
+          >
+            A4 横向防截断
+          </button>
         </div>
       </div>
 
@@ -172,12 +200,12 @@ export function DeliverableCanvas({
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-2.5 text-[12px] text-[#991B1B]">
             <span className="inline-flex items-center gap-1.5 font-medium">
               <AlertTriangle className="h-4 w-4 shrink-0 text-[#DC2626]" />
-              当前宽表在 <strong>A4 竖版（720px）</strong>下最右侧列已越过红色裁切线，打印或导出 PDF 将丢失数据！
+              当前宽表在 <strong>A4 竖版（720px）</strong>下最右侧列已越过红色裁切线，导出 PDF 将丢失数据。
             </span>
             <button
               type="button"
               onClick={switchToLandscape}
-              className="inline-flex items-center gap-1 rounded-lg bg-[#DC2626] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#B91C1C]"
+              className="inline-flex items-center gap-1 rounded-lg border border-[#FCA5A5] bg-white px-3 py-1 text-[11px] font-semibold text-[#DC2626] transition-colors hover:bg-[#DC2626] hover:text-white"
             >
               <Sparkles className="h-3 w-3" />
               一键切换 A4 横向自适应
@@ -214,7 +242,7 @@ export function DeliverableCanvas({
               style={{ left: "720px" }}
             >
               <div className="rounded-lg border border-[#FECACA] bg-white/95 px-2.5 py-1.5 text-center text-[11px] font-semibold text-[#DC2626] shadow-xs">
-                ⚠️ 超出 A4 竖版边界
+                超出 A4 竖版边界
                 <div className="text-[10px] font-normal text-[#991B1B]">
                   打印将被裁切
                 </div>
@@ -222,23 +250,24 @@ export function DeliverableCanvas({
             </div>
           ) : null}
 
-          <div className="space-y-5">
+          <div className="space-y-4">
             {/* Header Brand Block */}
             <div data-block-id="docHeaderBrand" className={blockClass("docHeaderBrand")}>
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F1F5F9] pb-2.5">
+              {renderBlockAccent("docHeaderBrand")}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F1F5F9] pb-2">
                 <div className="min-w-[200px] flex-1">
-                  <div className="mb-0.5 text-[10px] font-medium tracking-wider text-[#94A3B8] uppercase">
-                    页眉来源标识（可点击编辑）
+                  <div className="mb-0.5 text-[10px] font-medium tracking-wider text-[#94A3B8]">
+                    页眉来源标识
                   </div>
                   <input
                     value={version.docHeaderBrand}
                     onChange={(e) =>
                       onPatchVersion({ docHeaderBrand: e.target.value })
                     }
-                    className="w-full bg-transparent text-[12px] font-semibold text-[#334155] outline-none"
+                    className="w-full bg-transparent text-[12.5px] font-semibold text-[#334155] outline-none"
                   />
                 </div>
-                <span className="font-mono-tabular shrink-0 rounded-full bg-[#F1F5F9] px-2.5 py-0.5 text-[10px] font-medium text-[#64748B]">
+                <span className="tabular-nums-sans shrink-0 rounded-full bg-[#F1F5F9] px-2.5 py-0.5 text-[10.5px] font-medium text-[#64748B]">
                   {version.printOrientation === "landscape"
                     ? "A4 横向"
                     : "A4 纵向"}
@@ -253,6 +282,7 @@ export function DeliverableCanvas({
 
             {/* Title & Subtitle Block */}
             <div data-block-id="docTitle" className={blockClass("docTitle")}>
+              {renderBlockAccent("docTitle")}
               <AutoResizeTextarea
                 value={version.docTitle}
                 onChange={(v) => onPatchVersion({ docTitle: v })}
@@ -276,18 +306,17 @@ export function DeliverableCanvas({
 
             {/* Intro Block */}
             <div data-block-id="introText" className={blockClass("introText")}>
-              <div className="rounded-xl border border-[#F1F5F9] bg-[#F8FAFC] p-3.5">
-                <div className="mb-1 text-[10px] font-medium text-[#94A3B8]">
-                  导语说明块
-                </div>
-                <AutoResizeTextarea
-                  value={version.introText}
-                  onChange={(v) => onPatchVersion({ introText: v })}
-                  minRows={2}
-                  className="text-[13px] leading-relaxed text-[#334155]"
-                  ariaLabel="导语说明"
-                />
+              {renderBlockAccent("introText")}
+              <div className="mb-1 text-[10px] font-medium text-[#94A3B8]">
+                导语说明
               </div>
+              <AutoResizeTextarea
+                value={version.introText}
+                onChange={(v) => onPatchVersion({ introText: v })}
+                minRows={2}
+                className="text-[13.5px] leading-[1.75] text-[#334155]"
+                ariaLabel="导语说明"
+              />
               <InlineRiskBanner
                 issues={issuesFor("introText")}
                 onApplyFix={onApplyIssueFix}
@@ -301,6 +330,7 @@ export function DeliverableCanvas({
                 data-block-id="inspectionRows"
                 className={blockClass("inspectionRows")}
               >
+                {renderBlockAccent("inspectionRows")}
                 <div className="mb-2 flex items-center justify-between">
                   <h2 className="text-[13px] font-semibold text-[#0F172A]">
                     水下巡查影像索引与视频时间轴联动（点击任意行跳秒预览）
@@ -326,6 +356,7 @@ export function DeliverableCanvas({
                 data-block-id="genericTable"
                 className={blockClass("genericTable")}
               >
+                {renderBlockAccent("genericTable")}
                 <GenericTableBlock
                   table={version.genericTable}
                   onChange={(genericTable) => onPatchVersion({ genericTable })}
@@ -344,6 +375,7 @@ export function DeliverableCanvas({
                 data-block-id="quoteHeader"
                 className={blockClass("quoteHeader")}
               >
+                {renderBlockAccent("quoteHeader")}
                 <QuoteSheetBlock
                   quoteHeader={version.quoteHeader}
                   quoteItems={version.quoteItems}
@@ -370,6 +402,7 @@ export function DeliverableCanvas({
                 data-block-id="internalDealBoard"
                 className={blockClass("internalDealBoard")}
               >
+                {renderBlockAccent("internalDealBoard")}
                 <InternalDealBlock
                   board={version.internalDealBoard}
                   onChangeBoard={(internalDealBoard) =>
@@ -381,13 +414,14 @@ export function DeliverableCanvas({
             ) : null}
 
             {/* Editable Sections */}
-            <div className="space-y-4">
+            <div className="space-y-3">
               {version.sections.map((sec) => (
                 <div
                   key={sec.id}
                   data-block-id={sec.id}
                   className={cn("group", blockClass(sec.id))}
                 >
+                  {renderBlockAccent(sec.id)}
                   <div className="flex items-center justify-between gap-2">
                     <input
                       value={sec.heading}
@@ -427,7 +461,7 @@ export function DeliverableCanvas({
                       })
                     }
                     minRows={2}
-                    className="mt-1 text-[13px] leading-relaxed text-[#475569]"
+                    className="mt-1 text-[13px] leading-[1.75] text-[#475569]"
                   />
                   <InlineRiskBanner
                     issues={issuesFor(sec.id)}
@@ -440,7 +474,7 @@ export function DeliverableCanvas({
               <button
                 type="button"
                 onClick={handleAddSection}
-                className="inline-flex items-center gap-1 rounded-lg border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-3 py-1.5 text-[11px] font-medium text-[#64748B] hover:border-[#2563EB] hover:bg-[#EFF6FF] hover:text-[#2563EB]"
+                className="inline-flex items-center gap-1 rounded-lg border border-dashed border-[#CBD5E1] bg-transparent px-3 py-1.5 text-[11px] font-medium text-[#64748B] hover:border-[#2563EB] hover:bg-[#EFF6FF] hover:text-[#2563EB]"
               >
                 <Plus className="h-3.5 w-3.5" />
                 添加正文段落
@@ -449,9 +483,10 @@ export function DeliverableCanvas({
 
             {/* Footer Note */}
             <div data-block-id="footerNote" className={blockClass("footerNote")}>
+              {renderBlockAccent("footerNote")}
               <div className="border-t border-[#E2E8F0] pt-3">
                 <div className="mb-1 text-[10px] font-medium text-[#94A3B8]">
-                  页脚备注块
+                  页脚备注
                 </div>
                 <AutoResizeTextarea
                   value={version.footerNote}

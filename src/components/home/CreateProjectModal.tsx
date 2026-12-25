@@ -625,7 +625,7 @@ export function CreateProjectModal({
                       {file.fileName}
                     </span>
                     {file.fileType === "excel" ? (
-                      <span className="font-mono-tabular rounded bg-[#ECFDF5] px-1.5 py-0.5 text-[10px] font-medium text-[#059669]">
+                      <span className="tabular-nums-sans rounded bg-[#ECFDF5] px-1.5 py-0.5 text-[10px] font-medium text-[#059669]">
                         {file.colCount}列×{file.rowCount}行
                       </span>
                     ) : null}

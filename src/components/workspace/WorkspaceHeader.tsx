@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   CheckCircle2,
   ChevronDown,
+  CloudCheck,
   Eye,
   FileText,
   FileType2,
@@ -144,9 +145,11 @@ export function WorkspaceHeader({
               返回首页
             </Link>
           </Button>
-          <span className="hidden items-center gap-1 text-[11px] text-[#059669] xl:inline-flex">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#059669]" />
-            已自动保存
+          <span
+            title="已自动保存至本地浏览器"
+            className="hidden h-6 w-6 items-center justify-center rounded-md text-[#059669] hover:bg-[#ECFDF5] sm:inline-flex"
+          >
+            <CloudCheck className="h-3.5 w-3.5" />
           </span>
           <div className="hidden h-4 w-px bg-[#E2E8F0] sm:block" />
           <div className="flex min-w-0 items-center gap-2">
