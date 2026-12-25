@@ -1,12 +1,19 @@
 import { NextResponse } from "next/server";
+import {
+  DEEPSEEK_BASE_URL,
+  DEEPSEEK_MODEL,
+  hasServerDeepSeekKey,
+} from "@/lib/deepseek";
+import { peekRateLimitStatus } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-  const hasServerKey = Boolean(process.env.DEEPSEEK_API_KEY?.trim());
+export async function GET(req: Request) {
+  const rateLimit = peekRateLimitStatus(req);
   return NextResponse.json({
-    hasServerKey,
-    model: "deepseek-chat",
-    baseUrl: "https://api.deepseek.com",
+    hasServerKey: hasServerDeepSeekKey(),
+    model: DEEPSEEK_MODEL,
+    baseUrl: DEEPSEEK_BASE_URL,
+    rateLimit,
   });
 }

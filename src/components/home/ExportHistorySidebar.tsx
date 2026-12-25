@@ -40,6 +40,7 @@ interface ExportHistorySidebarProps {
   onPreviewItem: (item: ExportHistoryItem) => void;
   onOpenApiSettings: () => void;
   onResetDemo: () => void;
+  onRedownloadItem?: (item: ExportHistoryItem) => void;
 }
 
 const FILTER_OPTIONS: { value: HistoryFilter; label: string }[] = [
@@ -55,6 +56,7 @@ export function ExportHistorySidebar({
   onPreviewItem,
   onOpenApiSettings,
   onResetDemo,
+  onRedownloadItem,
 }: ExportHistorySidebarProps) {
   const [filter, setFilter] = useState<HistoryFilter>("all");
 
@@ -73,9 +75,10 @@ export function ExportHistorySidebar({
   };
 
   const handleRedownloadHint = (item: ExportHistoryItem) => {
-    toast.info(
-      `已打开「${item.projectName}」${item.format.toUpperCase()} 快照；实时重新生成文件将在 Phase 4 导出模块接入。`
-    );
+    if (onRedownloadItem) {
+      onRedownloadItem(item);
+      return;
+    }
     onPreviewItem(item);
   };
 
@@ -283,7 +286,7 @@ export function ExportHistorySidebar({
             className="h-8 flex-1 justify-start gap-1.5 rounded-lg border-[#E2E8F0] bg-white px-2.5 text-[12px] font-medium text-[#334155] hover:bg-[#F1F5F9]"
           >
             <Settings className="h-3.5 w-3.5 text-[#64748B]" />
-            <span className="truncate">API 设置</span>
+            <span className="truncate">AI 额度</span>
             <span
               className={cn(
                 "ml-auto h-1.5 w-1.5 shrink-0 rounded-full",

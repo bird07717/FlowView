@@ -38,6 +38,7 @@ interface FlowViewState {
   removeRule: (projectId: string, versionId: string, ruleId: string) => void;
   appendMaterial: (projectId: string, material: SourceMaterial) => void;
   toggleGap: (projectId: string, gapId: string) => void;
+  resolveGapsById: (projectId: string, gapIds: string[]) => void;
   updateOpportunityStatus: (
     projectId: string,
     versionId: string,
@@ -204,6 +205,21 @@ export const useFlowViewStore = create<FlowViewState>()(
                   updatedAt: nowStamp(),
                   gaps: p.gaps.map((g) =>
                     g.id === gapId ? { ...g, resolved: !g.resolved } : g
+                  ),
+                }
+              : p
+          ),
+        })),
+
+      resolveGapsById: (projectId, gapIds) =>
+        set((state) => ({
+          projects: state.projects.map((p) =>
+            p.id === projectId
+              ? {
+                  ...p,
+                  updatedAt: nowStamp(),
+                  gaps: p.gaps.map((g) =>
+                    gapIds.includes(g.id) ? { ...g, resolved: true } : g
                   ),
                 }
               : p

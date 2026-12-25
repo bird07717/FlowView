@@ -44,7 +44,6 @@ import type { AudienceRole, Project } from "@/types/flowview";
 interface CreateProjectModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  customApiKey: string;
   onCreated: (project: Project) => void;
 }
 
@@ -94,7 +93,6 @@ function createVersionDraft(
 export function CreateProjectModal({
   open,
   onOpenChange,
-  customApiKey,
   onCreated,
 }: CreateProjectModalProps) {
   const router = useRouter();
@@ -264,36 +262,35 @@ export function CreateProjectModal({
     let engineLabel = "本地规则引擎";
 
     try {
-      setParseStage("正在尝试调用 DeepSeek API 自动解析...");
-      const headers: Record<string, string> = {
-        "Content-Type": "application/json",
-      };
-      if (customApiKey.trim()) {
-        headers["x-custom-deepseek-key"] = customApiKey.trim();
-      }
+      setParseStage("正在调用 DeepSeek Flash 自动解析...");
       const controller = new AbortController();
-      const timer = window.setTimeout(() => controller.abort(), 15000);
+      const timer = window.setTimeout(() => controller.abort(), 50000);
       const res = await fetch("/api/ai/parse", {
         method: "POST",
-        headers,
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
         signal: controller.signal,
       });
       window.clearTimeout(timer);
 
-      if (res.ok) {
-        const data = (await res.json()) as {
-          project?: Project;
-          engine?: "deepseek" | "local_fallback";
-        };
-        if (data.project) {
-          createdProject = data.project;
-          engineLabel =
-            data.engine === "deepseek" ? "DeepSeek 实时推理" : "本地规则引擎兜底";
-        }
+      const data = (await res.json()) as {
+        project?: Project;
+        engine?: "deepseek" | "local_fallback";
+        error?: string;
+        rateLimited?: boolean;
+      };
+      if (data.rateLimited && data.error) {
+        toast.warning(data.error);
+      }
+      if (data.project) {
+        createdProject = data.project;
+        engineLabel =
+          data.engine === "deepseek"
+            ? "DeepSeek Flash 实时推理"
+            : "本地规则引擎兜底";
       }
     } catch {
-      // Phase 1 接口未接入或超时时平滑降级至本地确定性解析
+      // 网络异常或超时平滑降级至本地确定性解析
     }
 
     if (!createdProject) {

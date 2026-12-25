@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Menu, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -46,20 +46,34 @@ export default function HomePage() {
   const hydrated = useHydrated();
   const projects = useFlowViewStore((s) => s.projects);
   const exportHistory = useFlowViewStore((s) => s.exportHistory);
-  const customApiKey = useFlowViewStore((s) => s.customApiKey);
   const tourDismissed = useFlowViewStore((s) => s.tourDismissed);
   const addProject = useFlowViewStore((s) => s.addProject);
   const deleteProject = useFlowViewStore((s) => s.deleteProject);
-  const setCustomApiKey = useFlowViewStore((s) => s.setCustomApiKey);
   const setTourDismissed = useFlowViewStore((s) => s.setTourDismissed);
   const resetDemoData = useFlowViewStore((s) => s.resetDemoData);
 
+  const [hasServerKey, setHasServerKey] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [apiModalOpen, setApiModalOpen] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [previewHistoryItem, setPreviewHistoryItem] =
     useState<ExportHistoryItem | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/ai/status")
+      .then((res) => res.json())
+      .then((data: { hasServerKey?: boolean }) => {
+        if (!cancelled) setHasServerKey(Boolean(data.hasServerKey));
+      })
+      .catch(() => {
+        if (!cancelled) setHasServerKey(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   if (!hydrated) {
     return <HomeSkeleton />;
@@ -80,7 +94,7 @@ export default function HomePage() {
       <div className="sticky top-0 hidden h-screen shrink-0 lg:block">
         <ExportHistorySidebar
           items={exportHistory}
-          hasApiKeyConfigured={Boolean(customApiKey.trim())}
+          hasApiKeyConfigured={hasServerKey}
           onPreviewItem={(item) => setPreviewHistoryItem(item)}
           onOpenApiSettings={() => setApiModalOpen(true)}
           onResetDemo={resetDemoData}
@@ -93,7 +107,7 @@ export default function HomePage() {
           <SheetTitle className="sr-only">导出与复制历史</SheetTitle>
           <ExportHistorySidebar
             items={exportHistory}
-            hasApiKeyConfigured={Boolean(customApiKey.trim())}
+            hasApiKeyConfigured={hasServerKey}
             onPreviewItem={(item) => {
               setMobileSidebarOpen(false);
               setPreviewHistoryItem(item);
@@ -162,7 +176,6 @@ export default function HomePage() {
       <CreateProjectModal
         open={createOpen}
         onOpenChange={setCreateOpen}
-        customApiKey={customApiKey}
         onCreated={addProject}
       />
 
@@ -179,12 +192,7 @@ export default function HomePage() {
         onClose={() => setPreviewHistoryItem(null)}
       />
 
-      <ApiSettingsModal
-        open={apiModalOpen}
-        onOpenChange={setApiModalOpen}
-        customApiKey={customApiKey}
-        onSaveKey={setCustomApiKey}
-      />
+      <ApiSettingsModal open={apiModalOpen} onOpenChange={setApiModalOpen} />
     </div>
   );
 }
