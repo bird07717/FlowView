@@ -1,0 +1,375 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  CheckCircle2,
+  ChevronDown,
+  Eye,
+  FileText,
+  FileType2,
+  MessageSquareText,
+  Plus,
+  Share2,
+  ShieldAlert,
+} from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { cn } from "@/lib/utils";
+import { getRoleMeta } from "@/lib/role-meta";
+import type { AudienceRole, Project, ProjectVersion } from "@/types/flowview";
+
+interface WorkspaceHeaderProps {
+  project: Project;
+  activeVersion: ProjectVersion;
+  onSelectVersion: (versionId: string) => void;
+  onAddVersion: (version: ProjectVersion) => void;
+  onOpenPreview: () => void;
+  onRequestExport: (format: "pdf" | "docx" | "wechat") => void;
+  onClickRiskPill: () => void;
+}
+
+export function WorkspaceHeader({
+  project,
+  activeVersion,
+  onSelectVersion,
+  onAddVersion,
+  onOpenPreview,
+  onRequestExport,
+  onClickRiskPill,
+}: WorkspaceHeaderProps) {
+  const [addOpen, setAddOpen] = useState(false);
+  const [newName, setNewName] = useState("新受众版本");
+  const [newRole, setNewRole] = useState<AudienceRole>("client");
+  const [newNotes, setNewNotes] = useState("");
+
+  const unresolved = activeVersion.issues.filter((i) => !i.resolved);
+  const highCount = unresolved.filter((i) => i.severity === "high").length;
+  const medCount = unresolved.length - highCount;
+
+  const handleCreateVersion = () => {
+    const trimmed = newName.trim();
+    if (!trimmed) {
+      toast.error("请输入版本名称");
+      return;
+    }
+    const id = `ver-${Date.now().toString(36)}`;
+    const nextVersion: ProjectVersion = {
+      id,
+      name: trimmed,
+      role: newRole,
+      tags:
+        newRole === "client"
+          ? ["白标脱敏"]
+          : newRole === "partner"
+            ? ["渠道专供"]
+            : ["内部可见"],
+      notes: newNotes.trim(),
+      docHeaderBrand:
+        newRole === "client"
+          ? `${project.name}项目组（样页）`
+          : newRole === "partner"
+            ? "渠道合作部 · 报价草稿"
+            : "内部协同推进单",
+      docTitle: activeVersion.docTitle,
+      docSubtitle: `面向「${trimmed}」定制视角`,
+      introText: activeVersion.introText,
+      sections: activeVersion.sections.map((s) => ({ ...s })),
+      genericTable: activeVersion.genericTable
+        ? JSON.parse(JSON.stringify(activeVersion.genericTable))
+        : undefined,
+      footerNote: activeVersion.footerNote,
+      printOrientation: activeVersion.printOrientation,
+      rules: newNotes.trim()
+        ? [
+            {
+              id: `${id}-rule-custom`,
+              label: "版本注意事项红线",
+              type: "custom_semantic",
+              enabled: true,
+              description: newNotes.trim(),
+              sourceRef: "新增版本时设定",
+            },
+          ]
+        : [],
+      issues: [],
+    };
+    onAddVersion(nextVersion);
+    setAddOpen(false);
+    setNewName("新受众版本");
+    setNewNotes("");
+    toast.success(`已新增版本「${trimmed}」`);
+  };
+
+  return (
+    <>
+      <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-2.5 border-b border-[#E2E8F0] bg-white/95 px-4 py-2.5 backdrop-blur-sm sm:px-5">
+        {/* Left: Back + Project Title */}
+        <div className="flex min-w-0 items-center gap-2.5">
+          <Button
+            asChild
+            variant="ghost"
+            size="sm"
+            className="h-8 gap-1 rounded-lg px-2 text-[12px] text-[#475569] hover:bg-[#F1F5F9]"
+          >
+            <Link href="/">
+              <ArrowLeft className="h-3.5 w-3.5" />
+              返回首页
+            </Link>
+          </Button>
+          <span className="hidden items-center gap-1 text-[11px] text-[#059669] xl:inline-flex">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#059669]" />
+            已自动保存
+          </span>
+          <div className="hidden h-4 w-px bg-[#E2E8F0] sm:block" />
+          <div className="flex min-w-0 items-center gap-2">
+            <h1 className="max-w-[200px] truncate text-[14px] font-semibold text-[#0F172A] sm:max-w-[260px]">
+              {project.name}
+            </h1>
+            <span className="font-mono-tabular hidden rounded bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-medium text-[#64748B] md:inline">
+              {project.code}
+            </span>
+          </div>
+        </div>
+
+        {/* Middle: Version Switcher */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {project.versions.map((ver) => {
+            const meta = getRoleMeta(ver.role);
+            const isActive = ver.id === activeVersion.id;
+            const verHigh = ver.issues.filter(
+              (i) => !i.resolved && i.severity === "high"
+            ).length;
+
+            return (
+              <button
+                key={ver.id}
+                type="button"
+                onClick={() => onSelectVersion(ver.id)}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-medium transition-all",
+                  isActive
+                    ? cn(
+                        meta.bgColor,
+                        meta.textColor,
+                        meta.borderColor,
+                        "shadow-xs"
+                      )
+                    : "border-[#E2E8F0] bg-white text-[#64748B] hover:border-[#CBD5E1] hover:text-[#0F172A]"
+                )}
+              >
+                <span className={cn("h-1.5 w-1.5 rounded-full", meta.dotColor)} />
+                <span className="max-w-[130px] truncate">{ver.name}</span>
+                {verHigh > 0 ? (
+                  <span className="font-mono-tabular inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#DC2626] px-1 text-[10px] font-bold text-white">
+                    {verHigh}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+
+          <button
+            type="button"
+            onClick={() => setAddOpen(true)}
+            title="新增受众版本"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-dashed border-[#CBD5E1] bg-white text-[#64748B] transition-colors hover:border-[#2563EB] hover:bg-[#EFF6FF] hover:text-[#2563EB]"
+          >
+            <Plus className="h-3.5 w-3.5" />
+          </button>
+        </div>
+
+        {/* Right: Compliance + Share Preview + Export */}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onClickRiskPill}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-medium transition-colors",
+              highCount > 0
+                ? "border-[#FECACA] bg-[#FEF2F2] text-[#DC2626] hover:bg-[#FEE2E2]"
+                : medCount > 0
+                  ? "border-[#FDE68A] bg-[#FFFBEB] text-[#B45309] hover:bg-[#FEF3C7]"
+                  : "border-[#A7F3D0] bg-[#ECFDF5] text-[#059669] hover:bg-[#D1FAE5]"
+            )}
+          >
+            {highCount > 0 ? (
+              <>
+                <ShieldAlert className="h-3.5 w-3.5" />
+                {highCount} 项高危越界
+              </>
+            ) : medCount > 0 ? (
+              <>
+                <AlertTriangle className="h-3.5 w-3.5" />
+                {medCount} 项版式预警
+              </>
+            ) : (
+              <>
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                合规放行
+              </>
+            )}
+          </button>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onOpenPreview}
+            className="h-8 gap-1.5 rounded-lg border-[#E2E8F0] bg-white px-2.5 text-[12px] font-medium text-[#334155] hover:bg-[#F1F5F9]"
+          >
+            <Eye className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">预览分享页</span>
+          </Button>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                size="sm"
+                className="h-8 gap-1.5 rounded-lg bg-[#2563EB] px-3 text-[12px] font-medium text-white shadow-xs hover:bg-[#1D4ED8]"
+              >
+                <Share2 className="h-3.5 w-3.5" />
+                导出
+                <ChevronDown className="h-3 w-3 opacity-80" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-52">
+              <DropdownMenuLabel className="text-[11px] font-normal text-[#64748B]">
+                导出当前「{activeVersion.name}」
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={() => onRequestExport("pdf")}
+                className="cursor-pointer gap-2 text-[12px]"
+              >
+                <FileText className="h-4 w-4 text-[#DC2626]" />
+                <div>
+                  <div className="font-medium text-[#0F172A]">导出防截断 PDF</div>
+                  <div className="text-[10px] text-[#64748B]">
+                    {activeVersion.printOrientation === "landscape"
+                      ? "A4 横向无裁切"
+                      : "A4 纵向（宽表注意溢出）"}
+                  </div>
+                </div>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => onRequestExport("docx")}
+                className="cursor-pointer gap-2 text-[12px]"
+              >
+                <FileType2 className="h-4 w-4 text-[#2563EB]" />
+                <div>
+                  <div className="font-medium text-[#0F172A]">导出 Word (.docx)</div>
+                  <div className="text-[10px] text-[#64748B]">
+                    微软雅黑 + 宽表自适应
+                  </div>
+                </div>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => onRequestExport("wechat")}
+                className="cursor-pointer gap-2 text-[12px]"
+              >
+                <MessageSquareText className="h-4 w-4 text-[#059669]" />
+                <div>
+                  <div className="font-medium text-[#0F172A]">复制微信排版文本</div>
+                  <div className="text-[10px] text-[#64748B]">
+                    写入剪贴板并记录历史
+                  </div>
+                </div>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </header>
+
+      <Dialog open={addOpen} onOpenChange={setAddOpen}>
+        <DialogContent className="sm:max-w-[440px]">
+          <DialogHeader>
+            <DialogTitle className="text-[16px]">新增受众版本</DialogTitle>
+            <DialogDescription className="text-[12px]">
+              基于当前版本内容复制出一个新视角副本，并设定专属审校注意事项。
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div>
+              <label className="mb-1 block text-[12px] font-medium text-[#334155]">
+                版本名称
+              </label>
+              <Input
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                placeholder="如：领导汇报精简版"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[12px] font-medium text-[#334155]">
+                受众角色
+              </label>
+              <Select
+                value={newRole}
+                onValueChange={(v) => setNewRole(v as AudienceRole)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="client">业主白标</SelectItem>
+                  <SelectItem value="partner">渠道报价</SelectItem>
+                  <SelectItem value="internal">内部推进</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <label className="mb-1 block text-[12px] font-medium text-[#334155]">
+                本版本注意事项（转化为 AI 审校规则）
+              </label>
+              <Textarea
+                rows={3}
+                value={newNotes}
+                onChange={(e) => setNewNotes(e.target.value)}
+                placeholder="例如：不提及具体价格，突出进度节点与风险边界"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setAddOpen(false)}>
+              取消
+            </Button>
+            <Button
+              size="sm"
+              onClick={handleCreateVersion}
+              className="bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
+            >
+              创建版本
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
