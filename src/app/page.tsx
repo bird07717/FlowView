@@ -22,21 +22,21 @@ import type { ExportHistoryItem } from "@/types/flowview";
 function HomeSkeleton() {
   return (
     <div className="flex min-h-screen bg-[#F8FAFC]">
-      <div className="hidden w-[276px] shrink-0 border-r border-[#E2E8F0] bg-white p-4 lg:block">
-        <div className="h-9 w-36 animate-pulse rounded-lg bg-[#F1F5F9]" />
+      <div className="hidden w-[272px] shrink-0 border-r border-[#E2E8F0] bg-[#F8FAFC] p-4 lg:block">
+        <div className="h-9 w-36 animate-pulse rounded-lg bg-white" />
         <div className="mt-6 space-y-3">
-          <div className="h-24 animate-pulse rounded-xl bg-[#F1F5F9]" />
-          <div className="h-24 animate-pulse rounded-xl bg-[#F1F5F9]" />
-          <div className="h-24 animate-pulse rounded-xl bg-[#F1F5F9]" />
+          <div className="h-24 animate-pulse rounded-xl bg-white" />
+          <div className="h-24 animate-pulse rounded-xl bg-white" />
+          <div className="h-24 animate-pulse rounded-xl bg-white" />
         </div>
       </div>
-      <main className="flex-1 p-6 sm:p-8">
-        <div className="mx-auto max-w-6xl space-y-7">
-          <div className="h-52 animate-pulse rounded-2xl bg-[#E2E8F0]/70" />
+      <main className="flex-1 p-6 sm:p-7">
+        <div className="mx-auto max-w-6xl space-y-6">
+          <div className="h-64 animate-pulse rounded-3xl bg-[#E0E7FF]/60" />
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-            <div className="h-52 animate-pulse rounded-xl bg-white" />
-            <div className="h-52 animate-pulse rounded-xl bg-white" />
-            <div className="h-52 animate-pulse rounded-xl bg-white" />
+            <div className="h-52 animate-pulse rounded-2xl bg-white" />
+            <div className="h-52 animate-pulse rounded-2xl bg-white" />
+            <div className="h-52 animate-pulse rounded-2xl bg-white" />
           </div>
         </div>
       </main>
@@ -56,6 +56,9 @@ export default function HomePage() {
 
   const [hasServerKey, setHasServerKey] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  const [createInitPrompt, setCreateInitPrompt] = useState("");
+  const [createInitFiles, setCreateInitFiles] = useState<File[]>([]);
+  const [createAutoSample, setCreateAutoSample] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [apiModalOpen, setApiModalOpen] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
@@ -102,6 +105,33 @@ export default function HomePage() {
     } catch {
       toast.error("重新生成文件失败，请打开快照预览重试");
     }
+  };
+
+  const openEmptyCreate = () => {
+    setCreateInitPrompt("");
+    setCreateInitFiles([]);
+    setCreateAutoSample(false);
+    setCreateOpen(true);
+  };
+
+  const openPromptCreate = ({
+    prompt,
+    files,
+  }: {
+    prompt: string;
+    files: File[];
+  }) => {
+    setCreateInitPrompt(prompt);
+    setCreateInitFiles(files);
+    setCreateAutoSample(false);
+    setCreateOpen(true);
+  };
+
+  const openSampleCreate = () => {
+    setCreateInitPrompt("");
+    setCreateInitFiles([]);
+    setCreateAutoSample(true);
+    setCreateOpen(true);
   };
 
   return (
@@ -159,14 +189,14 @@ export default function HomePage() {
               <Menu className="h-4.5 w-4.5" />
             </Button>
             <span className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-[#0F172A]">
-              <Sparkles className="h-4 w-4 text-[#2563EB]" />
+              <Sparkles className="h-4 w-4 text-[#4F46E5]" />
               FlowView
             </span>
           </div>
           <Button
             size="xs"
-            onClick={() => setCreateOpen(true)}
-            className="bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
+            onClick={openEmptyCreate}
+            className="bg-gradient-to-r from-[#2563EB] to-[#4F46E5] text-white hover:opacity-95"
           >
             + 新建
           </Button>
@@ -176,12 +206,14 @@ export default function HomePage() {
           <div className="mx-auto max-w-6xl space-y-6">
             <WorkspaceBanner
               featuredProjectId={featuredProject?.id}
-              onCreateProject={() => setCreateOpen(true)}
+              onStartPrompt={openPromptCreate}
+              onStartSample={openSampleCreate}
+              onOpenAllProjects={() => setDrawerOpen(true)}
             />
 
             <ProjectGridRow
               projects={projects}
-              onCreateProject={() => setCreateOpen(true)}
+              onCreateProject={openEmptyCreate}
               onOpenAllDrawer={() => setDrawerOpen(true)}
               onDeleteProject={handleDeleteProject}
             />
@@ -196,7 +228,17 @@ export default function HomePage() {
       {/* Modals & Drawers */}
       <CreateProjectModal
         open={createOpen}
-        onOpenChange={setCreateOpen}
+        onOpenChange={(next) => {
+          setCreateOpen(next);
+          if (!next) {
+            setCreateInitPrompt("");
+            setCreateInitFiles([]);
+            setCreateAutoSample(false);
+          }
+        }}
+        initialPrompt={createInitPrompt}
+        initialFiles={createInitFiles}
+        autoFillSample={createAutoSample}
         onCreated={addProject}
       />
 
@@ -204,7 +246,7 @@ export default function HomePage() {
         open={drawerOpen}
         onOpenChange={setDrawerOpen}
         projects={projects}
-        onCreateProject={() => setCreateOpen(true)}
+        onCreateProject={openEmptyCreate}
         onDeleteProject={handleDeleteProject}
       />
 

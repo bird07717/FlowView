@@ -88,11 +88,11 @@ export function ProjectCard({ project, onDelete }: ProjectCardProps) {
   }[status.tone];
 
   return (
-    <div className="flowview-card-shadow group relative flex flex-col justify-between overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#CBD5E1]">
+    <div className="flowview-card-shadow group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#BFDBFE]">
       {project.isFeaturedDemo ? (
         <div
           aria-hidden="true"
-          className="absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-[#2563EB] via-[#0EA5E9] to-[#4F46E5]"
+          className="absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-[#3B82F6] via-[#6366F1] to-[#38BDF8]"
         />
       ) : null}
       {/* Delete button on hover (outside Link so click never navigates) */}

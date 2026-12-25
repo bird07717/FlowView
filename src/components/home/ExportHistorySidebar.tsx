@@ -87,8 +87,8 @@ export function ExportHistorySidebar({
       {/* Brand header */}
       <div className="flex items-center justify-between border-b border-[#E2E8F0] bg-white px-4 py-3.5">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-[#0B1733] via-[#1E3A8A] to-[#0284C7] text-white shadow-sm">
-            <Sparkles className="h-4 w-4 text-sky-200" />
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-[#3B82F6] via-[#4F46E5] to-[#7C3AED] text-white shadow-sm">
+            <Sparkles className="h-4 w-4 text-white" />
           </div>
           <div className="leading-tight">
             <div className="text-[15px] font-semibold tracking-tight text-[#0F172A]">

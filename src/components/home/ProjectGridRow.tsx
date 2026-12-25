@@ -41,8 +41,9 @@ export function ProjectGridRow({
         <div className="flex items-center gap-2">
           <Button
             size="sm"
+            variant="outline"
             onClick={onCreateProject}
-            className="h-8 gap-1 rounded-lg bg-[#2563EB] px-3 text-[12px] font-medium text-white shadow-xs hover:bg-[#1D4ED8]"
+            className="h-8 gap-1 rounded-lg border-[#BFDBFE] bg-[#EFF6FF] px-3 text-[12px] font-medium text-[#1D4ED8] hover:border-[#2563EB] hover:bg-[#DBEAFE]"
           >
             <Plus className="h-3.5 w-3.5" />
             新建

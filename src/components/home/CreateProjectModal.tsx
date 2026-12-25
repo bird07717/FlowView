@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   FileSpreadsheet,
@@ -45,6 +45,9 @@ interface CreateProjectModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCreated: (project: Project) => void;
+  initialPrompt?: string;
+  initialFiles?: File[];
+  autoFillSample?: boolean;
 }
 
 const VERSION_PRESETS: Record<
@@ -94,6 +97,9 @@ export function CreateProjectModal({
   open,
   onOpenChange,
   onCreated,
+  initialPrompt,
+  initialFiles,
+  autoFillSample,
 }: CreateProjectModalProps) {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -194,12 +200,13 @@ export function CreateProjectModal({
     toast.success("已填入测试样例物料，可直接点击「开始 AI 解析」");
   };
 
-  const processFiles = async (fileList: FileList | null) => {
-    if (!fileList || fileList.length === 0) return;
+  const processFiles = useCallback(async (fileList: FileList | File[] | null) => {
+    const arr = fileList ? Array.from(fileList) : [];
+    if (arr.length === 0) return;
     setIsParsingFile(true);
     try {
       const parsed: ParsedImportedFile[] = [];
-      for (const file of Array.from(fileList)) {
+      for (const file of arr) {
         const lower = file.name.toLowerCase();
         const supported =
           lower.endsWith(".txt") ||
@@ -226,7 +233,63 @@ export function CreateProjectModal({
     } finally {
       setIsParsingFile(false);
     }
-  };
+  }, []);
+
+  const appliedInitRef = useRef(false);
+  useEffect(() => {
+    if (!open) {
+      appliedInitRef.current = false;
+      return;
+    }
+    if (appliedInitRef.current) return;
+    appliedInitRef.current = true;
+
+    if (autoFillSample) {
+      setName(SAMPLE_CREATE_PROJECT_INPUT.name);
+      setSceneTag(SAMPLE_CREATE_PROJECT_INPUT.sceneTag);
+      setDeadline(SAMPLE_CREATE_PROJECT_INPUT.deadline);
+      setRawText(SAMPLE_CREATE_PROJECT_INPUT.rawText);
+      setVersions([
+        {
+          id: `ver-sample-client-${Date.now().toString(36)}`,
+          name: "业主复核白标版 · 赵主任",
+          role: "client",
+          tags: ["白标脱敏", "禁报价", "需标样例"],
+          notes:
+            "发给澄浦港务赵主任：严禁出现沧汀公司名与 9.5 万服务打包价；标题须标注“复检样例”；注意宽表横向 A4 打印避免裁切最右列。",
+        },
+        {
+          id: `ver-sample-partner-${Date.now().toString(36)}`,
+          name: "渠道设备报价版 · 王工",
+          role: "partner",
+          tags: ["锁定抬头", "渠道专供"],
+          notes:
+            "抬头锁定为“远航港工服务有限公司”，单独呈现 S2 标准包渠道价，强流悬停与 3B 桩水深待确认项勿瞎编。",
+        },
+      ]);
+      return;
+    }
+
+    if (initialPrompt && initialPrompt.trim()) {
+      const trimmed = initialPrompt.trim();
+      const isShortTitle = !trimmed.includes("\n") && trimmed.length <= 32;
+      if (isShortTitle) {
+        setName(trimmed);
+      } else {
+        const firstLine = trimmed.split(/\r?\n/)[0]?.trim() ?? "";
+        const guessedName = firstLine
+          .replace(/^[【\[\s•\-*]+/, "")
+          .replace(/[】\]]+$/, "")
+          .slice(0, 24);
+        if (guessedName) setName(guessedName);
+        setRawText(trimmed);
+      }
+    }
+
+    if (initialFiles && initialFiles.length > 0) {
+      void processFiles(initialFiles);
+    }
+  }, [open, autoFillSample, initialPrompt, initialFiles, processFiles]);
 
   const handleSubmit = async () => {
     if (!name.trim()) {

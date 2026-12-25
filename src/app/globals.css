@@ -105,19 +105,36 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 首页深海蓝靛兜底渐变（底图加载前平滑呈现） */
+/* 首页浅色轻透蓝靛极光兜底渐变（与浅色丝绒底图风格一致） */
 .flowview-hero-banner {
   background-image:
-    radial-gradient(600px circle at 88% 15%, rgba(56, 189, 248, 0.25), transparent 55%),
-    linear-gradient(125deg, #0B1228 0%, #1E3A8A 52%, #0284C7 100%);
+    radial-gradient(620px circle at 85% 20%, rgba(199, 210, 254, 0.55), transparent 55%),
+    linear-gradient(125deg, #EFF6FF 0%, #E0E7FF 52%, #E0F2FE 100%);
+}
+
+/* 居中纯白悬浮 AI 起手框多层柔和蓝靛阴影 */
+.flowview-command-shadow {
+  box-shadow:
+    0 20px 44px -18px rgba(37, 99, 235, 0.22),
+    0 6px 18px -6px rgba(15, 23, 42, 0.06),
+    0 0 0 1px rgba(191, 219, 254, 0.6);
+}
+
+.flowview-command-shadow:focus-within {
+  box-shadow:
+    0 24px 50px -18px rgba(79, 70, 229, 0.28),
+    0 8px 20px -6px rgba(15, 23, 42, 0.08),
+    0 0 0 2px rgba(99, 102, 241, 0.28);
 }
 
 .flowview-card-shadow {
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.035);
 }
 
 .flowview-card-shadow:hover {
-  box-shadow: 0 12px 26px -10px rgba(15, 23, 42, 0.11);
+  box-shadow:
+    0 14px 30px -12px rgba(37, 99, 235, 0.12),
+    0 4px 12px -4px rgba(15, 23, 42, 0.05);
 }
 
 .flowview-paper-shadow {

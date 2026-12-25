@@ -255,7 +255,7 @@ export function WorkspaceHeader({
             <DropdownMenuTrigger asChild>
               <Button
                 size="sm"
-                className="h-8 gap-1.5 rounded-lg bg-[#2563EB] px-3 text-[12px] font-medium text-white shadow-xs hover:bg-[#1D4ED8]"
+                className="h-8 gap-1.5 rounded-lg bg-gradient-to-r from-[#2563EB] to-[#4F46E5] px-3 text-[12px] font-medium text-white shadow-xs hover:opacity-95"
               >
                 <Share2 className="h-3.5 w-3.5" />
                 导出
