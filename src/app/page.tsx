@@ -1,103 +1,190 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { useState } from "react";
+import { Menu, Sparkles } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { ExportHistorySidebar } from "@/components/home/ExportHistorySidebar";
+import { WorkspaceBanner } from "@/components/home/WorkspaceBanner";
+import { ProjectGridRow } from "@/components/home/ProjectGridRow";
+import { QuickTourBanner } from "@/components/home/QuickTourBanner";
+import { AllProjectsDrawer } from "@/components/home/AllProjectsDrawer";
+import { CreateProjectModal } from "@/components/home/CreateProjectModal";
+import { HistoryPreviewModal } from "@/components/home/HistoryPreviewModal";
+import { ApiSettingsModal } from "@/components/home/ApiSettingsModal";
+import { useFlowViewStore } from "@/store/useFlowViewStore";
+import { useHydrated } from "@/lib/use-hydrated";
+import type { ExportHistoryItem } from "@/types/flowview";
+
+function HomeSkeleton() {
   return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
-
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+    <div className="flex min-h-screen bg-[#F8FAFC]">
+      <div className="hidden w-[276px] shrink-0 border-r border-[#E2E8F0] bg-white p-4 lg:block">
+        <div className="h-9 w-36 animate-pulse rounded-lg bg-[#F1F5F9]" />
+        <div className="mt-6 space-y-3">
+          <div className="h-24 animate-pulse rounded-xl bg-[#F1F5F9]" />
+          <div className="h-24 animate-pulse rounded-xl bg-[#F1F5F9]" />
+          <div className="h-24 animate-pulse rounded-xl bg-[#F1F5F9]" />
+        </div>
+      </div>
+      <main className="flex-1 p-6 sm:p-8">
+        <div className="mx-auto max-w-6xl space-y-7">
+          <div className="h-52 animate-pulse rounded-2xl bg-[#E2E8F0]/70" />
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+            <div className="h-52 animate-pulse rounded-xl bg-white" />
+            <div className="h-52 animate-pulse rounded-xl bg-white" />
+            <div className="h-52 animate-pulse rounded-xl bg-white" />
+          </div>
         </div>
       </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
+    </div>
+  );
+}
+
+export default function HomePage() {
+  const hydrated = useHydrated();
+  const projects = useFlowViewStore((s) => s.projects);
+  const exportHistory = useFlowViewStore((s) => s.exportHistory);
+  const customApiKey = useFlowViewStore((s) => s.customApiKey);
+  const tourDismissed = useFlowViewStore((s) => s.tourDismissed);
+  const addProject = useFlowViewStore((s) => s.addProject);
+  const deleteProject = useFlowViewStore((s) => s.deleteProject);
+  const setCustomApiKey = useFlowViewStore((s) => s.setCustomApiKey);
+  const setTourDismissed = useFlowViewStore((s) => s.setTourDismissed);
+  const resetDemoData = useFlowViewStore((s) => s.resetDemoData);
+
+  const [createOpen, setCreateOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [apiModalOpen, setApiModalOpen] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [previewHistoryItem, setPreviewHistoryItem] =
+    useState<ExportHistoryItem | null>(null);
+
+  if (!hydrated) {
+    return <HomeSkeleton />;
+  }
+
+  const featuredProject =
+    projects.find((p) => p.isFeaturedDemo) ?? projects[0];
+
+  const handleDeleteProject = (projectId: string) => {
+    const target = projects.find((p) => p.id === projectId);
+    deleteProject(projectId);
+    toast.success(`已删除项目「${target?.name ?? projectId}」`);
+  };
+
+  return (
+    <div className="flex min-h-screen bg-[#F8FAFC]">
+      {/* Desktop Left Sidebar */}
+      <div className="sticky top-0 hidden h-screen shrink-0 lg:block">
+        <ExportHistorySidebar
+          items={exportHistory}
+          hasApiKeyConfigured={Boolean(customApiKey.trim())}
+          onPreviewItem={(item) => setPreviewHistoryItem(item)}
+          onOpenApiSettings={() => setApiModalOpen(true)}
+          onResetDemo={resetDemoData}
+        />
+      </div>
+
+      {/* Mobile Sidebar Sheet */}
+      <Sheet open={mobileSidebarOpen} onOpenChange={setMobileSidebarOpen}>
+        <SheetContent side="left" className="w-[288px] p-0">
+          <SheetTitle className="sr-only">导出与复制历史</SheetTitle>
+          <ExportHistorySidebar
+            items={exportHistory}
+            hasApiKeyConfigured={Boolean(customApiKey.trim())}
+            onPreviewItem={(item) => {
+              setMobileSidebarOpen(false);
+              setPreviewHistoryItem(item);
+            }}
+            onOpenApiSettings={() => {
+              setMobileSidebarOpen(false);
+              setApiModalOpen(true);
+            }}
+            onResetDemo={() => {
+              resetDemoData();
+              setMobileSidebarOpen(false);
+            }}
           />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+        </SheetContent>
+      </Sheet>
+
+      {/* Main Content */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Mobile Top Bar */}
+        <header className="sticky top-0 z-20 flex items-center justify-between border-b border-[#E2E8F0] bg-white/90 px-4 py-3 backdrop-blur-sm lg:hidden">
+          <div className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => setMobileSidebarOpen(true)}
+              aria-label="打开导出历史侧边栏"
+            >
+              <Menu className="h-4.5 w-4.5" />
+            </Button>
+            <span className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-[#0F172A]">
+              <Sparkles className="h-4 w-4 text-[#2563EB]" />
+              FlowView
+            </span>
+          </div>
+          <Button
+            size="xs"
+            onClick={() => setCreateOpen(true)}
+            className="bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
+          >
+            + 新建
+          </Button>
+        </header>
+
+        <main className="flex-1 px-4 py-6 sm:px-8 sm:py-8">
+          <div className="mx-auto max-w-6xl space-y-7">
+            <WorkspaceBanner
+              featuredProjectId={featuredProject?.id}
+              onCreateProject={() => setCreateOpen(true)}
+            />
+
+            <ProjectGridRow
+              projects={projects}
+              onCreateProject={() => setCreateOpen(true)}
+              onOpenAllDrawer={() => setDrawerOpen(true)}
+              onDeleteProject={handleDeleteProject}
+            />
+
+            {!tourDismissed ? (
+              <QuickTourBanner onDismiss={() => setTourDismissed(true)} />
+            ) : null}
+          </div>
+        </main>
+      </div>
+
+      {/* Modals & Drawers */}
+      <CreateProjectModal
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        customApiKey={customApiKey}
+        onCreated={addProject}
+      />
+
+      <AllProjectsDrawer
+        open={drawerOpen}
+        onOpenChange={setDrawerOpen}
+        projects={projects}
+        onCreateProject={() => setCreateOpen(true)}
+        onDeleteProject={handleDeleteProject}
+      />
+
+      <HistoryPreviewModal
+        item={previewHistoryItem}
+        onClose={() => setPreviewHistoryItem(null)}
+      />
+
+      <ApiSettingsModal
+        open={apiModalOpen}
+        onOpenChange={setApiModalOpen}
+        customApiKey={customApiKey}
+        onSaveKey={setCustomApiKey}
+      />
     </div>
   );
 }
