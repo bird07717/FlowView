@@ -172,8 +172,8 @@ export default function HomePage() {
           </Button>
         </header>
 
-        <main className="flex-1 px-4 py-6 sm:px-8 sm:py-8">
-          <div className="mx-auto max-w-6xl space-y-7">
+        <main className="flex-1 px-4 py-5 sm:px-7 sm:py-6">
+          <div className="mx-auto max-w-6xl space-y-6">
             <WorkspaceBanner
               featuredProjectId={featuredProject?.id}
               onCreateProject={() => setCreateOpen(true)}

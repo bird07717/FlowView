@@ -1,6 +1,6 @@
 # ADR-003：Banner AI 生图服务 503 临时不可用记录
 
-- **状态**：待观察 / 优雅降级
+- **状态**：已解决（已接入用户提供的高清 Banner 底图）
 - **日期**：2026-12-25
 - **阶段**：视觉精修（首页 Hero Banner）
 
@@ -12,5 +12,5 @@ transport error (Unavailable, HTTP 503): No capacity available for model gemini-
 
 ## 决策方案
 1. 暂不向 `src/components/home/WorkspaceBanner.tsx` 写入不存在的图片路径，避免出现破图或 404 控制台报错；
-2. 保留 `public/images/hero-banner-bg.png` 的无痛接入槽位，若生图服务恢复可一键替换上线；
-3. 当前采用高分辨率多层 SVG/CSS 深海蓝靛流体光带 + 细腻声呐等深线纹理作为等效视觉呈现，并完整保留右侧玻璃态「一稿三视」动态结构卡。
+2. 先以多层深海蓝靛流体光带 + 声呐等深线 SVG 主视觉等效过渡；
+3. **最终更新**：用户自行生成并提供高清深海青蓝波纹底图，已保存至 `public/images/hero-banner-bg.jpg` 并正式接入 `WorkspaceBanner.tsx`，同步精简 Banner 左侧文字密度、调轻左侧压暗遮罩与右侧玻璃态卡片透明度，与左侧边栏 Logo 色系保持深海蓝靛统一。
