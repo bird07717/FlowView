@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -8,11 +8,27 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { WorkspaceHeader } from "@/components/workspace/WorkspaceHeader";
 import { DeliverableCanvas } from "@/components/workspace/DeliverableCanvas";
+import { ExportConfirmModal } from "@/components/workspace/ExportConfirmModal";
+import { SharePreviewModal } from "@/components/workspace/SharePreviewModal";
 import { FlowViewAssistant } from "@/components/assistant/FlowViewAssistant";
 import { useFlowViewStore } from "@/store/useFlowViewStore";
 import { useHydrated } from "@/lib/use-hydrated";
 import { computeAllFixesPatch, computeIssueFixPatch } from "@/lib/apply-issue-fix";
-import type { AuditIssue, HiddenOpportunity, ProjectVersion } from "@/types/flowview";
+import { exportVersionToPdf } from "@/lib/export-pdf";
+import { exportVersionToDocx } from "@/lib/export-docx";
+import { buildWechatText, copyVersionToWechat } from "@/lib/export-wechat";
+import type {
+  AuditIssue,
+  HiddenOpportunity,
+  ProjectVersion,
+} from "@/types/flowview";
+
+function exportTimeLabel(): string {
+  const d = new Date();
+  return `今天 ${String(d.getHours()).padStart(2, "0")}:${String(
+    d.getMinutes()
+  ).padStart(2, "0")}`;
+}
 
 export default function WorkspacePage() {
   const hydrated = useHydrated();
@@ -32,6 +48,7 @@ export default function WorkspacePage() {
   const resolveGapsById = useFlowViewStore((s) => s.resolveGapsById);
   const appendMaterial = useFlowViewStore((s) => s.appendMaterial);
   const addChatMessage = useFlowViewStore((s) => s.addChatMessage);
+  const addExportHistory = useFlowViewStore((s) => s.addExportHistory);
   const updateOpportunityStatus = useFlowViewStore(
     (s) => s.updateOpportunityStatus
   );
@@ -40,7 +57,24 @@ export default function WorkspacePage() {
   const [highlightedBlockId, setHighlightedBlockId] = useState<string | null>(
     null
   );
+  const [sharePreviewOpen, setSharePreviewOpen] = useState(false);
+  const [pendingExportFormat, setPendingExportFormat] = useState<
+    "pdf" | "docx" | "wechat" | null
+  >(null);
   const highlightTimerRef = useRef<number | null>(null);
+
+  // Support share links: /workspace/[id]?preview=1&version=...
+  useEffect(() => {
+    if (!hydrated || !project || typeof window === "undefined") return;
+    const sp = new URLSearchParams(window.location.search);
+    const vParam = sp.get("version");
+    if (vParam && project.versions.some((v) => v.id === vParam)) {
+      setActiveVersion(project.id, vParam);
+    }
+    if (sp.get("preview") === "1") {
+      setSharePreviewOpen(true);
+    }
+  }, [hydrated, project, setActiveVersion]);
 
   const locateBlock = useCallback((blockId?: string) => {
     if (!blockId) return;
@@ -123,6 +157,70 @@ export default function WorkspacePage() {
     toast.success("已一键脱敏并修复全部待处理风险");
   };
 
+  const executeExport = async (
+    format: "pdf" | "docx" | "wechat",
+    versionToExport: ProjectVersion,
+    compliancePassed: boolean
+  ) => {
+    const snapshotText = buildWechatText(project.name, versionToExport);
+    try {
+      if (format === "pdf") {
+        toast.loading("正在生成防截断高清 PDF...", { id: "export-task" });
+        await exportVersionToPdf(project.name, versionToExport);
+        toast.success("PDF 已生成并开始下载（已归档至首页历史）", {
+          id: "export-task",
+        });
+      } else if (format === "docx") {
+        toast.loading("正在生成自适应中文 Word (.docx)...", {
+          id: "export-task",
+        });
+        await exportVersionToDocx(project.name, versionToExport);
+        toast.success("Word 文档已生成并开始下载（已归档至首页历史）", {
+          id: "export-task",
+        });
+      } else {
+        await copyVersionToWechat(project.name, versionToExport);
+        toast.success("微信排版纯文本已复制至剪贴板（已归档至首页历史）");
+      }
+
+      addExportHistory({
+        id: `exp-${Date.now().toString(36)}`,
+        projectId: project.id,
+        projectName: project.name,
+        versionId: versionToExport.id,
+        versionName: versionToExport.name,
+        role: versionToExport.role,
+        format,
+        exportedAt: exportTimeLabel(),
+        compliancePassed,
+        snapshotText,
+        versionSnapshot: JSON.parse(JSON.stringify(versionToExport)) as ProjectVersion,
+      });
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "导出失败，请重试",
+        { id: "export-task" }
+      );
+    }
+  };
+
+  const blockingIssues = (format: "pdf" | "docx" | "wechat") =>
+    activeVersion.issues.filter(
+      (i) =>
+        !i.resolved &&
+        (i.severity === "high" ||
+          (format === "pdf" && i.category === "layout_overflow"))
+    );
+
+  const handleRequestExport = (format: "pdf" | "docx" | "wechat") => {
+    const blockers = blockingIssues(format);
+    if (blockers.length > 0) {
+      setPendingExportFormat(format);
+      return;
+    }
+    void executeExport(format, activeVersion, true);
+  };
+
   const handleUpdateOpportunity = (
     oppId: string,
     status: HiddenOpportunity["status"]
@@ -137,10 +235,8 @@ export default function WorkspacePage() {
         activeVersion={activeVersion}
         onSelectVersion={(versionId) => setActiveVersion(project.id, versionId)}
         onAddVersion={(version) => addVersion(project.id, version)}
-        onOpenPreview={() => toast.info("纯净白标分享预览页将在 Phase 4 接入")}
-        onRequestExport={(format) =>
-          toast.info(`${format.toUpperCase()} 导出器将在 Phase 4 接入`)
-        }
+        onOpenPreview={() => setSharePreviewOpen(true)}
+        onRequestExport={handleRequestExport}
         onClickRiskPill={() => {
           setAssistantTab("audit");
           const first = activeVersion.issues.find((i) => !i.resolved);
@@ -186,6 +282,43 @@ export default function WorkspacePage() {
           />
         </aside>
       </main>
+
+      {/* Soft-block export confirmation dialog */}
+      <ExportConfirmModal
+        open={Boolean(pendingExportFormat)}
+        onOpenChange={(open) => {
+          if (!open) setPendingExportFormat(null);
+        }}
+        format={pendingExportFormat ?? "pdf"}
+        issues={pendingExportFormat ? blockingIssues(pendingExportFormat) : []}
+        onFixAndExport={() => {
+          const fmt = pendingExportFormat;
+          if (!fmt) return;
+          const patch = computeAllFixesPatch(activeVersion);
+          const fixedVersion: ProjectVersion = { ...activeVersion, ...patch };
+          updateVersion(project.id, activeVersion.id, patch);
+          setPendingExportFormat(null);
+          void executeExport(fmt, fixedVersion, true);
+        }}
+        onForceExport={() => {
+          const fmt = pendingExportFormat;
+          if (!fmt) return;
+          setPendingExportFormat(null);
+          void executeExport(fmt, activeVersion, false);
+        }}
+      />
+
+      {/* Clean White-Label Share Preview Modal */}
+      <SharePreviewModal
+        open={sharePreviewOpen}
+        onOpenChange={setSharePreviewOpen}
+        project={project}
+        version={activeVersion}
+        onRequestExport={(fmt) => {
+          setSharePreviewOpen(false);
+          handleRequestExport(fmt);
+        }}
+      />
     </div>
   );
 }

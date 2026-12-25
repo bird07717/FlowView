@@ -15,6 +15,8 @@ import { HistoryPreviewModal } from "@/components/home/HistoryPreviewModal";
 import { ApiSettingsModal } from "@/components/home/ApiSettingsModal";
 import { useFlowViewStore } from "@/store/useFlowViewStore";
 import { useHydrated } from "@/lib/use-hydrated";
+import { exportVersionToPdf } from "@/lib/export-pdf";
+import { exportVersionToDocx } from "@/lib/export-docx";
 import type { ExportHistoryItem } from "@/types/flowview";
 
 function HomeSkeleton() {
@@ -88,6 +90,20 @@ export default function HomePage() {
     toast.success(`已删除项目「${target?.name ?? projectId}」`);
   };
 
+  const handleRedownloadHistory = async (item: ExportHistoryItem) => {
+    try {
+      if (item.format === "pdf") {
+        await exportVersionToPdf(item.projectName, item.versionSnapshot);
+        toast.success(`已重新下载 PDF：${item.projectName}`);
+      } else if (item.format === "docx") {
+        await exportVersionToDocx(item.projectName, item.versionSnapshot);
+        toast.success(`已重新下载 DOCX：${item.projectName}`);
+      }
+    } catch {
+      toast.error("重新生成文件失败，请打开快照预览重试");
+    }
+  };
+
   return (
     <div className="flex min-h-screen bg-[#F8FAFC]">
       {/* Desktop Left Sidebar */}
@@ -96,6 +112,7 @@ export default function HomePage() {
           items={exportHistory}
           hasApiKeyConfigured={hasServerKey}
           onPreviewItem={(item) => setPreviewHistoryItem(item)}
+          onRedownloadItem={(item) => void handleRedownloadHistory(item)}
           onOpenApiSettings={() => setApiModalOpen(true)}
           onResetDemo={resetDemoData}
         />
@@ -111,6 +128,10 @@ export default function HomePage() {
             onPreviewItem={(item) => {
               setMobileSidebarOpen(false);
               setPreviewHistoryItem(item);
+            }}
+            onRedownloadItem={(item) => {
+              setMobileSidebarOpen(false);
+              void handleRedownloadHistory(item);
             }}
             onOpenApiSettings={() => {
               setMobileSidebarOpen(false);

@@ -22,6 +22,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { getRoleMeta } from "@/lib/role-meta";
+import { exportVersionToPdf } from "@/lib/export-pdf";
+import { exportVersionToDocx } from "@/lib/export-docx";
 import type { ExportHistoryItem } from "@/types/flowview";
 
 interface HistoryPreviewModalProps {
@@ -49,10 +51,20 @@ export function HistoryPreviewModal({
     }
   };
 
-  const handleRedownload = () => {
-    toast.info(
-      `已准备「${item.projectName}」${item.format.toUpperCase()} 快照；浏览器端防截断 PDF / 真 Word 导出器将在 Phase 4 接入。`
-    );
+  const handleRedownload = async () => {
+    try {
+      if (item.format === "pdf") {
+        await exportVersionToPdf(item.projectName, item.versionSnapshot);
+        toast.success(`已基于快照重新生成 PDF：${item.projectName}`);
+      } else if (item.format === "docx") {
+        await exportVersionToDocx(item.projectName, item.versionSnapshot);
+        toast.success(`已基于快照重新生成 Word：${item.projectName}`);
+      }
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "重新生成文件失败，请重试"
+      );
+    }
   };
 
   const formatIcon =
@@ -257,7 +269,7 @@ export function HistoryPreviewModal({
           {item.format !== "wechat" ? (
             <Button
               size="sm"
-              onClick={handleRedownload}
+              onClick={() => void handleRedownload()}
               className="gap-1.5 rounded-lg bg-[#2563EB] text-[12px] text-white hover:bg-[#1D4ED8]"
             >
               <Download className="h-3.5 w-3.5" />
