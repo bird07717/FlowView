@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { MessageCraftToolbar } from "@/components/workspace/MessageCraftToolbar";
 import { buildGapFollowUpDraft } from "@/lib/sales-collab-kit";
 import { cn } from "@/lib/utils";
 import type { Project, ProjectGap, SourceMaterial } from "@/types/flowview";
@@ -224,7 +225,7 @@ export function MaterialsGapsTab({
 
                   {isExpanded ? (
                     <div className="mt-2 space-y-1.5 rounded-lg border border-[#DBEAFE] bg-white p-2">
-                      <div className="flex items-center justify-between gap-1 text-[10px]">
+                      <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px]">
                         <span className="font-semibold text-[#1D4ED8]">
                           {followUp.targetLabel}
                         </span>
@@ -255,6 +256,18 @@ export function MaterialsGapsTab({
                           {copiedGapId === gap.id ? "已复制" : "复制追问"}
                         </button>
                       </div>
+                      <MessageCraftToolbar
+                        kind="followup"
+                        project={project}
+                        gap={gap}
+                        compact
+                        onResult={(nextMsg) =>
+                          setCustomGapDrafts((prev) => ({
+                            ...prev,
+                            [gap.id]: nextMsg,
+                          }))
+                        }
+                      />
                       <textarea
                         value={draftText}
                         onChange={(e) =>

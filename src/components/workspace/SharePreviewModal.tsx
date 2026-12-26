@@ -26,6 +26,7 @@ import {
 } from "@/components/workspace/InspectionVideoBlock";
 import { GenericTableBlock } from "@/components/workspace/GenericTableBlock";
 import { QuoteSheetBlock } from "@/components/workspace/QuoteSheetBlock";
+import { MessageCraftToolbar } from "@/components/workspace/MessageCraftToolbar";
 import { buildOutboundCompanionNote } from "@/lib/sales-collab-kit";
 import { DEFAULT_VIDEO_INDEX_TITLE } from "@/lib/video-index-defaults";
 import type { Project, ProjectVersion } from "@/types/flowview";
@@ -158,7 +159,13 @@ export function SharePreviewModal({
                 </span>
               </div>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <MessageCraftToolbar
+                  kind="companion"
+                  project={project}
+                  version={version}
+                  onResult={(msg) => setCompanionDraft(msg)}
+                />
                 <Button
                   type="button"
                   variant="outline"

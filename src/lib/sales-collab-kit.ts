@@ -51,12 +51,26 @@ export function buildOutboundCompanionNote(
       };
     }
 
+    const sectionNames = version.sections
+      .slice(0, 2)
+      .map((s) =>
+        s.heading.replace(/^[一二三四五六七八九十\d]+[、.\s]*/, "").trim()
+      )
+      .filter(Boolean);
+    const focusClause =
+      sectionNames.length > 0
+        ? `重点梳理了「${sectionNames.join("、")}」`
+        : "各项核对要点已按最新沟通范围梳理完毕";
+    const deadlineClause = project.deadline
+      ? `如方便，麻烦您在「${project.deadline}」前核对一下`
+      : "您看下整体格式与口径是否符合预期";
+
     return {
       recipientBadge: `对外白标 · 发给 ${recipient}`,
       guardrailNote: hasMaskBrand
         ? "已通过白标脱敏校验：零原厂公司名、零产品型号、零报价金额"
         : "已按业主审阅边界过滤内部核价信息",
-      message: `${recipient}您好，附件是整理好的《${version.docTitle}》${isSample ? "（当前为一页格式核对样例）" : ""}。${hasVideoIndex ? "表内每处墩位记录均已绑定原始录像时间码，方便汇报时按秒回溯核查，且已调整为横向防截断版式方便直接打印。" : "各项核对要点已按最新沟通范围梳理完毕。"}您看下这种归档格式是否符合要求，确认无误后我们按此标准推进。`,
+      message: `${recipient}您好，附件是整理好的《${version.docTitle}》${isSample ? "（当前为一页格式核对样例）" : ""}。${hasVideoIndex ? "表内关键记录均已绑定原始录像时间码，方便按秒回溯核查，并已调整为横向防截断版式。" : `${focusClause}。`}${deadlineClause}，确认无误后我们即按此标准推进。`,
     };
   }
 
@@ -82,17 +96,30 @@ export function buildOutboundCompanionNote(
       };
     }
 
+    const sectionNames = version.sections
+      .slice(0, 2)
+      .map((s) =>
+        s.heading.replace(/^[一二三四五六七八九十\d]+[、.\s]*/, "").trim()
+      )
+      .filter(Boolean);
+    const openGaps = project.gaps.filter((g) => !g.resolved);
+
     return {
       recipientBadge: `渠道协同 · 发给 ${recipient}`,
       guardrailNote: "渠道伙伴专属沟通口径，已隔离最终业主视角",
-      message: `${recipient}您好，《${version.docTitle}》已按最新沟通边界整理完毕，待确认项均已显式标注留白，方便贵司内部评估核对。`,
+      message: `${recipient}您好，《${version.docTitle}》已按最新沟通边界整理完毕${sectionNames.length > 0 ? `（涵盖「${sectionNames.join("、")}」）` : ""}。${openGaps.length > 0 ? `其中 ${openGaps.length} 项待确认事项已显式标注留白，` : ""}已与最终客户版物理拆开，方便贵司内部评估核对。`,
     };
   }
+
+  const openGapCount = project.gaps.filter((g) => !g.resolved).length;
+  const boardSummary = version.internalDealBoard?.revisedPlan
+    ? `当前重点：${version.internalDealBoard.revisedPlan.slice(0, 36)}${version.internalDealBoard.revisedPlan.length > 36 ? "…" : ""}。`
+    : "重点梳理了当前口径边界与待核实跟进要点。";
 
   return {
     recipientBadge: `内部流转 · 同步 ${recipient}`,
     guardrailNote: "内部协同口吻：直奔底价核定、排期请示与新商机拆分",
-    message: `${recipient}，【${project.code} ${project.name}】最新内部推进单已更新（见《${version.docTitle}》）。重点梳理了当前核价口径差异与新捕获的延伸商机，麻烦帮忙确认一下待核定底价与资源排期，确认后我再对外锁定正式报价。`,
+    message: `${recipient}，【${project.code} ${project.name}】最新内部推进单已更新（见《${version.docTitle}》）。${boardSummary}${openGapCount > 0 ? `目前还有 ${openGapCount} 项待确认缺口，` : ""}麻烦帮忙确认一下底价与资源排期，确认后我再对外锁定。`,
   };
 }
 

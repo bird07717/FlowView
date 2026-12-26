@@ -21,6 +21,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { MessageCraftToolbar } from "@/components/workspace/MessageCraftToolbar";
 import { buildOutboundCompanionNote } from "@/lib/sales-collab-kit";
 import type { Project, ProjectVersion } from "@/types/flowview";
 
@@ -121,12 +122,21 @@ export function PostExportCompanionModal({
           </div>
 
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-[11px] text-[#64748B]">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#64748B]">
               <span className="inline-flex items-center gap-1 font-medium text-[#334155]">
                 <MessageSquareQuote className="h-3.5 w-3.5 text-[#4F46E5]" />
                 伴随微信话术（可微调）
               </span>
-              <span className="truncate">{companion.guardrailNote}</span>
+              <MessageCraftToolbar
+                kind="companion"
+                project={project}
+                version={version}
+                compact
+                onResult={(msg) => setMessage(msg)}
+              />
+            </div>
+            <div className="truncate text-[10.5px] text-[#64748B]">
+              {companion.guardrailNote}
             </div>
             <textarea
               value={message}
