@@ -65,7 +65,7 @@ export function InternalDealBlock({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <h3 className="text-[13px] font-semibold text-[#5B21B6]">
-            内部核价 Diff 对比面板
+            内部核价变动对比
           </h3>
           <span className="rounded-full bg-[#EDE9FE] px-2 py-0.5 text-[10px] font-semibold text-[#6D28D9]">
             仅限内部可见

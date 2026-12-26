@@ -1,6 +1,6 @@
 "use client";
 
-import { MoreHorizontal, Plus } from "lucide-react";
+import { FolderSearch, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ProjectCard } from "@/components/home/ProjectCard";
 import { sortProjectsByUrgency } from "@/lib/project-urgency";
@@ -37,7 +37,7 @@ export function ProjectGridRow({
           </span>
           {hasMore ? (
             <span className="text-[12px] text-[#64748B]">
-              首页展示最近 3 个，点击「更多」搜索全部
+              首页展示最近 3 个，点击「全部与搜索」查看全部
             </span>
           ) : null}
         </div>
@@ -56,10 +56,10 @@ export function ProjectGridRow({
             size="sm"
             variant="outline"
             onClick={onOpenAllDrawer}
-            className="h-8 gap-1 rounded-lg border-[#E2E8F0] bg-white px-3 text-[12px] font-medium text-[#334155] hover:bg-[#F1F5F9]"
+            className="h-8 gap-1.5 rounded-lg border-[#E2E8F0] bg-white px-3 text-[12px] font-medium text-[#334155] hover:bg-[#F1F5F9]"
           >
-            <MoreHorizontal className="h-3.5 w-3.5" />
-            更多
+            <FolderSearch className="h-3.5 w-3.5 text-[#64748B]" />
+            全部与搜索
           </Button>
         </div>
       </div>

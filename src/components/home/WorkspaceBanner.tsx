@@ -9,7 +9,6 @@ import {
   AtSign,
   CalendarClock,
   FileSpreadsheet,
-  FolderSearch,
   GitBranch,
   Loader2,
   MessageSquare,
@@ -61,7 +60,7 @@ interface WorkspaceBannerProps {
   stickyNotes: StickyNote[];
   resetNonce?: number;
   onStartPrompt: (payload: { prompt: string; files: File[] }) => void;
-  onOpenAllProjects: () => void;
+  onOpenAllProjects?: () => void;
 }
 
 const SUPPORTED_EXT_RE = /\.(txt|md|json|xlsx|xls|csv)$/i;
@@ -115,7 +114,6 @@ export function WorkspaceBanner({
   stickyNotes,
   resetNonce,
   onStartPrompt,
-  onOpenAllProjects,
 }: WorkspaceBannerProps) {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -1100,8 +1098,8 @@ export function WorkspaceBanner({
           />
         ) : null}
 
-        {/* 3 delicate starter chips below command bar when no answer card is visible */}
-        {inputMode === "organize" || (!hubLoading && !hubResult) ? (
+        {/* 2 concise starter chips in assistant mode only (no overlap with organize toolbar or project grid search) */}
+        {inputMode === "assistant" && !hubLoading && !hubResult ? (
           <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2">
             {featuredProjectId ? (
               <Link
@@ -1121,15 +1119,6 @@ export function WorkspaceBanner({
             >
               <Wand2 className="h-3 w-3 text-[#6366F1]" />
               一键载入真实销售碎片试跑
-            </button>
-
-            <button
-              type="button"
-              onClick={onOpenAllProjects}
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/90 bg-white/75 px-3.5 py-1.5 text-[12px] font-medium text-[#334155] shadow-[0_1px_2px_rgba(15,23,42,0.04)] backdrop-blur-sm transition-all hover:border-[#BFDBFE] hover:bg-white hover:text-[#2563EB]"
-            >
-              <FolderSearch className="h-3 w-3 text-[#64748B]" />
-              搜索全部项目
             </button>
           </div>
         ) : null}

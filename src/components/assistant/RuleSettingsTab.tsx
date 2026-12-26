@@ -148,7 +148,7 @@ export function RuleSettingsTab({
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           rows={2}
-          placeholder="自然语言约束（将直接拼入 DeepSeek 语义审校 Prompt）"
+          placeholder="用大白话写下不能出现的内容或要求，发前检查会自动核对"
           className="min-h-[54px] bg-white text-[12px]"
         />
         <Button
