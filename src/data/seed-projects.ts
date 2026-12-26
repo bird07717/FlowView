@@ -775,6 +775,9 @@ S2 的彩页之前寄过了，贺工说机器价格也给他一份，以后不�
         text: "跨项目待办联动：贺旭 17:33 提醒望桐桥 7 号墩 PDF 打印最右列被裁切（见 CT-26110）",
         sourceRef: "贺旭 17:33 微信：许工说打出来最右边一列没了，你调一下再发我个 PDF 吧",
         resolved: false,
+        linkedProjectId: "ct-26110",
+        linkedTargetBlock: "inspectionRows",
+        linkedActionLabel: "前往望桐桥修复打印",
       },
     ],
     versions: [

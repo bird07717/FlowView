@@ -70,6 +70,7 @@ export default function WorkspacePage() {
     null
   );
   const [highlightedLabel, setHighlightedLabel] = useState<string | null>(null);
+  const [forcePrintCheckNonce, setForcePrintCheckNonce] = useState(0);
   const [focusedIssueId, setFocusedIssueId] = useState<string | null>(null);
   const [sharePreviewOpen, setSharePreviewOpen] = useState(false);
   const [pendingExportFormat, setPendingExportFormat] = useState<
@@ -98,19 +99,6 @@ export default function WorkspacePage() {
   const highlightTimerRef = useRef<number | null>(null);
   const focusedIssueTimerRef = useRef<number | null>(null);
 
-  // Support share links: /workspace/[id]?preview=1&version=...
-  useEffect(() => {
-    if (!hydrated || !project || typeof window === "undefined") return;
-    const sp = new URLSearchParams(window.location.search);
-    const vParam = sp.get("version");
-    if (vParam && project.versions.some((v) => v.id === vParam)) {
-      setActiveVersion(project.id, vParam);
-    }
-    if (sp.get("preview") === "1") {
-      setSharePreviewOpen(true);
-    }
-  }, [hydrated, project, setActiveVersion]);
-
   const locateBlock = useCallback((blockId?: string, label?: string) => {
     if (!blockId) return;
     setViewMode("editor");
@@ -130,6 +118,47 @@ export default function WorkspacePage() {
       setHighlightedLabel(null);
     }, 2400);
   }, []);
+
+  const urlHandledRef = useRef(false);
+  // Support share links & cross-project jumps: /workspace/[id]?preview=1&version=...&locate=...&printCheck=1
+  useEffect(() => {
+    if (!hydrated || !project || typeof window === "undefined" || urlHandledRef.current) return;
+    const sp = new URLSearchParams(window.location.search);
+    const vParam = sp.get("version");
+    const locateParam = sp.get("locate");
+    const printCheckParam = sp.get("printCheck");
+    const previewParam = sp.get("preview");
+
+    if (!vParam && !locateParam && !printCheckParam && !previewParam) return;
+    urlHandledRef.current = true;
+
+    if (vParam && project.versions.some((v) => v.id === vParam)) {
+      setActiveVersion(project.id, vParam);
+    }
+    if (previewParam === "1") {
+      setSharePreviewOpen(true);
+    }
+    if (printCheckParam === "1") {
+      setForcePrintCheckNonce((n) => n + 1);
+    }
+    if (locateParam) {
+      window.setTimeout(() => {
+        locateBlock(locateParam, "跨项目关联待修");
+      }, 120);
+      toast.info(
+        printCheckParam === "1"
+          ? "已从关联项目跳转，并自动展开 A4 打印边界检查"
+          : "已定位至跨项目关联模块"
+      );
+    } else if (printCheckParam === "1") {
+      toast.info("已自动展开 A4 打印边界检查");
+    }
+
+    if (locateParam || printCheckParam) {
+      const cleanUrl = window.location.pathname + (previewParam === "1" ? "?preview=1" : "");
+      window.history.replaceState({}, "", cleanUrl);
+    }
+  }, [hydrated, project, setActiveVersion, locateBlock]);
 
   if (!hydrated) {
     return (
@@ -454,6 +483,7 @@ export default function WorkspacePage() {
             onFixAllVersion={handleFixAllForVersion}
             highlightedBlockId={highlightedBlockId}
             highlightedLabel={highlightedLabel}
+            forcePrintCheckNonce={forcePrintCheckNonce}
             onPatchVersion={handlePatchVersion}
             onSelectIssue={handleSelectIssueFromCanvas}
             onUpdateOpportunity={handleUpdateOpportunity}

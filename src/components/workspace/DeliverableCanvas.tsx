@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -40,6 +40,7 @@ interface DeliverableCanvasProps {
   onFixAllVersion: (versionId: string) => void;
   highlightedBlockId: string | null;
   highlightedLabel?: string | null;
+  forcePrintCheckNonce?: number;
   onPatchVersion: (patch: Partial<ProjectVersion>) => void;
   onSelectIssue?: (issue: AuditIssue) => void;
   onUpdateOpportunity: (
@@ -59,12 +60,18 @@ export function DeliverableCanvas({
   onFixAllVersion,
   highlightedBlockId,
   highlightedLabel,
+  forcePrintCheckNonce,
   onPatchVersion,
   onSelectIssue,
   onUpdateOpportunity,
   onOpenMaterials,
 }: DeliverableCanvasProps) {
   const [printCheckMode, setPrintCheckMode] = useState(false);
+
+  useEffect(() => {
+    if (!forcePrintCheckNonce) return;
+    setPrintCheckMode(true);
+  }, [forcePrintCheckNonce]);
 
   const hasWideTable = Boolean(
     (version.inspectionRows && version.inspectionRows.length > 0) ||

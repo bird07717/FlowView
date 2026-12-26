@@ -8,6 +8,7 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { FlowViewLogo } from "@/components/brand/FlowViewLogo";
 import { ExportHistorySidebar } from "@/components/home/ExportHistorySidebar";
 import { WorkspaceBanner } from "@/components/home/WorkspaceBanner";
+import { CrossProjectAlertBar } from "@/components/home/CrossProjectAlertBar";
 import { ProjectGridRow } from "@/components/home/ProjectGridRow";
 import { QuickTourBanner } from "@/components/home/QuickTourBanner";
 import { AllProjectsDrawer } from "@/components/home/AllProjectsDrawer";
@@ -203,6 +204,8 @@ export default function HomePage() {
               onStartPrompt={openPromptCreate}
               onOpenAllProjects={() => setDrawerOpen(true)}
             />
+
+            <CrossProjectAlertBar projects={projects} />
 
             <ProjectGridRow
               projects={projects}

@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   ArrowRight,
   Check,
   Copy,
+  ExternalLink,
   FileSpreadsheet,
   FileText,
   Lightbulb,
@@ -187,6 +189,19 @@ export function MaterialsGapsTab({
                       </button>
                     ) : null}
                   </div>
+
+                  {!gap.resolved && gap.linkedProjectId ? (
+                    <div className="mt-2 pl-5.5">
+                      <Link
+                        href={`/workspace/${gap.linkedProjectId}?version=ver-b-client&locate=${encodeURIComponent(gap.linkedTargetBlock ?? "")}&printCheck=1`}
+                        className="inline-flex items-center gap-1 rounded-full border border-[#C7D2FE] bg-[#EEF2FF] px-2.5 py-1 text-[10.5px] font-semibold text-[#4338CA] transition-colors hover:border-[#818CF8] hover:bg-[#4F46E5] hover:text-white"
+                      >
+                        <ExternalLink className="h-3 w-3" />
+                        <span>{gap.linkedActionLabel || "前往关联项目处理"}</span>
+                        <ArrowRight className="h-2.5 w-2.5" />
+                      </Link>
+                    </div>
+                  ) : null}
 
                   {isExpanded ? (
                     <div className="mt-2 space-y-1.5 rounded-lg border border-[#DBEAFE] bg-white p-2">
