@@ -15,6 +15,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
+import { GlassSlidingTabs } from "@/components/ui/glass-sliding-tabs";
 import { HighlightedTextField } from "@/components/workspace/HighlightedTextField";
 import { InspectionVideoBlock } from "@/components/workspace/InspectionVideoBlock";
 import { GenericTableBlock } from "@/components/workspace/GenericTableBlock";
@@ -136,74 +137,74 @@ export function DeliverableCanvas({
 
   return (
     <div className="space-y-3">
-      {/* Minimal Single Switcher: 编辑文稿 vs 对比全部版本 */}
+      {/* Minimal Glass Sliding Switcher: 编辑文稿 vs 对比全部版本 */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-        <div className="inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] bg-white p-0.5 text-[12px] font-medium shadow-2xs">
-          <button
-            type="button"
-            onClick={() => onChangeViewMode("editor")}
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-md px-3 py-1 transition-all",
-              viewMode === "editor"
-                ? "bg-[#2563EB] font-semibold text-white shadow-2xs"
-                : "text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A]"
-            )}
-          >
-            <Edit3 className="h-3.5 w-3.5" />
-            编辑文稿
-          </button>
-          <button
-            type="button"
-            onClick={() => onChangeViewMode("matrix")}
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-md px-3 py-1 transition-all",
-              viewMode === "matrix"
-                ? "bg-gradient-to-r from-[#2563EB] to-[#4F46E5] font-semibold text-white shadow-2xs"
-                : "text-[#1D4ED8] hover:bg-[#EFF6FF]"
-            )}
-          >
-            <Layers className="h-3.5 w-3.5" />
-            对比全部版本
-            <span
-              className={cn(
-                "tabular-nums-sans rounded-full px-1.5 py-0.2 text-[10px] font-bold",
-                viewMode === "matrix"
-                  ? "bg-white/20 text-white"
-                  : "bg-[#EFF6FF] text-[#2563EB]"
-              )}
-            >
-              {project.versions.length}
-            </span>
-          </button>
-        </div>
+        <GlassSlidingTabs
+          value={viewMode}
+          onValueChange={onChangeViewMode}
+          variant="accent"
+          size="md"
+          ariaLabel="工作台视图切换"
+          options={[
+            {
+              value: "editor",
+              label: (
+                <>
+                  <Edit3 className="h-3.5 w-3.5" />
+                  <span>编辑文稿</span>
+                </>
+              ),
+            },
+            {
+              value: "matrix",
+              label: (
+                <>
+                  <Layers className="h-3.5 w-3.5" />
+                  <span>对比全部版本</span>
+                </>
+              ),
+              badge: (
+                <span
+                  className={cn(
+                    "tabular-nums-sans rounded-full px-1.5 text-[10px] leading-4 font-bold transition-colors",
+                    viewMode === "matrix"
+                      ? "bg-white/25 text-white"
+                      : "bg-[#EFF6FF] text-[#2563EB]"
+                  )}
+                >
+                  {project.versions.length}
+                </span>
+              ),
+            },
+          ]}
+        />
 
         {viewMode === "editor" && printCheckMode ? (
-          <div className="flex items-center rounded-lg border border-[#E2E8F0] bg-white p-0.5 text-[11px] font-medium">
-            <button
-              type="button"
-              onClick={switchToPortrait}
-              className={cn(
-                "rounded-md px-2.5 py-1 transition-colors",
-                version.printOrientation === "portrait"
-                  ? "bg-[#F1F5F9] text-[#0F172A]"
-                  : "text-[#64748B] hover:text-[#0F172A]"
-              )}
-            >
-              A4 纵向
-            </button>
-            <button
-              type="button"
-              onClick={switchToLandscape}
-              className={cn(
-                "rounded-md px-2.5 py-1 transition-colors",
-                version.printOrientation === "landscape"
-                  ? "bg-[#ECFDF5] font-semibold text-[#047857]"
-                  : "text-[#64748B] hover:text-[#0F172A]"
-              )}
-            >
-              A4 横向防截断
-            </button>
-          </div>
+          <GlassSlidingTabs
+            value={version.printOrientation}
+            onValueChange={(next) =>
+              next === "landscape" ? switchToLandscape() : switchToPortrait()
+            }
+            variant="crystal"
+            size="xs"
+            ariaLabel="A4 打印方向切换"
+            options={[
+              { value: "portrait", label: "A4 纵向" },
+              {
+                value: "landscape",
+                label: (
+                  <span
+                    className={cn(
+                      version.printOrientation === "landscape" &&
+                        "text-[#047857]"
+                    )}
+                  >
+                    A4 横向防截断
+                  </span>
+                ),
+              },
+            ]}
+          />
         ) : null}
       </div>
 

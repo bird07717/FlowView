@@ -188,3 +188,116 @@
   width: 100% !important;
   min-width: 0 !important;
 }
+
+/* =====================================================================
+   Pearl Liquid Glass（浅色珍珠液态玻璃）体系
+   全程使用 HEX / RGBA，兼容 modern-screenshot / jsPDF 导出
+   ===================================================================== */
+
+/* 统一浅珍珠蓝靛环境光底衬：让全站毛玻璃组件可自然折射出柔和光感 */
+.flowview-ambient-bg {
+  background-color: #F8FAFC;
+  background-image:
+    radial-gradient(64rem 34rem at 82% -8%, rgba(191, 219, 254, 0.34), transparent 62%),
+    radial-gradient(50rem 28rem at 12% 102%, rgba(224, 231, 255, 0.38), transparent 60%),
+    radial-gradient(36rem 24rem at 52% 28%, rgba(240, 249, 255, 0.45), transparent 65%);
+}
+
+/* 浅磨砂液态玻璃面板（FlowView 助手容器等） */
+.flowview-glass-panel {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(18px) saturate(175%);
+  -webkit-backdrop-filter: blur(18px) saturate(175%);
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.92),
+    inset 0 -1px 0 rgba(226, 232, 240, 0.45),
+    0 12px 32px -16px rgba(37, 99, 235, 0.14),
+    0 2px 8px -2px rgba(15, 23, 42, 0.05);
+}
+
+/* 吸顶液态玻璃顶栏 */
+.flowview-glass-header {
+  background: rgba(255, 255, 255, 0.74);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border-bottom: 1px solid rgba(226, 232, 240, 0.78);
+  box-shadow:
+    inset 0 -1px 0 rgba(255, 255, 255, 0.7),
+    0 4px 18px -12px rgba(15, 23, 42, 0.08);
+}
+
+/* 液态玻璃分段轨道（Tabs / Segmented Control 背景槽） */
+.flowview-glass-track {
+  background: rgba(226, 232, 240, 0.52);
+  backdrop-filter: blur(12px) saturate(160%);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow:
+    inset 0 1px 2px rgba(15, 23, 42, 0.06),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.65);
+}
+
+/* 浮动水晶玻璃滑块（浅色亮透 + 顶部 1px 镜面高光） */
+.flowview-glass-thumb {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(14px) saturate(180%);
+  -webkit-backdrop-filter: blur(14px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 1),
+    inset 0 -1px 1.5px rgba(15, 23, 42, 0.04),
+    0 4px 12px -4px rgba(37, 99, 235, 0.18),
+    0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+/* 深海蓝靛液态玻璃强调滑块（主视图切换：编辑文稿 / 对比全部版本） */
+.flowview-glass-thumb-accent {
+  background: linear-gradient(
+    135deg,
+    rgba(37, 99, 235, 0.96) 0%,
+    rgba(79, 70, 229, 0.96) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.45),
+    inset 0 -1px 2px rgba(30, 58, 138, 0.28),
+    0 6px 16px -6px rgba(37, 99, 235, 0.45),
+    0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+/* 首页轻透磨砂玻璃卡片增强 */
+.flowview-glass-card {
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(12px) saturate(150%);
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 1px 2px rgba(15, 23, 42, 0.035);
+}
+
+/* Tab 面板轻切换淡入微上浮 */
+@keyframes flowview-tab-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.flowview-tab-enter {
+  animation: flowview-tab-enter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* 减弱动效无障碍适配 */
+@media (prefers-reduced-motion: reduce) {
+  .flowview-tab-enter {
+    animation: none;
+  }
+  .flowview-glass-slider-indicator {
+    transition: none !important;
+  }
+}

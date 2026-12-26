@@ -420,7 +420,7 @@ export default function WorkspacePage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F8FAFC]">
+    <div className="flowview-ambient-bg flex min-h-screen flex-col">
       <WorkspaceHeader
         project={project}
         activeVersion={activeVersion}

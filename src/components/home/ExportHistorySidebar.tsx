@@ -30,6 +30,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { FlowViewLogo } from "@/components/brand/FlowViewLogo";
+import { GlassSlidingTabs } from "@/components/ui/glass-sliding-tabs";
 import { cn } from "@/lib/utils";
 import { getRoleMeta } from "@/lib/role-meta";
 import type { ExportHistoryItem } from "@/types/flowview";
@@ -90,9 +91,9 @@ export function ExportHistorySidebar({
   };
 
   return (
-    <aside className="flex h-full w-full shrink-0 flex-col overflow-hidden border-r border-[#E2E8F0] bg-[#F8FAFC] lg:w-[280px]">
-      {/* Brand header — clean, no draft MVP pill */}
-      <div className="flex items-center gap-2.5 border-b border-[#E2E8F0]/80 bg-white px-4 py-3.5">
+    <aside className="flex h-full w-full shrink-0 flex-col overflow-hidden border-r border-[#E2E8F0]/80 bg-white/72 backdrop-blur-xl lg:w-[280px]">
+      {/* Brand header — clean frosted surface */}
+      <div className="flex items-center gap-2.5 border-b border-[#E2E8F0]/75 bg-white/60 px-4 py-3.5">
         <FlowViewLogo size="md" />
         <div className="min-w-0 leading-tight">
           <div className="text-[15.5px] font-bold tracking-tight text-[#0F172A]">
@@ -115,23 +116,15 @@ export function ExportHistorySidebar({
           </span>
         </div>
 
-        <div className="grid grid-cols-4 gap-0.5 rounded-lg bg-[#E2E8F0]/65 p-0.5">
-          {FILTER_OPTIONS.map((opt) => (
-            <button
-              key={opt.value}
-              type="button"
-              onClick={() => setFilter(opt.value)}
-              className={cn(
-                "rounded-[6px] py-1 text-[11px] font-medium transition-all",
-                filter === opt.value
-                  ? "bg-white text-[#0F172A] shadow-[0_1px_2px_rgba(15,23,42,0.06)]"
-                  : "text-[#64748B] hover:text-[#0F172A]"
-              )}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
+        <GlassSlidingTabs
+          options={FILTER_OPTIONS}
+          value={filter}
+          onValueChange={setFilter}
+          variant="crystal"
+          size="xs"
+          fullWidth
+          ariaLabel="筛选导出与复制历史类型"
+        />
       </div>
 
       {/* Compact 2-row history items — click anywhere on row to preview snapshot */}
@@ -276,8 +269,8 @@ export function ExportHistorySidebar({
         </div>
       </div>
 
-      {/* Seamless lightweight footer utility bar */}
-      <div className="flex items-center justify-between gap-1 border-t border-[#E2E8F0]/80 bg-[#F8FAFC] px-2.5 py-2">
+      {/* Seamless lightweight frosted footer utility bar */}
+      <div className="flex items-center justify-between gap-1 border-t border-[#E2E8F0]/75 bg-white/55 px-2.5 py-2">
         <button
           type="button"
           onClick={onOpenApiSettings}

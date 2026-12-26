@@ -8,7 +8,7 @@ interface QuickTourBannerProps {
 
 export function QuickTourBanner({ onDismiss }: QuickTourBannerProps) {
   return (
-    <section className="relative rounded-2xl border border-[#E2E8F0] bg-white/85 px-5 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+    <section className="flowview-glass-card relative rounded-2xl border border-white/85 px-5 py-4">
       <button
         type="button"
         onClick={onDismiss}

@@ -22,7 +22,7 @@ import type { ExportHistoryItem } from "@/types/flowview";
 
 function HomeSkeleton() {
   return (
-    <div className="flex min-h-screen bg-[#F8FAFC]">
+    <div className="flowview-ambient-bg flex min-h-screen">
       <div className="hidden w-[280px] shrink-0 border-r border-[#E2E8F0] bg-[#F8FAFC] p-4 lg:block">
         <div className="h-9 w-36 animate-pulse rounded-lg bg-white" />
         <div className="mt-6 space-y-3">
@@ -129,7 +129,7 @@ export default function HomePage() {
   };
 
   return (
-    <div className="flex min-h-screen bg-[#F8FAFC]">
+    <div className="flowview-ambient-bg flex min-h-screen">
       {/* Desktop Left Sidebar */}
       <div className="sticky top-0 hidden h-screen shrink-0 lg:block">
         <ExportHistorySidebar
@@ -172,7 +172,7 @@ export default function HomePage() {
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile Top Bar */}
-        <header className="sticky top-0 z-20 flex items-center justify-between border-b border-[#E2E8F0] bg-white/90 px-4 py-3 backdrop-blur-sm lg:hidden">
+        <header className="flowview-glass-header sticky top-0 z-20 flex items-center justify-between px-4 py-3 lg:hidden">
           <div className="flex items-center gap-2">
             <Button
               variant="ghost"

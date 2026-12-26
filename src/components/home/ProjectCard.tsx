@@ -88,7 +88,7 @@ export function ProjectCard({ project, onDelete }: ProjectCardProps) {
   }[status.tone];
 
   return (
-    <div className="flowview-card-shadow group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#BFDBFE]">
+    <div className="flowview-card-shadow flowview-glass-card group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-[#E2E8F0]/90 p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#BFDBFE] hover:bg-white">
       {project.isFeaturedDemo ? (
         <div
           aria-hidden="true"

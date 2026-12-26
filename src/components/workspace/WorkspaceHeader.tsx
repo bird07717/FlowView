@@ -126,7 +126,7 @@ export function WorkspaceHeader({
 
   return (
     <>
-      <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-2.5 border-b border-[#E2E8F0] bg-white/95 px-4 py-2.5 backdrop-blur-sm sm:px-5">
+      <header className="flowview-glass-header sticky top-0 z-30 flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 sm:px-5">
         {/* Left: Back + Project Title */}
         <div className="flex min-w-0 items-center gap-2.5">
           <Button
@@ -180,7 +180,7 @@ export function WorkspaceHeader({
                         meta.borderColor,
                         "shadow-xs"
                       )
-                    : "border-[#E2E8F0] bg-white text-[#64748B] hover:border-[#CBD5E1] hover:text-[#0F172A]"
+                    : "border-white/80 bg-white/75 text-[#64748B] backdrop-blur-sm hover:border-[#CBD5E1] hover:bg-white hover:text-[#0F172A]"
                 )}
               >
                 <span className={cn("h-1.5 w-1.5 rounded-full", meta.dotColor)} />
@@ -215,7 +215,7 @@ export function WorkspaceHeader({
             variant="outline"
             size="sm"
             onClick={onOpenPreview}
-            className="h-8 gap-1.5 rounded-lg border-[#E2E8F0] bg-white px-2.5 text-[12px] font-medium text-[#334155] hover:bg-[#F1F5F9]"
+            className="h-8 gap-1.5 rounded-lg border-[#E2E8F0]/90 bg-white/80 px-2.5 text-[12px] font-medium text-[#334155] backdrop-blur-sm hover:bg-white"
           >
             <Eye className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">预览分享</span>
