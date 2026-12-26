@@ -165,7 +165,7 @@ export function CommandMentionDropdown({
   };
 
   return (
-    <div className="absolute top-full right-0 left-0 z-40 mt-2 overflow-hidden rounded-2xl border border-[#CBD5E1] bg-white/98 text-left shadow-xl backdrop-blur-md">
+    <div className="absolute top-full right-0 left-0 z-50 mt-2 overflow-hidden rounded-2xl border border-[#CBD5E1] bg-white text-left shadow-[0_24px_56px_-12px_rgba(15,23,42,0.24)] ring-1 ring-[#0F172A]/5">
       <div className="flex items-center justify-between border-b border-[#F1F5F9] bg-[#F8FAFC] px-3 py-1.5 text-[11px] text-[#64748B]">
         <span className="font-medium text-[#334155]">
           {mode === "mention"

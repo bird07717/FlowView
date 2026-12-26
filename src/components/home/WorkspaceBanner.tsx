@@ -563,7 +563,7 @@ export function WorkspaceBanner({
   const risksCmd = SLASH_COMMAND_OPTIONS.find((o) => o.id === "risks")!;
 
   return (
-    <section className="flowview-hero-banner relative rounded-3xl border border-[#DBEAFE]/90 px-5 py-9 sm:px-10 sm:py-10">
+    <section className="flowview-hero-banner relative z-30 rounded-3xl border border-[#DBEAFE]/90 px-5 py-9 sm:px-10 sm:py-10">
       {/* Clipped background wrapper so CommandMentionDropdown is never clipped */}
       <div
         aria-hidden="true"
@@ -617,7 +617,7 @@ export function WorkspaceBanner({
             handlePickFiles(e.dataTransfer.files);
           }}
           className={cn(
-            "flowview-command-shadow relative mt-5 w-full rounded-2xl p-3 text-left backdrop-blur-md transition-all duration-200 sm:p-3.5",
+            "flowview-command-shadow relative z-30 mt-5 w-full rounded-2xl p-3 text-left backdrop-blur-md transition-all duration-200 sm:p-3.5",
             isDragging
               ? "border-2 border-dashed border-[#2563EB] bg-[#EFF6FF]/95"
               : "bg-white/95"
@@ -735,7 +735,7 @@ export function WorkspaceBanner({
             </div>
           ) : null}
 
-          {/* Relative textarea wrapper so @ / dropdown anchors cleanly */}
+          {/* Textarea inside command bar */}
           <div className="relative">
             <textarea
               ref={textareaRef}
@@ -750,23 +750,6 @@ export function WorkspaceBanner({
               }
               className="min-h-[52px] w-full resize-none border-0 bg-transparent px-1.5 py-1 text-[13.5px] leading-relaxed text-[#0F172A] outline-none placeholder:text-[#94A3B8]"
             />
-
-            {inputMode === "assistant" && menuOpen ? (
-              <CommandMentionDropdown
-                mode={menuOpen}
-                filterText={menuFilterText}
-                projects={orderedProjects}
-                selectedProjectIds={selectedProjectIds}
-                activeIndex={menuActiveIndex}
-                onHoverIndex={setMenuActiveIndex}
-                onSelectProject={handleSelectProjectFromMenu}
-                onSelectSlash={handleSelectSlashFromMenu}
-                onClose={() => {
-                  setMenuOpen(null);
-                  setTriggerRange(null);
-                }}
-              />
-            ) : null}
           </div>
 
           {/* Selected files preview chips in Organize mode */}
@@ -978,6 +961,23 @@ export function WorkspaceBanner({
               {primaryButtonLabel}
             </button>
           </div>
+
+          {inputMode === "assistant" && menuOpen ? (
+            <CommandMentionDropdown
+              mode={menuOpen}
+              filterText={menuFilterText}
+              projects={orderedProjects}
+              selectedProjectIds={selectedProjectIds}
+              activeIndex={menuActiveIndex}
+              onHoverIndex={setMenuActiveIndex}
+              onSelectProject={handleSelectProjectFromMenu}
+              onSelectSlash={handleSelectSlashFromMenu}
+              onClose={() => {
+                setMenuOpen(null);
+                setTriggerRange(null);
+              }}
+            />
+          ) : null}
         </div>
 
         {/* Dual-mode Bottom Sliding Pill Switcher */}
