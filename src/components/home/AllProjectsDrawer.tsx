@@ -4,9 +4,12 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
+  Check,
+  CheckCircle2,
   Clock,
   FolderSearch,
   Plus,
+  RotateCcw,
   Search,
   ShieldAlert,
   Star,
@@ -43,6 +46,7 @@ interface AllProjectsDrawerProps {
   projects: Project[];
   onCreateProject: () => void;
   onDeleteProject: (projectId: string) => void;
+  onToggleComplete: (projectId: string) => void;
 }
 
 function HighlightMatch({ text, query }: { text: string; query: string }) {
@@ -67,6 +71,7 @@ export function AllProjectsDrawer({
   projects,
   onCreateProject,
   onDeleteProject,
+  onToggleComplete,
 }: AllProjectsDrawerProps) {
   const [search, setSearch] = useState("");
 
@@ -149,7 +154,12 @@ export function AllProjectsDrawer({
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          {project.isFeaturedDemo ? (
+                          {project.status === "completed" ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[10px] font-semibold text-[#047857]">
+                              <CheckCircle2 className="h-2.5 w-2.5" />
+                              已完结
+                            </span>
+                          ) : project.isFeaturedDemo ? (
                             <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-semibold text-[#B45309]">
                               <Star className="h-2.5 w-2.5 fill-[#D97706] text-[#D97706]" />
                               标杆
@@ -202,7 +212,34 @@ export function AllProjectsDrawer({
                         </div>
                       </div>
 
-                      <AlertDialog>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon-xs"
+                          onClick={() => onToggleComplete(project.id)}
+                          title={
+                            project.status === "completed"
+                              ? "恢复跟进"
+                              : "标记已完成"
+                          }
+                          aria-label={
+                            project.status === "completed"
+                              ? `恢复 ${project.name}`
+                              : `标记完成 ${project.name}`
+                          }
+                          className={
+                            project.status === "completed"
+                              ? "text-[#059669] hover:bg-[#ECFDF5]"
+                              : "text-[#94A3B8] hover:bg-[#ECFDF5] hover:text-[#059669]"
+                          }
+                        >
+                          {project.status === "completed" ? (
+                            <RotateCcw className="h-3.5 w-3.5" />
+                          ) : (
+                            <Check className="h-3.5 w-3.5" />
+                          )}
+                        </Button>
+                        <AlertDialog>
                         <AlertDialogTrigger asChild>
                           <Button
                             variant="ghost"
@@ -231,6 +268,7 @@ export function AllProjectsDrawer({
                           </AlertDialogFooter>
                         </AlertDialogContent>
                       </AlertDialog>
+                      </div>
                     </div>
 
                     <div className="mt-3 flex items-center justify-between border-t border-[#F1F5F9] pt-2.5 text-[11px] text-[#64748B]">

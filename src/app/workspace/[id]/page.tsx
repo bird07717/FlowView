@@ -45,6 +45,9 @@ export default function WorkspacePage() {
   );
   const exportHistory = useFlowViewStore((s) => s.exportHistory);
   const setActiveVersion = useFlowViewStore((s) => s.setActiveVersion);
+  const toggleProjectCompleted = useFlowViewStore(
+    (s) => s.toggleProjectCompleted
+  );
   const addVersion = useFlowViewStore((s) => s.addVersion);
   const updateVersion = useFlowViewStore((s) => s.updateVersion);
   const toggleRule = useFlowViewStore((s) => s.toggleRule);
@@ -493,6 +496,15 @@ export default function WorkspacePage() {
         onAddVersion={(version) => addVersion(project.id, version)}
         onOpenPreview={() => setSharePreviewOpen(true)}
         onPreviewExportItem={(item) => setPreviewHistoryItem(item)}
+        onToggleComplete={() => {
+          const willComplete = project.status !== "completed";
+          toggleProjectCompleted(project.id);
+          toast.success(
+            willComplete
+              ? `已将「${project.name}」标记为已完结归档`
+              : `已恢复「${project.name}」为进行中`
+          );
+        }}
         onRequestExport={handleRequestExport}
       />
 

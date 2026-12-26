@@ -3,6 +3,7 @@
 import { MoreHorizontal, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ProjectCard } from "@/components/home/ProjectCard";
+import { sortProjectsByUrgency } from "@/lib/project-urgency";
 import type { Project } from "@/types/flowview";
 
 interface ProjectGridRowProps {
@@ -10,6 +11,7 @@ interface ProjectGridRowProps {
   onCreateProject: () => void;
   onOpenAllDrawer: () => void;
   onDeleteProject: (projectId: string) => void;
+  onToggleComplete: (projectId: string) => void;
 }
 
 export function ProjectGridRow({
@@ -17,8 +19,10 @@ export function ProjectGridRow({
   onCreateProject,
   onOpenAllDrawer,
   onDeleteProject,
+  onToggleComplete,
 }: ProjectGridRowProps) {
-  const visibleProjects = projects.slice(0, 3);
+  const ordered = sortProjectsByUrgency(projects);
+  const visibleProjects = ordered.slice(0, 3);
   const hasMore = projects.length > 3;
 
   return (
@@ -84,6 +88,7 @@ export function ProjectGridRow({
               key={project.id}
               project={project}
               onDelete={onDeleteProject}
+              onToggleComplete={onToggleComplete}
             />
           ))}
         </div>

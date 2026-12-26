@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
+  CheckCircle2,
   ChevronDown,
   CloudCheck,
   Eye,
@@ -61,6 +62,7 @@ interface WorkspaceHeaderProps {
   onAddVersion: (version: ProjectVersion) => void;
   onOpenPreview: () => void;
   onPreviewExportItem?: (item: ExportHistoryItem) => void;
+  onToggleComplete?: () => void;
   onRequestExport: (format: "pdf" | "docx" | "wechat") => void;
 }
 
@@ -73,6 +75,7 @@ export function WorkspaceHeader({
   onAddVersion,
   onOpenPreview,
   onPreviewExportItem,
+  onToggleComplete,
   onRequestExport,
 }: WorkspaceHeaderProps) {
   const [addOpen, setAddOpen] = useState(false);
@@ -164,6 +167,26 @@ export function WorkspaceHeader({
             <span className="font-mono-tabular hidden rounded bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-medium text-[#64748B] md:inline">
               {project.code}
             </span>
+            {onToggleComplete ? (
+              <button
+                type="button"
+                onClick={onToggleComplete}
+                title={
+                  project.status === "completed"
+                    ? "点击恢复为进行中项目"
+                    : "交付结束后点击标记为已完结"
+                }
+                className={cn(
+                  "hidden shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] font-semibold transition-colors sm:inline-flex",
+                  project.status === "completed"
+                    ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857] hover:bg-[#D1FAE5]"
+                    : "border-[#E2E8F0] bg-white/80 text-[#64748B] hover:border-[#A7F3D0] hover:bg-[#ECFDF5] hover:text-[#047857]"
+                )}
+              >
+                <CheckCircle2 className="h-3 w-3" />
+                {project.status === "completed" ? "已完结" : "标记完成"}
+              </button>
+            ) : null}
           </div>
         </div>
 

@@ -53,6 +53,9 @@ export default function HomePage() {
   const tourDismissed = useFlowViewStore((s) => s.tourDismissed);
   const addProject = useFlowViewStore((s) => s.addProject);
   const deleteProject = useFlowViewStore((s) => s.deleteProject);
+  const toggleProjectCompleted = useFlowViewStore(
+    (s) => s.toggleProjectCompleted
+  );
   const setTourDismissed = useFlowViewStore((s) => s.setTourDismissed);
   const resetDemoData = useFlowViewStore((s) => s.resetDemoData);
 
@@ -95,6 +98,18 @@ export default function HomePage() {
     toast.success(`已删除项目「${target?.name ?? projectId}」`);
   };
 
+  const handleToggleComplete = (projectId: string) => {
+    const target = projects.find((p) => p.id === projectId);
+    if (!target) return;
+    const willComplete = target.status !== "completed";
+    toggleProjectCompleted(projectId);
+    toast.success(
+      willComplete
+        ? `已标记「${target.name}」为已完结归档`
+        : `已恢复「${target.name}」为进行中跟进`
+    );
+  };
+
   const handleRedownloadHistory = async (item: ExportHistoryItem) => {
     try {
       if (item.format === "pdf") {
@@ -134,8 +149,10 @@ export default function HomePage() {
       {/* Desktop Left Sidebar */}
       <div className="sticky top-0 hidden h-screen shrink-0 lg:block">
         <ExportHistorySidebar
+          projects={projects}
           items={exportHistory}
           hasApiKeyConfigured={hasServerKey}
+          onToggleProjectCompleted={handleToggleComplete}
           onPreviewItem={(item) => setPreviewHistoryItem(item)}
           onRedownloadItem={(item) => void handleRedownloadHistory(item)}
           onOpenApiSettings={() => setApiModalOpen(true)}
@@ -148,8 +165,11 @@ export default function HomePage() {
         <SheetContent side="left" className="w-[288px] p-0">
           <SheetTitle className="sr-only">导出与复制历史</SheetTitle>
           <ExportHistorySidebar
+            projects={projects}
             items={exportHistory}
             hasApiKeyConfigured={hasServerKey}
+            onToggleProjectCompleted={handleToggleComplete}
+            onNavigateProject={() => setMobileSidebarOpen(false)}
             onPreviewItem={(item) => {
               setMobileSidebarOpen(false);
               setPreviewHistoryItem(item);
@@ -212,6 +232,7 @@ export default function HomePage() {
               onCreateProject={openEmptyCreate}
               onOpenAllDrawer={() => setDrawerOpen(true)}
               onDeleteProject={handleDeleteProject}
+              onToggleComplete={handleToggleComplete}
             />
 
             {!tourDismissed ? (
@@ -244,6 +265,7 @@ export default function HomePage() {
         projects={projects}
         onCreateProject={openEmptyCreate}
         onDeleteProject={handleDeleteProject}
+        onToggleComplete={handleToggleComplete}
       />
 
       <HistoryPreviewModal

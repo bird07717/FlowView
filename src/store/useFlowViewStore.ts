@@ -27,6 +27,7 @@ interface FlowViewState {
 
   addProject: (project: Project) => void;
   deleteProject: (projectId: string) => void;
+  toggleProjectCompleted: (projectId: string) => void;
   setActiveVersion: (projectId: string, versionId: string) => void;
   addVersion: (projectId: string, version: ProjectVersion) => void;
   updateVersion: (
@@ -106,6 +107,19 @@ export const useFlowViewStore = create<FlowViewState>()(
       deleteProject: (projectId) =>
         set((state) => ({
           projects: state.projects.filter((p) => p.id !== projectId),
+        })),
+
+      toggleProjectCompleted: (projectId) =>
+        set((state) => ({
+          projects: state.projects.map((p) =>
+            p.id === projectId
+              ? {
+                  ...p,
+                  status: p.status === "completed" ? "active" : "completed",
+                  updatedAt: nowStamp(),
+                }
+              : p
+          ),
         })),
 
       setActiveVersion: (projectId, versionId) =>
