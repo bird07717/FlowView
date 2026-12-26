@@ -7,12 +7,14 @@ import {
   ChevronDown,
   ChevronUp,
   Edit3,
+  FileCheck2,
   Film,
   Layers,
   MapPin,
   Plus,
   Printer,
   Receipt,
+  Scissors,
   Sparkles,
   Stamp,
   Table2,
@@ -38,6 +40,7 @@ import { GenericTableBlock } from "@/components/workspace/GenericTableBlock";
 import { QuoteSheetBlock } from "@/components/workspace/QuoteSheetBlock";
 import { InternalDealBlock } from "@/components/workspace/InternalDealBlock";
 import { MultiViewMatrix } from "@/components/workspace/MultiViewMatrix";
+import { DeliveryEnvelopeBar } from "@/components/workspace/DeliveryEnvelopeBar";
 import { SampleEngineeringStamp } from "@/components/workspace/SampleEngineeringStamp";
 import {
   estimateA4PageCount,
@@ -149,12 +152,20 @@ export function DeliverableCanvas({
     .map((m) => `${m.title}：${m.content.slice(0, 220)}`)
     .join("\n");
 
-  const hasWideTable = Boolean(
-    hasWideVideoIndex(version) ||
-      (version.genericTable && version.genericTable.columns.length >= 6)
+  const hasWideVideo = hasWideVideoIndex(version);
+  const hasWideGenericTable = Boolean(
+    version.genericTable && version.genericTable.columns.length >= 6
   );
+  const hasWideTable = Boolean(hasWideVideo || hasWideGenericTable);
   const isOverflowing =
     hasWideTable && version.printOrientation === "portrait";
+  const overflowingRightColName = hasWideVideo
+    ? (version.videoIndexColumns ?? DEFAULT_VIDEO_INDEX_COLUMNS)[5] || "视频时间码"
+    : hasWideGenericTable
+      ? version.genericTable!.columns[
+          version.genericTable!.columns.length - 1
+        ] || "最右列"
+      : "最右列";
   const sampleStampOn = isSampleStampEnabled(version);
   const headerMeta = formatEngineeringHeaderMeta(version, project.updatedAt);
   const estimatedPages = estimateA4PageCount(version);
@@ -215,7 +226,7 @@ export function DeliverableCanvas({
       },
       { skipDirty: true }
     );
-    toast.success("已切换 A4 横向防截断自适应排版");
+    toast.success("已切换为 A4 横向纸张，宽表全部列均已完整落入纸面");
   };
 
   const switchToPortrait = () => {
@@ -281,7 +292,7 @@ export function DeliverableCanvas({
           ]}
         />
 
-        {viewMode === "editor" && printCheckMode ? (
+        {viewMode === "editor" ? (
           <GlassSlidingTabs
             value={version.printOrientation}
             onValueChange={(next) =>
@@ -289,19 +300,30 @@ export function DeliverableCanvas({
             }
             variant="crystal"
             size="xs"
-            ariaLabel="A4 打印方向切换"
+            ariaLabel="A4 纸张方向切换"
             options={[
-              { value: "portrait", label: "A4 纵向" },
+              {
+                value: "portrait",
+                label: (
+                  <span
+                    className={cn(
+                      isOverflowing && "font-semibold text-[#DC2626]"
+                    )}
+                  >
+                    A4 纵向{isOverflowing ? " · 缺列" : ""}
+                  </span>
+                ),
+              },
               {
                 value: "landscape",
                 label: (
                   <span
                     className={cn(
                       version.printOrientation === "landscape" &&
-                        "text-[#047857]"
+                        "font-semibold text-[#047857]"
                     )}
                   >
-                    A4 横向防截断
+                    A4 横向 (宽表1页)
                   </span>
                 ),
               },
@@ -324,13 +346,28 @@ export function DeliverableCanvas({
         />
       ) : (
         <>
-          {/* Print Guard Alert Strip (only shown after clicking the A4 pill inside header) */}
+          {/* 收件人人际流转信封头（仅编辑态展示，3 秒看懂发给谁、经谁转呈与防错要求） */}
+          <DeliveryEnvelopeBar
+            project={project}
+            version={version}
+            onFocusFirstIssue={(issue) => {
+              onSelectIssue?.(issue);
+              if (issue.targetBlockId) {
+                const el = document.querySelector(
+                  `[data-block-id="${issue.targetBlockId}"]`
+                );
+                el?.scrollIntoView({ behavior: "smooth", block: "center" });
+              }
+            }}
+          />
+
+          {/* Print Guard Alert Strip */}
           {printCheckMode ? (
             isOverflowing ? (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-2.5 text-[12px] text-[#991B1B]">
                 <span className="inline-flex items-center gap-1.5 font-medium">
                   <AlertTriangle className="h-4 w-4 shrink-0 text-[#DC2626]" />
-                  当前宽表在 <strong>A4 竖版（720px）</strong>下最右侧列已越过红色裁切线，导出 PDF 将丢失数据。
+                  当前宽表在 <strong>A4 纵向纸张</strong>下右侧「{overflowingRightColName}」等列已超出纸面边界，打印或导出 PDF 将缺失右列。
                 </span>
                 <button
                   type="button"
@@ -338,31 +375,33 @@ export function DeliverableCanvas({
                   className="inline-flex items-center gap-1 rounded-lg border border-[#FCA5A5] bg-white px-3 py-1 text-[11px] font-semibold text-[#DC2626] transition-colors hover:bg-[#DC2626] hover:text-white"
                 >
                   <Sparkles className="h-3 w-3" />
-                  一键切换 A4 横向自适应
+                  切换 A4 横向完整容纳
                 </button>
               </div>
             ) : (
               <div className="flex items-center gap-2 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-4 py-2.5 text-[12px] font-medium text-[#047857]">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 {version.printOrientation === "landscape"
-                  ? "已处于 A4 横向安全框内，全部列宽完整呈现，导出 PDF 零截断。"
-                  : "当前内容宽度位于 A4 纵向安全边界内，可安心导出打印。"}
+                  ? `已采用 A4 横向纸张，全部列宽完整落入安全区，预计占 ${estimatedPages} 页 A4。`
+                  : `当前内容宽度位于 A4 纵向安全边界内，预计占 ${estimatedPages} 页 A4。`}
               </div>
             )
           ) : null}
 
-          {/* Clean Editable Paper Canvas (no heavy inline diff boxes; subtle wavy underlines only) */}
+          {/* Physical A4 Paper Canvas with smooth Portrait <-> Landscape width transition */}
           <div className="overflow-x-auto pb-4">
             <div
               className={cn(
-                "flowview-paper-shadow relative mx-auto rounded-2xl border bg-white p-6 transition-all duration-300 sm:p-8",
-                printCheckMode && version.printOrientation === "portrait"
-                  ? isOverflowing
-                    ? "max-w-[920px] border-dashed border-[#FCA5A5]"
-                    : "max-w-[720px] border-dashed border-[#10B981]"
-                  : printCheckMode && version.printOrientation === "landscape"
-                    ? "max-w-[1040px] border-dashed border-[#10B981] ring-2 ring-[#ECFDF5]"
-                    : "max-w-full border-[#E2E8F0]"
+                "flowview-paper-shadow relative mx-auto rounded-2xl border bg-white p-6 transition-all duration-500 ease-out sm:p-8",
+                version.printOrientation === "landscape"
+                  ? printCheckMode
+                    ? "max-w-[1060px] border-dashed border-[#10B981] ring-2 ring-[#ECFDF5]"
+                    : "max-w-[1060px] border-[#E2E8F0]"
+                  : isOverflowing
+                    ? "max-w-[840px] border-dashed border-[#FCA5A5]"
+                    : printCheckMode
+                      ? "max-w-[840px] border-dashed border-[#10B981]"
+                      : "max-w-[840px] border-[#E2E8F0]"
               )}
             >
               {/* Portrait A4 Red Cutoff Overlay (720px boundary) */}
@@ -634,23 +673,58 @@ export function DeliverableCanvas({
                         </button>
                       </div>
                     </div>
-                    <InspectionVideoBlock
-                      rows={version.inspectionRows}
-                      columns={
-                        version.videoIndexColumns ?? DEFAULT_VIDEO_INDEX_COLUMNS
-                      }
-                      mode={version.videoIndexMode ?? "full"}
-                      enableUnderwaterSim={project.id === "ct-26110"}
-                      localVideo={localVideo}
-                      onMountLocalVideo={onMountLocalVideo}
-                      onClearLocalVideo={onClearLocalVideo}
-                      onChangeRows={(rows) =>
-                        onPatchVersion({ inspectionRows: rows })
-                      }
-                      onChangeColumns={(videoIndexColumns) =>
-                        onPatchVersion({ videoIndexColumns })
-                      }
-                    />
+                    <div className="relative">
+                      {hasWideVideo && version.printOrientation === "portrait" ? (
+                        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#FECACA] bg-[#FEF2F2]/90 px-3 py-2 text-[11.5px] text-[#991B1B]">
+                          <span className="inline-flex items-center gap-1.5 font-medium">
+                            <Scissors className="h-3.5 w-3.5 shrink-0 text-[#DC2626]" />
+                            <span>
+                              <strong>A4 纵向打印裁切预警</strong>：当前 7 列宽表最右侧「{overflowingRightColName}」等列超出纵向纸面，打印将缺失最右列
+                            </span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={switchToLandscape}
+                            className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg bg-[#DC2626] px-2.5 py-1 text-[11px] font-semibold text-white shadow-2xs transition-colors hover:bg-[#B91C1C]"
+                          >
+                            切换 A4 横向 (1页完整容纳)
+                          </button>
+                        </div>
+                      ) : null}
+
+                      <div className="relative">
+                        {hasWideVideo && version.printOrientation === "portrait" ? (
+                          <div
+                            aria-hidden="true"
+                            className="pointer-events-none absolute top-0 right-0 bottom-0 z-10 hidden w-[112px] border-l-2 border-dashed border-[#DC2626] bg-gradient-to-r from-[#FEF2F2]/45 to-[#FEE2E2]/70 sm:flex sm:flex-col sm:items-center sm:justify-end sm:pb-4"
+                          >
+                            <span className="mb-1 inline-flex items-center gap-1 rounded-md border border-[#FCA5A5] bg-white/95 px-2 py-0.5 text-[10px] font-semibold text-[#DC2626] shadow-2xs">
+                              <Scissors className="h-2.5 w-2.5" />
+                              纵向裁切区
+                            </span>
+                          </div>
+                        ) : null}
+
+                        <InspectionVideoBlock
+                          rows={version.inspectionRows}
+                          columns={
+                            version.videoIndexColumns ??
+                            DEFAULT_VIDEO_INDEX_COLUMNS
+                          }
+                          mode={version.videoIndexMode ?? "full"}
+                          enableUnderwaterSim={project.id === "ct-26110"}
+                          localVideo={localVideo}
+                          onMountLocalVideo={onMountLocalVideo}
+                          onClearLocalVideo={onClearLocalVideo}
+                          onChangeRows={(rows) =>
+                            onPatchVersion({ inspectionRows: rows })
+                          }
+                          onChangeColumns={(videoIndexColumns) =>
+                            onPatchVersion({ videoIndexColumns })
+                          }
+                        />
+                      </div>
+                    </div>
                   </div>
                 ) : null}
 
@@ -661,16 +735,47 @@ export function DeliverableCanvas({
                     className={blockClass("genericTable")}
                   >
                     {renderBlockAccent("genericTable")}
-                    <GenericTableBlock
-                      table={version.genericTable}
-                      onChange={(genericTable) =>
-                        onPatchVersion({ genericTable })
-                      }
-                      onRemoveBlock={() => {
-                        onPatchVersion({ genericTable: undefined });
-                        toast.info("已移除明细表格模块");
-                      }}
-                    />
+                    {hasWideGenericTable &&
+                    version.printOrientation === "portrait" ? (
+                      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#FECACA] bg-[#FEF2F2]/90 px-3 py-2 text-[11.5px] text-[#991B1B]">
+                        <span className="inline-flex items-center gap-1.5 font-medium">
+                          <Scissors className="h-3.5 w-3.5 shrink-0 text-[#DC2626]" />
+                          <span>
+                            <strong>A4 纵向打印裁切预警</strong>：右侧「{overflowingRightColName}」列超出纵向纸面
+                          </span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={switchToLandscape}
+                          className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg bg-[#DC2626] px-2.5 py-1 text-[11px] font-semibold text-white shadow-2xs transition-colors hover:bg-[#B91C1C]"
+                        >
+                          切换 A4 横向完整容纳
+                        </button>
+                      </div>
+                    ) : null}
+                    <div className="relative">
+                      {hasWideGenericTable &&
+                      version.printOrientation === "portrait" ? (
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute top-0 right-0 bottom-0 z-10 hidden w-[108px] border-l-2 border-dashed border-[#DC2626] bg-gradient-to-r from-[#FEF2F2]/45 to-[#FEE2E2]/70 sm:flex sm:flex-col sm:items-center sm:justify-end sm:pb-3"
+                        >
+                          <span className="rounded-md border border-[#FCA5A5] bg-white/95 px-2 py-0.5 text-[10px] font-semibold text-[#DC2626] shadow-2xs">
+                            纵向裁切区
+                          </span>
+                        </div>
+                      ) : null}
+                      <GenericTableBlock
+                        table={version.genericTable}
+                        onChange={(genericTable) =>
+                          onPatchVersion({ genericTable })
+                        }
+                        onRemoveBlock={() => {
+                          onPatchVersion({ genericTable: undefined });
+                          toast.info("已移除明细表格模块");
+                        }}
+                      />
+                    </div>
                   </div>
                 ) : null}
 
@@ -1038,6 +1143,34 @@ export function DeliverableCanvas({
                       ariaLabel="页脚备注"
                     />
                   </div>
+                </div>
+
+                {/* 纸张底部物理规格与 1 页篇幅标尺 */}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-[#E2E8F0] pt-3 text-[11px] text-[#64748B]">
+                  <span className="tabular-nums-sans inline-flex items-center gap-1.5">
+                    <Printer className="h-3 w-3 text-[#94A3B8]" />
+                    纸张规格：
+                    {version.printOrientation === "landscape"
+                      ? "A4 横向 (297 × 210 mm)"
+                      : "A4 纵向 (210 × 297 mm)"}
+                  </span>
+
+                  {isOverflowing ? (
+                    <button
+                      type="button"
+                      onClick={switchToLandscape}
+                      className="inline-flex cursor-pointer items-center gap-1 font-semibold text-[#DC2626] hover:underline"
+                    >
+                      <Scissors className="h-3 w-3" />
+                      宽表最右列超出纵向纸面 · 点击切为 A4 横向
+                    </button>
+                  ) : (
+                    <span className="tabular-nums-sans inline-flex items-center gap-1 font-medium text-[#047857]">
+                      <FileCheck2 className="h-3.5 w-3.5 text-[#059669]" />
+                      篇幅预估：共 {estimatedPages} 页 A4
+                      {estimatedPages === 1 ? "（符合一页纸交付要求）" : ""}
+                    </span>
+                  )}
                 </div>
               </div>
             </div>

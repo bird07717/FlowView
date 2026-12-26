@@ -12,11 +12,13 @@ import {
   Lightbulb,
   Lock,
   Receipt,
+  Send,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { buildDeliveryEnvelope } from "@/lib/delivery-envelope";
 import { getRoleMeta } from "@/lib/role-meta";
 import { DEFAULT_VIDEO_INDEX_TITLE } from "@/lib/video-index-defaults";
 import { cn } from "@/lib/utils";
@@ -318,6 +320,31 @@ export function MultiViewMatrix({
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F1F5F9]">
+              {/* Row 0: Recipient Human Flow Path */}
+              <tr>
+                <td className="bg-[#F8FAFC]/60 px-3.5 py-3 align-top font-semibold text-[#334155]">
+                  <div className="flex items-center gap-1.5">
+                    <Send className="h-3.5 w-3.5 text-[#2563EB]" />
+                    <span>收件流转路径</span>
+                  </div>
+                </td>
+                {versions.map((ver) => {
+                  const env = buildDeliveryEnvelope(project, ver);
+                  return (
+                    <td key={ver.id} className="px-3.5 py-3 align-top">
+                      <div className="rounded-lg border border-[#DBEAFE] bg-[#F8FAFC] px-2.5 py-1.5">
+                        <div className="text-[11.5px] font-semibold text-[#0F172A]">
+                          {env.compactRouteText}
+                        </div>
+                        <div className="mt-0.5 text-[10.5px] text-[#64748B]">
+                          {env.channelHint} · {env.timingNote}
+                        </div>
+                      </div>
+                    </td>
+                  );
+                })}
+              </tr>
+
               {/* Row 1: Brand & Identity */}
               <tr>
                 <td className="bg-[#F8FAFC]/60 px-3.5 py-3 align-top font-semibold text-[#334155]">
