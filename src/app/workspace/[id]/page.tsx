@@ -19,6 +19,7 @@ import { computeAllFixesPatch, computeIssueFixPatch } from "@/lib/apply-issue-fi
 import { exportVersionToPdf } from "@/lib/export-pdf";
 import { exportVersionToDocx } from "@/lib/export-docx";
 import { buildWechatText, copyVersionToWechat } from "@/lib/export-wechat";
+import type { SharedLocalVideo } from "@/components/workspace/InspectionVideoBlock";
 import type {
   AppliedFixRecord,
   AuditIssue,
@@ -125,6 +126,47 @@ export default function WorkspacePage() {
   >({});
   const highlightTimerRef = useRef<number | null>(null);
   const focusedIssueTimerRef = useRef<number | null>(null);
+
+  // Page-level in-memory local video map shared between canvas & SharePreviewModal (never saved to localStorage)
+  const [localVideosByVersion, setLocalVideosByVersion] = useState<
+    Record<string, SharedLocalVideo>
+  >({});
+  const managedVideoUrlsRef = useRef<Map<string, string>>(new Map());
+
+  useEffect(() => {
+    const urls = managedVideoUrlsRef.current;
+    return () => {
+      urls.forEach((url) => URL.revokeObjectURL(url));
+      urls.clear();
+    };
+  }, []);
+
+  const handleMountLocalVideo = useCallback((versionId: string, file: File) => {
+    const prevUrl = managedVideoUrlsRef.current.get(versionId);
+    if (prevUrl) {
+      URL.revokeObjectURL(prevUrl);
+    }
+    const nextUrl = URL.createObjectURL(file);
+    managedVideoUrlsRef.current.set(versionId, nextUrl);
+    setLocalVideosByVersion((prev) => ({
+      ...prev,
+      [versionId]: { url: nextUrl, name: file.name },
+    }));
+  }, []);
+
+  const handleClearLocalVideo = useCallback((versionId: string) => {
+    const prevUrl = managedVideoUrlsRef.current.get(versionId);
+    if (prevUrl) {
+      URL.revokeObjectURL(prevUrl);
+      managedVideoUrlsRef.current.delete(versionId);
+    }
+    setLocalVideosByVersion((prev) => {
+      if (!(versionId in prev)) return prev;
+      const next = { ...prev };
+      delete next[versionId];
+      return next;
+    });
+  }, []);
 
   const locateBlock = useCallback((blockId?: string, label?: string) => {
     if (!blockId) return;
@@ -492,6 +534,10 @@ export default function WorkspacePage() {
   const projectExportHistory = exportHistory.filter(
     (item) => item.projectId === project.id
   );
+  const previewVersion =
+    (previewVersionOverrideId
+      ? project.versions.find((v) => v.id === previewVersionOverrideId)
+      : null) ?? activeVersion;
 
   return (
     <div className="flowview-ambient-bg flex min-h-screen flex-col">
@@ -540,6 +586,11 @@ export default function WorkspacePage() {
             highlightedBlockId={highlightedBlockId}
             highlightedLabel={highlightedLabel}
             forcePrintCheckNonce={forcePrintCheckNonce}
+            localVideo={localVideosByVersion[activeVersion.id] ?? null}
+            onMountLocalVideo={(file) =>
+              handleMountLocalVideo(activeVersion.id, file)
+            }
+            onClearLocalVideo={() => handleClearLocalVideo(activeVersion.id)}
             onPatchVersion={handlePatchVersion}
             onSelectIssue={handleSelectIssueFromCanvas}
             onUpdateOpportunity={handleUpdateOpportunity}
@@ -660,11 +711,8 @@ export default function WorkspacePage() {
           if (!next) setPreviewVersionOverrideId(null);
         }}
         project={project}
-        version={
-          (previewVersionOverrideId
-            ? project.versions.find((v) => v.id === previewVersionOverrideId)
-            : null) ?? activeVersion
-        }
+        version={previewVersion}
+        localVideo={localVideosByVersion[previewVersion.id] ?? null}
         onRequestExport={(fmt) => {
           if (previewVersionOverrideId) {
             setActiveVersion(project.id, previewVersionOverrideId);

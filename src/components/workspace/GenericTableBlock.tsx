@@ -7,12 +7,14 @@ interface GenericTableBlockProps {
   table: GenericTableData;
   readOnly?: boolean;
   onChange?: (table: GenericTableData) => void;
+  onRemoveBlock?: () => void;
 }
 
 export function GenericTableBlock({
   table,
   readOnly = false,
   onChange,
+  onRemoveBlock,
 }: GenericTableBlockProps) {
   const updateCell = (rIdx: number, cIdx: number, val: string) => {
     if (!onChange) return;
@@ -57,14 +59,26 @@ export function GenericTableBlock({
           />
         )}
         {!readOnly ? (
-          <button
-            type="button"
-            onClick={addRow}
-            className="inline-flex items-center gap-1 rounded-md border border-[#E2E8F0] bg-white px-2 py-1 text-[11px] font-medium text-[#475569] hover:border-[#2563EB] hover:text-[#2563EB]"
-          >
-            <Plus className="h-3 w-3" />
-            新增一行
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={addRow}
+              className="inline-flex items-center gap-1 rounded-md border border-[#E2E8F0] bg-white px-2 py-1 text-[11px] font-medium text-[#475569] hover:border-[#2563EB] hover:text-[#2563EB]"
+            >
+              <Plus className="h-3 w-3" />
+              新增一行
+            </button>
+            {onRemoveBlock ? (
+              <button
+                type="button"
+                onClick={onRemoveBlock}
+                className="inline-flex items-center gap-1 rounded-md border border-transparent px-2 py-1 text-[11px] font-medium text-[#94A3B8] transition-colors hover:border-[#FECACA] hover:bg-[#FEF2F2] hover:text-[#DC2626]"
+              >
+                <Trash2 className="h-3 w-3" />
+                移除表格
+              </button>
+            ) : null}
+          </div>
         ) : null}
       </div>
 

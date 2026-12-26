@@ -16,6 +16,7 @@ interface QuoteSheetBlockProps {
   onChangeHeader?: (header: string) => void;
   onChangeItems?: (items: QuoteItem[]) => void;
   onChangeWechatDraft?: (draft: string) => void;
+  onRemoveBlock?: () => void;
 }
 
 export function QuoteSheetBlock({
@@ -26,6 +27,7 @@ export function QuoteSheetBlock({
   onChangeHeader,
   onChangeItems,
   onChangeWechatDraft,
+  onRemoveBlock,
 }: QuoteSheetBlockProps) {
   const [editingHeader, setEditingHeader] = useState(false);
 
@@ -118,14 +120,26 @@ export function QuoteSheetBlock({
             </span>
           </div>
           {!readOnly ? (
-            <button
-              type="button"
-              onClick={addItem}
-              className="inline-flex items-center gap-1 rounded-md border border-[#E2E8F0] bg-white px-2 py-0.5 text-[11px] font-medium text-[#475569] hover:border-[#2563EB] hover:text-[#2563EB]"
-            >
-              <Plus className="h-3 w-3" />
-              添加行
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={addItem}
+                className="inline-flex items-center gap-1 rounded-md border border-[#E2E8F0] bg-white px-2 py-0.5 text-[11px] font-medium text-[#475569] hover:border-[#2563EB] hover:text-[#2563EB]"
+              >
+                <Plus className="h-3 w-3" />
+                添加行
+              </button>
+              {onRemoveBlock ? (
+                <button
+                  type="button"
+                  onClick={onRemoveBlock}
+                  className="inline-flex items-center gap-1 rounded-md border border-transparent px-2 py-0.5 text-[11px] font-medium text-[#94A3B8] transition-colors hover:border-[#FECACA] hover:bg-[#FEF2F2] hover:text-[#DC2626]"
+                >
+                  <Trash2 className="h-3 w-3" />
+                  移除报价单
+                </button>
+              ) : null}
+            </div>
           ) : null}
         </div>
 

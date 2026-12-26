@@ -20,10 +20,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { InspectionVideoBlock } from "@/components/workspace/InspectionVideoBlock";
+import {
+  InspectionVideoBlock,
+  type SharedLocalVideo,
+} from "@/components/workspace/InspectionVideoBlock";
 import { GenericTableBlock } from "@/components/workspace/GenericTableBlock";
 import { QuoteSheetBlock } from "@/components/workspace/QuoteSheetBlock";
 import { buildOutboundCompanionNote } from "@/lib/sales-collab-kit";
+import { DEFAULT_VIDEO_INDEX_TITLE } from "@/lib/video-index-defaults";
 import type { Project, ProjectVersion } from "@/types/flowview";
 
 interface SharePreviewModalProps {
@@ -31,6 +35,7 @@ interface SharePreviewModalProps {
   onOpenChange: (open: boolean) => void;
   project: Project;
   version: ProjectVersion;
+  localVideo?: SharedLocalVideo | null;
   onRequestExport: (format: "pdf" | "docx" | "wechat") => void;
 }
 
@@ -39,6 +44,7 @@ export function SharePreviewModal({
   onOpenChange,
   project,
   version,
+  localVideo,
   onRequestExport,
 }: SharePreviewModalProps) {
   const [copiedLink, setCopiedLink] = useState(false);
@@ -54,7 +60,7 @@ export function SharePreviewModal({
     try {
       await navigator.clipboard.writeText(companionDraft);
       setCopiedCompanion(true);
-      toast.success("已复制防串台伴随发送话术，可直接粘贴发给对方");
+      toast.success("已复制伴随发送话术，可直接粘贴发给对方");
       window.setTimeout(() => setCopiedCompanion(false), 1800);
     } catch {
       toast.error("复制话术失败");
@@ -86,7 +92,7 @@ export function SharePreviewModal({
               纯净只读分享视图（模拟客户打开效果）
             </DialogTitle>
             <DialogDescription className="text-[11px] text-[#64748B]">
-              无编辑栏、无审校提示条、无原厂多余标识；保留照片↔视频时间轴联动交互。
+              无编辑栏与内部检查提示，所见即收件人打开时的纯净效果。
             </DialogDescription>
           </div>
           <div className="flex flex-wrap items-center gap-1.5 pr-6">
@@ -217,12 +223,19 @@ export function SharePreviewModal({
             </p>
 
             {version.inspectionRows && version.inspectionRows.length > 0 ? (
-              <InspectionVideoBlock
-                rows={version.inspectionRows}
-                columns={version.videoIndexColumns}
-                enableUnderwaterSim={project.id === "ct-26110"}
-                readOnly
-              />
+              <div className="space-y-2">
+                <h2 className="text-[14px] font-semibold text-[#0F172A]">
+                  {version.videoIndexTitle || DEFAULT_VIDEO_INDEX_TITLE}
+                </h2>
+                <InspectionVideoBlock
+                  rows={version.inspectionRows}
+                  columns={version.videoIndexColumns}
+                  mode={version.videoIndexMode ?? "full"}
+                  localVideo={localVideo}
+                  enableUnderwaterSim={project.id === "ct-26110"}
+                  readOnly
+                />
+              </div>
             ) : null}
 
             {version.genericTable ? (

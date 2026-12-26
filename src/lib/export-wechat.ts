@@ -1,3 +1,4 @@
+import { DEFAULT_VIDEO_INDEX_TITLE } from "@/lib/video-index-defaults";
 import type { ProjectVersion } from "@/types/flowview";
 
 export function buildWechatText(
@@ -23,12 +24,22 @@ export function buildWechatText(
   }
 
   if (version.inspectionRows && version.inspectionRows.length > 0) {
-    lines.push("▶ 巡查影像索引要点：");
-    version.inspectionRows.forEach((row, idx) => {
-      lines.push(
-        `${idx + 1}. ${row.bridgeName} ${row.pierCode} ${row.orientation}｜${row.videoTimecode.slice(3)}｜${row.summary}`
-      );
-    });
+    lines.push(`▶ ${version.videoIndexTitle || DEFAULT_VIDEO_INDEX_TITLE}：`);
+    if (version.videoIndexMode === "compact") {
+      version.inspectionRows.forEach((row, idx) => {
+        lines.push(`${idx + 1}. [${row.videoTimecode}] ${row.summary}`);
+      });
+    } else {
+      version.inspectionRows.forEach((row, idx) => {
+        const displayTc =
+          row.videoTimecode.length >= 8 && row.videoTimecode.startsWith("00:")
+            ? row.videoTimecode.slice(3)
+            : row.videoTimecode;
+        lines.push(
+          `${idx + 1}. ${row.bridgeName} ${row.pierCode} ${row.orientation}｜${displayTc}｜${row.summary}`
+        );
+      });
+    }
     lines.push("");
   }
 

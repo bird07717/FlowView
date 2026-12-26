@@ -1,4 +1,4 @@
-import type { InspectionRow } from "@/types/flowview";
+import type { InspectionRow, ProjectVersion } from "@/types/flowview";
 
 export type VideoIndexColumns = [
   string,
@@ -21,6 +21,19 @@ export const DEFAULT_VIDEO_INDEX_COLUMNS: VideoIndexColumns = [
   "视频时间码",
   "关键记录摘要",
 ];
+
+/**
+ * 仅当挂载了视频索引行且处于完整 7 列模式（非极简 2 列打点）时，才属于 A4 竖版易截断宽表。
+ */
+export function hasWideVideoIndex(
+  version: Pick<ProjectVersion, "inspectionRows" | "videoIndexMode">
+): boolean {
+  return Boolean(
+    version.inspectionRows &&
+      version.inspectionRows.length > 0 &&
+      version.videoIndexMode !== "compact"
+  );
+}
 
 /**
  * 将 "HH:MM:SS" / "MM:SS" / "SS" 时间码安全解析为秒数。
@@ -53,6 +66,27 @@ export function formatSecondsToTimecode(sec: number): string {
   const mm = String(Math.floor((safe % 3600) / 60)).padStart(2, "0");
   const ss = String(safe % 60).padStart(2, "0");
   return `${hh}:${mm}:${ss}`;
+}
+
+export function createCompactVideoStarterRows(): InspectionRow[] {
+  const d = new Date();
+  const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+
+  return [
+    {
+      id: `vid-row-${Date.now().toString(36)}-c1`,
+      bridgeName: "关键画面",
+      pierCode: "M01",
+      orientation: "片段 1",
+      capturedAt: stamp,
+      rawFileName: "demo_clip.mp4",
+      videoTimecode: "00:00:05",
+      videoSeconds: 5,
+      summary: "上传本地 .mp4 原片后，可边播边点上方「捕获当前画面」一键记笔记",
+      defectTag: "正常",
+      waterDepth: "-",
+    },
+  ];
 }
 
 export function createStarterVideoIndexRows(): InspectionRow[] {

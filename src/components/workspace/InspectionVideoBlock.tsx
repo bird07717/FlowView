@@ -25,11 +25,20 @@ import {
 import { cn } from "@/lib/utils";
 import type { InspectionRow } from "@/types/flowview";
 
+export interface SharedLocalVideo {
+  url: string;
+  name: string;
+}
+
 interface InspectionVideoBlockProps {
   rows: InspectionRow[];
   columns?: VideoIndexColumns;
+  mode?: "compact" | "full";
   enableUnderwaterSim?: boolean;
   readOnly?: boolean;
+  localVideo?: SharedLocalVideo | null;
+  onMountLocalVideo?: (file: File) => void;
+  onClearLocalVideo?: () => void;
   onChangeRows?: (rows: InspectionRow[]) => void;
   onChangeColumns?: (columns: VideoIndexColumns) => void;
 }
@@ -69,18 +78,30 @@ const SIM_TOTAL_VIDEO_SECONDS = 780; // 13:00 fallback timeline
 export function InspectionVideoBlock({
   rows,
   columns = DEFAULT_VIDEO_INDEX_COLUMNS,
+  mode = "full",
   enableUnderwaterSim = false,
   readOnly = false,
+  localVideo: externalLocalVideo,
+  onMountLocalVideo,
+  onClearLocalVideo,
   onChangeRows,
   onChangeColumns,
 }: InspectionVideoBlockProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const activeObjectUrlRef = useRef<string | null>(null);
+  const ownObjectUrlRef = useRef<string | null>(null);
 
-  const [localVideoUrl, setLocalVideoUrl] = useState<string | null>(null);
-  const [localVideoName, setLocalVideoName] = useState<string | null>(null);
+  const isControlledVideo = typeof onMountLocalVideo === "function" || externalLocalVideo !== undefined;
+  const [internalVideoUrl, setInternalVideoUrl] = useState<string | null>(null);
+  const [internalVideoName, setInternalVideoName] = useState<string | null>(null);
   const [realDuration, setRealDuration] = useState<number>(0);
+
+  const localVideoUrl = isControlledVideo
+    ? (externalLocalVideo?.url ?? null)
+    : internalVideoUrl;
+  const localVideoName = isControlledVideo
+    ? (externalLocalVideo?.name ?? null)
+    : internalVideoName;
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -88,15 +109,27 @@ export function InspectionVideoBlock({
     rows[0]?.videoSeconds ?? 0
   );
 
-  // Clean up object URL on unmount to prevent memory leaks (never stored in localStorage)
+  // Only revoke object URLs created internally by this component; never revoke parent-owned URLs
   useEffect(() => {
     return () => {
-      if (activeObjectUrlRef.current) {
-        URL.revokeObjectURL(activeObjectUrlRef.current);
-        activeObjectUrlRef.current = null;
+      if (ownObjectUrlRef.current) {
+        URL.revokeObjectURL(ownObjectUrlRef.current);
+        ownObjectUrlRef.current = null;
       }
     };
   }, []);
+
+  // Reset player metadata when mounted video URL changes
+  useEffect(() => {
+    setRealDuration(0);
+    setIsPlaying(false);
+    if (!localVideoUrl) {
+      setCurrentSeconds(rows[0]?.videoSeconds ?? 0);
+    } else {
+      setCurrentSeconds(0);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [localVideoUrl]);
 
   const safeIndex = Math.min(activeIndex, Math.max(0, rows.length - 1));
   const activeRow = rows[safeIndex];
@@ -123,13 +156,18 @@ export function InspectionVideoBlock({
 
   const handleSelectVideoFile = (file: File | null) => {
     if (!file) return;
-    if (activeObjectUrlRef.current) {
-      URL.revokeObjectURL(activeObjectUrlRef.current);
+    if (onMountLocalVideo) {
+      onMountLocalVideo(file);
+      toast.success(`已载入本地视频「${file.name}」（画布与预览分享页已同步共享）`);
+      return;
+    }
+    if (ownObjectUrlRef.current) {
+      URL.revokeObjectURL(ownObjectUrlRef.current);
     }
     const nextUrl = URL.createObjectURL(file);
-    activeObjectUrlRef.current = nextUrl;
-    setLocalVideoUrl(nextUrl);
-    setLocalVideoName(file.name);
+    ownObjectUrlRef.current = nextUrl;
+    setInternalVideoUrl(nextUrl);
+    setInternalVideoName(file.name);
     setRealDuration(0);
     setIsPlaying(false);
     setCurrentSeconds(0);
@@ -137,12 +175,16 @@ export function InspectionVideoBlock({
   };
 
   const handleClearLocalVideo = () => {
-    if (activeObjectUrlRef.current) {
-      URL.revokeObjectURL(activeObjectUrlRef.current);
-      activeObjectUrlRef.current = null;
+    if (onClearLocalVideo) {
+      onClearLocalVideo();
+      return;
     }
-    setLocalVideoUrl(null);
-    setLocalVideoName(null);
+    if (ownObjectUrlRef.current) {
+      URL.revokeObjectURL(ownObjectUrlRef.current);
+      ownObjectUrlRef.current = null;
+    }
+    setInternalVideoUrl(null);
+    setInternalVideoName(null);
     setRealDuration(0);
     setIsPlaying(false);
     setCurrentSeconds(activeRow?.videoSeconds ?? 0);
@@ -227,9 +269,9 @@ export function InspectionVideoBlock({
 
     const nextRow: InspectionRow = {
       id: `vid-row-${Date.now().toString(36)}`,
-      bridgeName: activeRow?.bridgeName || "新增对象",
-      pierCode: `P${String(rows.length + 1).padStart(2, "0")}`,
-      orientation: hasRealVideo ? "画面抓点" : "新增片段",
+      bridgeName: mode === "compact" ? "关键画面" : (activeRow?.bridgeName || "新增对象"),
+      pierCode: `${mode === "compact" ? "M" : "P"}${String(rows.length + 1).padStart(2, "0")}`,
+      orientation: hasRealVideo ? "画面抓点" : `片段 ${rows.length + 1}`,
       capturedAt: stamp,
       rawFileName: localVideoName || activeRow?.rawFileName || "video_clip.mp4",
       videoTimecode: tc,
@@ -250,7 +292,7 @@ export function InspectionVideoBlock({
 
   const handleRemoveRow = (rowId: string) => {
     if (!onChangeRows || rows.length <= 1) {
-      toast.warning("至少保留 1 行时间码记录");
+      toast.info("如需移除整个视频模块，请点击右上角「移除模块」");
       return;
     }
     const nextRows = rows.filter((r) => r.id !== rowId);
@@ -272,10 +314,141 @@ export function InspectionVideoBlock({
     (currentSeconds / Math.max(1, totalTimelineSeconds)) * 100
   );
 
-  return (
-    <div className="space-y-4">
-      {/* Editable 7-column Generic Video Timecode Index Table */}
-      <div className="overflow-x-auto rounded-xl border border-[#E2E8F0]">
+  const isCompact = mode === "compact";
+
+  const tableElement = isCompact ? (
+    <div className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-white">
+      <table className="w-full border-collapse text-left text-[12px]">
+        <thead className="bg-[#F8FAFC] text-[#475569]">
+          <tr className="border-b border-[#E2E8F0]">
+            <th className="w-[126px] px-3 py-2 font-semibold whitespace-nowrap">
+              时间码
+            </th>
+            <th className="px-3 py-2 font-semibold">关键画面说明</th>
+            {!readOnly && onChangeRows ? (
+              <th className="w-[36px] px-1.5 py-2" aria-label="操作" />
+            ) : null}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-[#F1F5F9]">
+          {rows.map((row, idx) => {
+            const isSelected = idx === safeIndex;
+            const displayTc =
+              row.videoTimecode.length >= 8 && row.videoTimecode.startsWith("00:")
+                ? row.videoTimecode.slice(3)
+                : row.videoTimecode;
+            return (
+              <tr
+                key={row.id}
+                onClick={() => jumpToRow(idx, false)}
+                className={cn(
+                  "group cursor-pointer transition-colors",
+                  isSelected ? "bg-[#EFF6FF]/80" : "bg-white hover:bg-[#F8FAFC]"
+                )}
+              >
+                <td className="px-3 py-2 align-middle">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      title="点击跳转视频至该时间点播放"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        jumpToRow(idx, true);
+                      }}
+                      className={cn(
+                        "font-mono-tabular inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors",
+                        isSelected
+                          ? "bg-[#2563EB] text-white"
+                          : "bg-[#E0F2FE] text-[#0284C7] hover:bg-[#BAE6FD]"
+                      )}
+                    >
+                      <Play className="h-2.5 w-2.5 fill-current" />
+                      {displayTc}
+                    </button>
+                    {!readOnly && onChangeRows ? (
+                      <input
+                        value={row.videoTimecode}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={(e) =>
+                          updateCell(row.id, "videoTimecode", e.target.value)
+                        }
+                        title="直接编辑时间码（如 00:15 或 00:01:20）"
+                        className="font-mono-tabular hidden w-[58px] shrink-0 rounded border border-[#CBD5E1] bg-white px-1 py-0.5 text-[10px] text-[#334155] outline-none group-hover:block focus:block focus:border-[#2563EB]"
+                      />
+                    ) : null}
+                  </div>
+                </td>
+                <td className="px-3 py-2 align-middle">
+                  {readOnly || !onChangeRows ? (
+                    <span className="leading-snug text-[#334155]">
+                      {row.summary}
+                    </span>
+                  ) : (
+                    <input
+                      value={row.summary}
+                      onClick={(e) => e.stopPropagation()}
+                      onChange={(e) =>
+                        updateCell(row.id, "summary", e.target.value)
+                      }
+                      placeholder="一句话记下该时间点的关键画面或结论"
+                      className="w-full bg-transparent text-[12px] text-[#334155] outline-none focus:rounded focus:bg-white focus:px-1 focus:ring-1 focus:ring-[#2563EB]/40"
+                    />
+                  )}
+                </td>
+                {!readOnly && onChangeRows ? (
+                  <td className="px-1.5 py-2 text-center align-middle">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleRemoveRow(row.id);
+                      }}
+                      aria-label="删除打点"
+                      className="rounded p-1 text-[#94A3B8] opacity-0 transition-opacity group-hover:opacity-100 hover:bg-[#FEF2F2] hover:text-[#DC2626]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </td>
+                ) : null}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+
+      {!readOnly && onChangeRows ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-[11px]">
+          <button
+            type="button"
+            onClick={handleAddRow}
+            className={cn(
+              "inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-semibold transition-colors",
+              hasRealVideo
+                ? "bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
+                : "border border-[#CBD5E1] bg-white text-[#334155] hover:border-[#2563EB] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
+            )}
+          >
+            {hasRealVideo ? (
+              <>
+                <Clock className="h-3 w-3" />
+                捕获当前画面 ({formatSecondsToTimecode(currentSeconds)})
+              </>
+            ) : (
+              <>
+                <Plus className="h-3 w-3" />
+                新增时间点笔记
+              </>
+            )}
+          </button>
+          <span className="text-[#64748B]">
+            点击任意时间码即可精准跳转；需要多字段时可切回「完整索引表」
+          </span>
+        </div>
+      ) : null}
+    </div>
+  ) : (
+    /* Editable 7-column Generic Video Timecode Index Table */
+    <div className="overflow-x-auto rounded-xl border border-[#E2E8F0]">
         <table className="w-full min-w-[780px] border-collapse text-left text-[12px]">
           <thead className="bg-[#F8FAFC] text-[#475569]">
             <tr className="border-b border-[#E2E8F0]">
@@ -507,8 +680,9 @@ export function InspectionVideoBlock({
           </div>
         ) : null}
       </div>
+  );
 
-      {/* Real Local MP4 Player / Generic or Underwater Simulated Viewport */}
+  const playerElement = (
       <div className="overflow-hidden rounded-xl border border-[#CBD5E1] bg-[#0F172A] shadow-sm">
         {/* Player Top Bar */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#0B1222] px-4 py-2 text-[11px] text-slate-200">
@@ -935,6 +1109,21 @@ export function InspectionVideoBlock({
           </div>
         </div>
       </div>
+  );
+
+  return (
+    <div className="space-y-3">
+      {isCompact ? (
+        <>
+          {playerElement}
+          {tableElement}
+        </>
+      ) : (
+        <>
+          {tableElement}
+          {playerElement}
+        </>
+      )}
     </div>
   );
 }

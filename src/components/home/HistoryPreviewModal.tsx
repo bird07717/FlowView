@@ -181,44 +181,71 @@ export function HistoryPreviewModal({
 
               {snap.inspectionRows && snap.inspectionRows.length > 0 ? (
                 <div className="overflow-x-auto rounded-lg border border-[#E2E8F0]">
-                  <table className="w-full text-left text-[11px]">
-                    <thead className="bg-[#F8FAFC] text-[#475569]">
-                      <tr>
-                        <th className="px-2.5 py-2 font-semibold">
-                          {(snap.videoIndexColumns ?? DEFAULT_VIDEO_INDEX_COLUMNS)[0]}
-                        </th>
-                        <th className="px-2.5 py-2 font-semibold">
-                          {(snap.videoIndexColumns ?? DEFAULT_VIDEO_INDEX_COLUMNS)[1]}
-                        </th>
-                        <th className="px-2.5 py-2 font-semibold">
-                          {(snap.videoIndexColumns ?? DEFAULT_VIDEO_INDEX_COLUMNS)[2]}
-                        </th>
-                        <th className="px-2.5 py-2 font-semibold">
-                          {(snap.videoIndexColumns ?? DEFAULT_VIDEO_INDEX_COLUMNS)[5]}
-                        </th>
-                        <th className="px-2.5 py-2 font-semibold">
-                          {(snap.videoIndexColumns ?? DEFAULT_VIDEO_INDEX_COLUMNS)[6]}
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#F1F5F9]">
-                      {snap.inspectionRows.map((row) => (
-                        <tr key={row.id}>
-                          <td className="px-2.5 py-1.5">{row.bridgeName}</td>
-                          <td className="font-mono-tabular px-2.5 py-1.5 font-medium">
-                            {row.pierCode}
-                          </td>
-                          <td className="px-2.5 py-1.5">{row.orientation}</td>
-                          <td className="font-mono-tabular px-2.5 py-1.5 text-[#0284C7]">
-                            {row.videoTimecode}
-                          </td>
-                          <td className="px-2.5 py-1.5 text-[#475569]">
-                            {row.summary}
-                          </td>
+                  {snap.videoIndexMode === "compact" ? (
+                    <table className="w-full text-left text-[11px]">
+                      <thead className="bg-[#F8FAFC] text-[#475569]">
+                        <tr>
+                          <th className="w-[100px] px-2.5 py-2 font-semibold">
+                            时间码
+                          </th>
+                          <th className="px-2.5 py-2 font-semibold">
+                            关键画面说明
+                          </th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody className="divide-y divide-[#F1F5F9]">
+                        {snap.inspectionRows.map((row) => (
+                          <tr key={row.id}>
+                            <td className="font-mono-tabular px-2.5 py-1.5 text-[#0284C7]">
+                              {row.videoTimecode}
+                            </td>
+                            <td className="px-2.5 py-1.5 text-[#475569]">
+                              {row.summary}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  ) : (
+                    <table className="w-full text-left text-[11px]">
+                      <thead className="bg-[#F8FAFC] text-[#475569]">
+                        <tr>
+                          <th className="px-2.5 py-2 font-semibold">
+                            {(snap.videoIndexColumns ?? DEFAULT_VIDEO_INDEX_COLUMNS)[0]}
+                          </th>
+                          <th className="px-2.5 py-2 font-semibold">
+                            {(snap.videoIndexColumns ?? DEFAULT_VIDEO_INDEX_COLUMNS)[1]}
+                          </th>
+                          <th className="px-2.5 py-2 font-semibold">
+                            {(snap.videoIndexColumns ?? DEFAULT_VIDEO_INDEX_COLUMNS)[2]}
+                          </th>
+                          <th className="px-2.5 py-2 font-semibold">
+                            {(snap.videoIndexColumns ?? DEFAULT_VIDEO_INDEX_COLUMNS)[5]}
+                          </th>
+                          <th className="px-2.5 py-2 font-semibold">
+                            {(snap.videoIndexColumns ?? DEFAULT_VIDEO_INDEX_COLUMNS)[6]}
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#F1F5F9]">
+                        {snap.inspectionRows.map((row) => (
+                          <tr key={row.id}>
+                            <td className="px-2.5 py-1.5">{row.bridgeName}</td>
+                            <td className="font-mono-tabular px-2.5 py-1.5 font-medium">
+                              {row.pierCode}
+                            </td>
+                            <td className="px-2.5 py-1.5">{row.orientation}</td>
+                            <td className="font-mono-tabular px-2.5 py-1.5 text-[#0284C7]">
+                              {row.videoTimecode}
+                            </td>
+                            <td className="px-2.5 py-1.5 text-[#475569]">
+                              {row.summary}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
                 </div>
               ) : null}
 

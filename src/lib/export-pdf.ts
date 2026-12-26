@@ -58,37 +58,60 @@ function buildPrintableHtml(
   }
 
   if (version.inspectionRows && version.inspectionRows.length > 0) {
-    const header = version.videoIndexColumns ?? DEFAULT_VIDEO_INDEX_COLUMNS;
     const sectionTitle = version.videoIndexTitle ?? DEFAULT_VIDEO_INDEX_TITLE;
-    const rowsHtml = version.inspectionRows
-      .map(
-        (r) => `<tr>
-          <td style="padding:8px 10px;border:1px solid #E2E8F0;">${escapeHtml(r.bridgeName)}</td>
-          <td style="padding:8px 10px;border:1px solid #E2E8F0;font-weight:700;color:#0369A1;">${escapeHtml(r.pierCode)}</td>
-          <td style="padding:8px 10px;border:1px solid #E2E8F0;">${escapeHtml(r.orientation)}</td>
-          <td style="padding:8px 10px;border:1px solid #E2E8F0;color:#475569;font-size:11px;">${escapeHtml(r.capturedAt)}</td>
-          <td style="padding:8px 10px;border:1px solid #E2E8F0;color:#475569;font-size:11px;">${escapeHtml(r.rawFileName)}</td>
-          <td style="padding:8px 10px;border:1px solid #E2E8F0;color:#0284C7;font-weight:600;">${escapeHtml(r.videoTimecode)}</td>
-          <td style="padding:8px 10px;border:1px solid #E2E8F0;color:#334155;">${escapeHtml(r.summary)}</td>
-        </tr>`
-      )
-      .join("");
-    parts.push(
-      `<h2 style="font-size:14px;font-weight:600;color:#0F172A;margin:18px 0 8px 0;">${escapeHtml(
-        sectionTitle
-      )}</h2>
-      <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:18px;table-layout:auto;">
-        <thead><tr>${header
-          .map(
-            (h) =>
-              `<th style="background:#F1F5F9;padding:9px 10px;border:1px solid #CBD5E1;text-align:left;color:#0F172A;font-weight:600;white-space:nowrap;">${escapeHtml(
-                h
-              )}</th>`
-          )
-          .join("")}</tr></thead>
-        <tbody>${rowsHtml}</tbody>
-      </table>`
-    );
+    if (version.videoIndexMode === "compact") {
+      const compactRowsHtml = version.inspectionRows
+        .map(
+          (r) => `<tr>
+            <td style="padding:8px 10px;border:1px solid #E2E8F0;color:#0284C7;font-weight:600;width:120px;white-space:nowrap;">${escapeHtml(r.videoTimecode)}</td>
+            <td style="padding:8px 10px;border:1px solid #E2E8F0;color:#334155;">${escapeHtml(r.summary)}</td>
+          </tr>`
+        )
+        .join("");
+      parts.push(
+        `<h2 style="font-size:14px;font-weight:600;color:#0F172A;margin:18px 0 8px 0;">${escapeHtml(
+          sectionTitle
+        )}</h2>
+        <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:18px;">
+          <thead><tr>
+            <th style="background:#F1F5F9;padding:9px 10px;border:1px solid #CBD5E1;text-align:left;color:#0F172A;font-weight:600;width:120px;">视频时间码</th>
+            <th style="background:#F1F5F9;padding:9px 10px;border:1px solid #CBD5E1;text-align:left;color:#0F172A;font-weight:600;">关键画面说明</th>
+          </tr></thead>
+          <tbody>${compactRowsHtml}</tbody>
+        </table>`
+      );
+    } else {
+      const header = version.videoIndexColumns ?? DEFAULT_VIDEO_INDEX_COLUMNS;
+      const rowsHtml = version.inspectionRows
+        .map(
+          (r) => `<tr>
+            <td style="padding:8px 10px;border:1px solid #E2E8F0;">${escapeHtml(r.bridgeName)}</td>
+            <td style="padding:8px 10px;border:1px solid #E2E8F0;font-weight:700;color:#0369A1;">${escapeHtml(r.pierCode)}</td>
+            <td style="padding:8px 10px;border:1px solid #E2E8F0;">${escapeHtml(r.orientation)}</td>
+            <td style="padding:8px 10px;border:1px solid #E2E8F0;color:#475569;font-size:11px;">${escapeHtml(r.capturedAt)}</td>
+            <td style="padding:8px 10px;border:1px solid #E2E8F0;color:#475569;font-size:11px;">${escapeHtml(r.rawFileName)}</td>
+            <td style="padding:8px 10px;border:1px solid #E2E8F0;color:#0284C7;font-weight:600;">${escapeHtml(r.videoTimecode)}</td>
+            <td style="padding:8px 10px;border:1px solid #E2E8F0;color:#334155;">${escapeHtml(r.summary)}</td>
+          </tr>`
+        )
+        .join("");
+      parts.push(
+        `<h2 style="font-size:14px;font-weight:600;color:#0F172A;margin:18px 0 8px 0;">${escapeHtml(
+          sectionTitle
+        )}</h2>
+        <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:18px;table-layout:auto;">
+          <thead><tr>${header
+            .map(
+              (h) =>
+                `<th style="background:#F1F5F9;padding:9px 10px;border:1px solid #CBD5E1;text-align:left;color:#0F172A;font-weight:600;white-space:nowrap;">${escapeHtml(
+                  h
+                )}</th>`
+            )
+            .join("")}</tr></thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>`
+      );
+    }
   }
 
   if (version.genericTable) {

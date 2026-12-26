@@ -1,3 +1,4 @@
+import { hasWideVideoIndex } from "@/lib/video-index-defaults";
 import { NextResponse } from "next/server";
 import { callDeepSeekJson, DEEPSEEK_MODEL, hasServerDeepSeekKey } from "@/lib/deepseek";
 import { runLocalAppendParse, runLocalAudit } from "@/lib/local-audit-fallback";
@@ -180,7 +181,7 @@ export async function POST(req: Request) {
               footerNote: clampInputText(v.footerNote, 350),
               printOrientation: v.printOrientation,
               hasWideTable:
-                Boolean(v.inspectionRows?.length) ||
+                hasWideVideoIndex(v) ||
                 Boolean(v.genericTable && v.genericTable.columns.length >= 6),
               sections: v.sections.slice(0, 6).map((s) => ({
                 id: s.id,

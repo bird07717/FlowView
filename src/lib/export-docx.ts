@@ -16,6 +16,7 @@ import { saveAs } from "file-saver";
 import {
   DEFAULT_VIDEO_INDEX_COLUMNS,
   DEFAULT_VIDEO_INDEX_TITLE,
+  hasWideVideoIndex,
 } from "@/lib/video-index-defaults";
 import type { ProjectVersion } from "@/types/flowview";
 
@@ -89,7 +90,7 @@ export async function exportVersionToDocx(
   version: ProjectVersion
 ): Promise<void> {
   const hasWideTable = Boolean(
-    (version.inspectionRows && version.inspectionRows.length > 0) ||
+    hasWideVideoIndex(version) ||
       (version.genericTable && version.genericTable.columns.length >= 6)
   );
   const useLandscape =
@@ -158,7 +159,6 @@ export async function exportVersionToDocx(
   }
 
   if (version.inspectionRows && version.inspectionRows.length > 0) {
-    const header = version.videoIndexColumns ?? DEFAULT_VIDEO_INDEX_COLUMNS;
     const sectionTitle = version.videoIndexTitle ?? DEFAULT_VIDEO_INDEX_TITLE;
     children.push(
       new Paragraph({
@@ -172,20 +172,30 @@ export async function exportVersionToDocx(
         ],
       })
     );
-    children.push(
-      buildDocxTable(
-        [...header],
-        version.inspectionRows.map((r) => [
-          r.bridgeName,
-          r.pierCode,
-          r.orientation,
-          r.capturedAt,
-          r.rawFileName,
-          r.videoTimecode,
-          r.summary,
-        ])
-      )
-    );
+    if (version.videoIndexMode === "compact") {
+      children.push(
+        buildDocxTable(
+          ["视频时间码", "关键画面说明"],
+          version.inspectionRows.map((r) => [r.videoTimecode, r.summary])
+        )
+      );
+    } else {
+      const header = version.videoIndexColumns ?? DEFAULT_VIDEO_INDEX_COLUMNS;
+      children.push(
+        buildDocxTable(
+          [...header],
+          version.inspectionRows.map((r) => [
+            r.bridgeName,
+            r.pierCode,
+            r.orientation,
+            r.capturedAt,
+            r.rawFileName,
+            r.videoTimecode,
+            r.summary,
+          ])
+        )
+      );
+    }
   }
 
   if (version.genericTable) {

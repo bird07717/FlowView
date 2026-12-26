@@ -1,3 +1,4 @@
+import { hasWideVideoIndex } from "@/lib/video-index-defaults";
 import { NextResponse } from "next/server";
 import { callDeepSeekJson, DEEPSEEK_MODEL, hasServerDeepSeekKey } from "@/lib/deepseek";
 import {
@@ -124,7 +125,7 @@ export async function POST(req: Request) {
       notes: clampInputText(version.notes, 800),
       printOrientation: version.printOrientation,
       hasWideTable: Boolean(
-        (version.inspectionRows && version.inspectionRows.length > 0) ||
+        hasWideVideoIndex(version) ||
           (version.genericTable && version.genericTable.columns.length >= 6)
       ),
       activeRules,
@@ -153,7 +154,7 @@ export async function POST(req: Request) {
 
       if (isLayout) {
         const hasWideTable = Boolean(
-          (version.inspectionRows && version.inspectionRows.length > 0) ||
+          hasWideVideoIndex(version) ||
             (version.genericTable && version.genericTable.columns.length >= 6)
         );
         if (!hasWideTable || version.printOrientation === "landscape") continue;
@@ -203,7 +204,7 @@ export async function POST(req: Request) {
 
     // Ensure wide table overflow warning is always deterministic when portrait
     const hasWideTable = Boolean(
-      (version.inspectionRows && version.inspectionRows.length > 0) ||
+      hasWideVideoIndex(version) ||
         (version.genericTable && version.genericTable.columns.length >= 6)
     );
     const hasLayoutRule = activeRules.some((r) => r.type === "layout_a4");

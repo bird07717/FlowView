@@ -97,6 +97,7 @@ export interface ProjectVersion {
   inspectionRows?: InspectionRow[]; // 挂载时激活「通用视频时间码索引表 + 原片/仿真跳秒播放器」
   videoIndexTitle?: string; // 可选自定义视频索引表标题
   videoIndexColumns?: [string, string, string, string, string, string, string]; // 可选自定义 7 列表头
+  videoIndexMode?: "compact" | "full"; // "compact" = 2列极简打点（先传视频边看边记）；"full" 或未填 = 7列完整宽表
   quoteHeader?: string; // 挂载时激活「锁定抬头报价单 + 待补配件挂起槽」
   quoteItems?: QuoteItem[];
   wechatReplyDraft?: string;

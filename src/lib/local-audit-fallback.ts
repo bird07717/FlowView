@@ -1,3 +1,4 @@
+import { hasWideVideoIndex } from "@/lib/video-index-defaults";
 import type {
   AppendRippleResult,
   AuditIssue,
@@ -228,7 +229,7 @@ export function runLocalAudit(
 
   // A4 wide table overflow check
   const hasWideTable = Boolean(
-    (version.inspectionRows && version.inspectionRows.length > 0) ||
+    hasWideVideoIndex(version) ||
       (version.genericTable && version.genericTable.columns.length >= 6)
   );
   if (hasLayoutRule && hasWideTable && version.printOrientation === "portrait") {
@@ -531,7 +532,7 @@ export function runLocalAppendParse(
 
         if (hasLayoutFeedback) {
           const hasWide =
-            Boolean(ver.inspectionRows?.length) ||
+            hasWideVideoIndex(ver) ||
             Boolean(ver.genericTable && ver.genericTable.columns.length >= 6);
           if (hasWide || ver.printOrientation === "portrait") {
             patch.printOrientation = "landscape";

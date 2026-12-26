@@ -12,21 +12,35 @@ import {
   MapPin,
   Plus,
   Printer,
+  Receipt,
   Sparkles,
+  Table2,
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { GlassSlidingTabs } from "@/components/ui/glass-sliding-tabs";
 import { HighlightedTextField } from "@/components/workspace/HighlightedTextField";
-import { InspectionVideoBlock } from "@/components/workspace/InspectionVideoBlock";
+import {
+  InspectionVideoBlock,
+  type SharedLocalVideo,
+} from "@/components/workspace/InspectionVideoBlock";
 import { GenericTableBlock } from "@/components/workspace/GenericTableBlock";
 import { QuoteSheetBlock } from "@/components/workspace/QuoteSheetBlock";
 import { InternalDealBlock } from "@/components/workspace/InternalDealBlock";
 import { MultiViewMatrix } from "@/components/workspace/MultiViewMatrix";
 import {
-  createStarterVideoIndexRows,
+  createCompactVideoStarterRows,
   DEFAULT_VIDEO_INDEX_COLUMNS,
   DEFAULT_VIDEO_INDEX_TITLE,
+  hasWideVideoIndex,
 } from "@/lib/video-index-defaults";
 import { cn } from "@/lib/utils";
 import type {
@@ -47,6 +61,9 @@ interface DeliverableCanvasProps {
   highlightedBlockId: string | null;
   highlightedLabel?: string | null;
   forcePrintCheckNonce?: number;
+  localVideo?: SharedLocalVideo | null;
+  onMountLocalVideo?: (file: File) => void;
+  onClearLocalVideo?: () => void;
   onPatchVersion: (patch: Partial<ProjectVersion>) => void;
   onSelectIssue?: (issue: AuditIssue) => void;
   onUpdateOpportunity: (
@@ -68,6 +85,9 @@ export function DeliverableCanvas({
   highlightedBlockId,
   highlightedLabel,
   forcePrintCheckNonce,
+  localVideo,
+  onMountLocalVideo,
+  onClearLocalVideo,
   onPatchVersion,
   onSelectIssue,
   onUpdateOpportunity,
@@ -82,7 +102,7 @@ export function DeliverableCanvas({
   }, [forcePrintCheckNonce]);
 
   const hasWideTable = Boolean(
-    (version.inspectionRows && version.inspectionRows.length > 0) ||
+    hasWideVideoIndex(version) ||
       (version.genericTable && version.genericTable.columns.length >= 6)
   );
   const isOverflowing =
@@ -402,7 +422,7 @@ export function DeliverableCanvas({
                     className={blockClass("inspectionRows")}
                   >
                     {renderBlockAccent("inspectionRows")}
-                    <div className="mb-2 flex items-center justify-between gap-2">
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                       <input
                         value={
                           version.videoIndexTitle ?? DEFAULT_VIDEO_INDEX_TITLE
@@ -411,15 +431,85 @@ export function DeliverableCanvas({
                           onPatchVersion({ videoIndexTitle: e.target.value })
                         }
                         aria-label="视频索引表标题"
-                        className="flex-1 bg-transparent text-[13px] font-semibold text-[#0F172A] outline-none focus:rounded focus:bg-[#F8FAFC] focus:px-1"
+                        className="min-w-[160px] flex-1 bg-transparent text-[13px] font-semibold text-[#0F172A] outline-none focus:rounded focus:bg-[#F8FAFC] focus:px-1"
                       />
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <div className="inline-flex rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-0.5 text-[10.5px] font-medium">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onPatchVersion({
+                                videoIndexMode: "compact",
+                                issues: version.issues.map((i) =>
+                                  i.category === "layout_overflow" &&
+                                  i.targetBlockId === "inspectionRows"
+                                    ? { ...i, resolved: true }
+                                    : i
+                                ),
+                              });
+                              toast.info("已切换为极简打点模式（2 列）");
+                            }}
+                            className={cn(
+                              "rounded-md px-2 py-0.5 transition-colors",
+                              version.videoIndexMode === "compact"
+                                ? "bg-white text-[#1D4ED8] shadow-2xs"
+                                : "text-[#64748B] hover:text-[#0F172A]"
+                            )}
+                          >
+                            极简打点 (2列)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onPatchVersion({ videoIndexMode: "full" });
+                              toast.info("已展开完整索引表（7 列）");
+                            }}
+                            className={cn(
+                              "rounded-md px-2 py-0.5 transition-colors",
+                              version.videoIndexMode !== "compact"
+                                ? "bg-white text-[#1D4ED8] shadow-2xs"
+                                : "text-[#64748B] hover:text-[#0F172A]"
+                            )}
+                          >
+                            完整索引表 (7列)
+                          </button>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClearLocalVideo?.();
+                            onPatchVersion({
+                              inspectionRows: undefined,
+                              videoIndexTitle: undefined,
+                              videoIndexColumns: undefined,
+                              videoIndexMode: undefined,
+                              issues: version.issues.map((i) =>
+                                i.category === "layout_overflow" &&
+                                i.targetBlockId === "inspectionRows"
+                                  ? { ...i, resolved: true }
+                                  : i
+                              ),
+                            });
+                            toast.info("已移除视频画面打点模块");
+                          }}
+                          className="inline-flex items-center gap-1 rounded-md border border-transparent px-2 py-1 text-[11px] font-medium text-[#94A3B8] transition-colors hover:border-[#FECACA] hover:bg-[#FEF2F2] hover:text-[#DC2626]"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                          移除模块
+                        </button>
+                      </div>
                     </div>
                     <InspectionVideoBlock
                       rows={version.inspectionRows}
                       columns={
                         version.videoIndexColumns ?? DEFAULT_VIDEO_INDEX_COLUMNS
                       }
+                      mode={version.videoIndexMode ?? "full"}
                       enableUnderwaterSim={project.id === "ct-26110"}
+                      localVideo={localVideo}
+                      onMountLocalVideo={onMountLocalVideo}
+                      onClearLocalVideo={onClearLocalVideo}
                       onChangeRows={(rows) =>
                         onPatchVersion({ inspectionRows: rows })
                       }
@@ -442,6 +532,10 @@ export function DeliverableCanvas({
                       onChange={(genericTable) =>
                         onPatchVersion({ genericTable })
                       }
+                      onRemoveBlock={() => {
+                        onPatchVersion({ genericTable: undefined });
+                        toast.info("已移除明细表格模块");
+                      }}
                     />
                   </div>
                 ) : null}
@@ -466,6 +560,14 @@ export function DeliverableCanvas({
                       onChangeWechatDraft={(wechatReplyDraft) =>
                         onPatchVersion({ wechatReplyDraft })
                       }
+                      onRemoveBlock={() => {
+                        onPatchVersion({
+                          quoteItems: undefined,
+                          quoteHeader: undefined,
+                          wechatReplyDraft: undefined,
+                        });
+                        toast.info("已移除分项报价单模块");
+                      }}
                     />
                   </div>
                 ) : null}
@@ -555,33 +657,157 @@ export function DeliverableCanvas({
                       添加正文段落
                     </button>
 
-                    {!(version.inspectionRows && version.inspectionRows.length > 0) ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onPatchVersion({
-                            videoIndexTitle: DEFAULT_VIDEO_INDEX_TITLE,
-                            videoIndexColumns: [...DEFAULT_VIDEO_INDEX_COLUMNS] as [
-                              string,
-                              string,
-                              string,
-                              string,
-                              string,
-                              string,
-                              string,
-                            ],
-                            inspectionRows: createStarterVideoIndexRows(),
-                          });
-                          toast.success(
-                            "已插入通用视频时间码索引，可直接导入本地 .mp4 原片跳秒"
-                          );
-                        }}
-                        className="inline-flex items-center gap-1 rounded-lg border border-dashed border-[#CBD5E1] bg-transparent px-3 py-1.5 text-[11px] font-medium text-[#64748B] hover:border-[#2563EB] hover:bg-[#EFF6FF] hover:text-[#2563EB]"
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <button
+                          type="button"
+                          className="inline-flex items-center gap-1 rounded-lg border border-dashed border-[#CBD5E1] bg-transparent px-3 py-1.5 text-[11px] font-medium text-[#64748B] transition-colors hover:border-[#2563EB] hover:bg-[#EFF6FF] hover:text-[#2563EB]"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          插入可选模块
+                          <ChevronDown className="h-3 w-3 opacity-70" />
+                        </button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent
+                        align="start"
+                        className="w-[268px] border-[#E2E8F0] bg-white p-1.5 shadow-lg"
                       >
-                        <Film className="h-3.5 w-3.5" />
-                        插入视频时间码索引
-                      </button>
-                    ) : null}
+                        <DropdownMenuLabel className="px-2 py-1 text-[10.5px] font-medium text-[#64748B]">
+                          按需挂载（随时可整块移除）
+                        </DropdownMenuLabel>
+                        <DropdownMenuSeparator className="bg-[#F1F5F9]" />
+
+                        <DropdownMenuItem
+                          disabled={Boolean(version.genericTable)}
+                          onClick={() => {
+                            onPatchVersion({
+                              genericTable: {
+                                id: `tbl-${Date.now().toString(36)}`,
+                                title: "关键事项与核对明细",
+                                columns: ["事项/模块", "状态", "说明与备注"],
+                                rows: [
+                                  ["核心范围确认", "待核对", "可点击单元格直接修改"],
+                                  ["交付节点约定", "进行中", "支持新增行、增删列与改列头"],
+                                ],
+                              },
+                            });
+                            toast.success("已插入通用明细表格");
+                          }}
+                          className="flex cursor-pointer items-start gap-2.5 rounded-lg px-2 py-2"
+                        >
+                          <Table2 className="mt-0.5 h-4 w-4 shrink-0 text-[#2563EB]" />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between text-[12px] font-medium text-[#0F172A]">
+                              <span>通用明细表格</span>
+                              {version.genericTable ? (
+                                <span className="text-[10px] text-[#94A3B8]">
+                                  已添加
+                                </span>
+                              ) : null}
+                            </div>
+                            <div className="text-[10.5px] text-[#64748B]">
+                              支持改列头、增删行列，适合清单与对比
+                            </div>
+                          </div>
+                        </DropdownMenuItem>
+
+                        <DropdownMenuItem
+                          disabled={Boolean(
+                            version.quoteItems && version.quoteItems.length > 0
+                          )}
+                          onClick={() => {
+                            onPatchVersion({
+                              quoteHeader:
+                                version.role === "partner"
+                                  ? "待填写合作方抬头"
+                                  : version.quoteHeader,
+                              quoteItems: [
+                                {
+                                  id: `q-${Date.now().toString(36)}-1`,
+                                  name: "标准方案包",
+                                  spec: "可编辑规格与参考金额",
+                                  qty: 1,
+                                  unitPrice: 0,
+                                },
+                                {
+                                  id: `q-${Date.now().toString(36)}-2`,
+                                  name: "待确认选配项",
+                                  spec: "价格待内部核实后填写",
+                                  qty: 1,
+                                  unitPrice: null,
+                                  pendingNote: "暂留空挂起，核实后再填价",
+                                },
+                              ],
+                            });
+                            toast.success("已插入分项报价单模块");
+                          }}
+                          className="flex cursor-pointer items-start gap-2.5 rounded-lg px-2 py-2"
+                        >
+                          <Receipt className="mt-0.5 h-4 w-4 shrink-0 text-[#D97706]" />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between text-[12px] font-medium text-[#0F172A]">
+                              <span>分项报价单</span>
+                              {version.quoteItems &&
+                              version.quoteItems.length > 0 ? (
+                                <span className="text-[10px] text-[#94A3B8]">
+                                  已添加
+                                </span>
+                              ) : null}
+                            </div>
+                            <div className="text-[10.5px] text-[#64748B]">
+                              {version.role === "client"
+                                ? "对外白标版插入后请注意价格隔离"
+                                : "含小计核算与待确认挂起槽"}
+                            </div>
+                          </div>
+                        </DropdownMenuItem>
+
+                        <DropdownMenuItem
+                          disabled={Boolean(
+                            version.inspectionRows &&
+                              version.inspectionRows.length > 0
+                          )}
+                          onClick={() => {
+                            onPatchVersion({
+                              videoIndexMode: "compact",
+                              videoIndexTitle: "关键视频画面打点",
+                              videoIndexColumns: [
+                                ...DEFAULT_VIDEO_INDEX_COLUMNS,
+                              ] as [
+                                string,
+                                string,
+                                string,
+                                string,
+                                string,
+                                string,
+                                string,
+                              ],
+                              inspectionRows: createCompactVideoStarterRows(),
+                            });
+                            toast.success(
+                              "已插入视频画面打点（极简模式），上传本地 .mp4 即可边看边记"
+                            );
+                          }}
+                          className="flex cursor-pointer items-start gap-2.5 rounded-lg px-2 py-2"
+                        >
+                          <Film className="mt-0.5 h-4 w-4 shrink-0 text-[#0284C7]" />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between text-[12px] font-medium text-[#0F172A]">
+                              <span>视频画面打点</span>
+                              {version.inspectionRows &&
+                              version.inspectionRows.length > 0 ? (
+                                <span className="text-[10px] text-[#94A3B8]">
+                                  已添加
+                                </span>
+                              ) : null}
+                            </div>
+                            <div className="text-[10.5px] text-[#64748B]">
+                              默认 2 列极简打点，按需可展开 7 列宽表
+                            </div>
+                          </div>
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </div>
                 </div>
 
