@@ -85,6 +85,9 @@ export function WorkspaceBanner({
         <h1 className="mt-4 text-[26px] leading-[1.25] font-bold tracking-tight text-[#0F172A] sm:text-[32px]">
           今天想处理哪个项目？
         </h1>
+        <p className="mt-2 text-[13.5px] leading-relaxed text-[#475569]">
+          把零散记录整理成给不同人的交付稿，发前自动查漏纠错
+        </p>
 
         {/* Live floating Command Bar (always opens configuration form on submit) */}
         <div className="flowview-command-shadow mt-6 w-full rounded-2xl bg-white/95 p-3 text-left backdrop-blur-md transition-shadow duration-200 sm:p-3.5">

@@ -9,6 +9,7 @@ import {
   Eye,
   FileText,
   FileType2,
+  History,
   MessageSquareQuote,
   MessageSquareText,
   Plus,
@@ -44,25 +45,34 @@ import {
 import { cn } from "@/lib/utils";
 import { getRoleMeta } from "@/lib/role-meta";
 import { buildOutboundCompanionNote } from "@/lib/sales-collab-kit";
-import type { AudienceRole, Project, ProjectVersion } from "@/types/flowview";
+import type {
+  AudienceRole,
+  ExportHistoryItem,
+  Project,
+  ProjectVersion,
+} from "@/types/flowview";
 
 interface WorkspaceHeaderProps {
   project: Project;
   activeVersion: ProjectVersion;
+  projectExportHistory?: ExportHistoryItem[];
   recentlyUpdatedVersionIds?: string[];
   onSelectVersion: (versionId: string) => void;
   onAddVersion: (version: ProjectVersion) => void;
   onOpenPreview: () => void;
+  onPreviewExportItem?: (item: ExportHistoryItem) => void;
   onRequestExport: (format: "pdf" | "docx" | "wechat") => void;
 }
 
 export function WorkspaceHeader({
   project,
   activeVersion,
+  projectExportHistory = [],
   recentlyUpdatedVersionIds = [],
   onSelectVersion,
   onAddVersion,
   onOpenPreview,
+  onPreviewExportItem,
   onRequestExport,
 }: WorkspaceHeaderProps) {
   const [addOpen, setAddOpen] = useState(false);
@@ -209,8 +219,119 @@ export function WorkspaceHeader({
           </button>
         </div>
 
-        {/* Right: Share Preview + Export */}
+        {/* Right: Outbound History + Share Preview + Export */}
         <div className="flex items-center gap-2">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                title="查看本项目最近导出与复制的外发记录"
+                className="h-8 gap-1.5 rounded-lg border-[#E2E8F0]/90 bg-white/80 px-2.5 text-[12px] font-medium text-[#334155] backdrop-blur-sm hover:bg-white"
+              >
+                <History className="h-3.5 w-3.5 text-[#64748B]" />
+                <span className="hidden sm:inline">外发留痕</span>
+                {projectExportHistory.length > 0 ? (
+                  <span className="font-mono-tabular inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#EFF6FF] px-1 text-[10px] font-bold text-[#2563EB]">
+                    {projectExportHistory.length}
+                  </span>
+                ) : null}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-72">
+              <DropdownMenuLabel className="flex items-center justify-between text-[11px] font-semibold text-[#334155]">
+                <span>本项目外发留痕</span>
+                <span className="font-mono-tabular text-[10px] font-normal text-[#94A3B8]">
+                  共 {projectExportHistory.length} 条
+                </span>
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              {projectExportHistory.length === 0 ? (
+                <div className="px-3 py-4 text-center text-[11.5px] leading-relaxed text-[#64748B]">
+                  本项目尚未导出或复制外发。
+                  <br />
+                  导出后会自动记录，方便回查发过哪一版给谁。
+                </div>
+              ) : (
+                <div className="max-h-[260px] space-y-1 overflow-y-auto p-1">
+                  {projectExportHistory.map((item) => {
+                    const fmtIcon =
+                      item.format === "pdf" ? (
+                        <FileText className="h-3.5 w-3.5 shrink-0 text-[#DC2626]" />
+                      ) : item.format === "docx" ? (
+                        <FileType2 className="h-3.5 w-3.5 shrink-0 text-[#2563EB]" />
+                      ) : (
+                        <MessageSquareText className="h-3.5 w-3.5 shrink-0 text-[#059669]" />
+                      );
+                    const fmtText =
+                      item.format === "pdf"
+                        ? "PDF"
+                        : item.format === "docx"
+                          ? "Word"
+                          : "微信";
+                    return (
+                      <div
+                        key={item.id}
+                        className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-2 text-[11.5px]"
+                      >
+                        <div className="flex items-center justify-between gap-1.5">
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            {fmtIcon}
+                            <span className="truncate font-semibold text-[#0F172A]">
+                              {item.versionName}
+                            </span>
+                          </div>
+                          <span
+                            className={cn(
+                              "shrink-0 rounded-full px-1.5 py-0.2 text-[9.5px] font-semibold",
+                              item.compliancePassed
+                                ? "bg-[#ECFDF5] text-[#047857]"
+                                : "bg-[#FFFBEB] text-[#B45309]"
+                            )}
+                          >
+                            {item.compliancePassed ? "合规" : "带风险"}
+                          </span>
+                        </div>
+                        <div className="mt-1.5 flex items-center justify-between gap-2 text-[10.5px] text-[#64748B]">
+                          <span className="font-mono-tabular">
+                            {fmtText} · {item.exportedAt}
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  await navigator.clipboard.writeText(
+                                    item.snapshotText
+                                  );
+                                  toast.success("已复制外发文本快照");
+                                } catch {
+                                  toast.error("复制失败");
+                                }
+                              }}
+                              className="rounded bg-white px-1.5 py-0.5 font-medium text-[#475569] hover:text-[#2563EB]"
+                            >
+                              复制
+                            </button>
+                            {onPreviewExportItem ? (
+                              <button
+                                type="button"
+                                onClick={() => onPreviewExportItem(item)}
+                                className="rounded bg-[#EFF6FF] px-1.5 py-0.5 font-semibold text-[#2563EB] hover:bg-[#DBEAFE]"
+                              >
+                                快照
+                              </button>
+                            ) : null}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+
           <Button
             variant="outline"
             size="sm"
@@ -299,7 +420,7 @@ export function WorkspaceHeader({
                     复制伴随发送话术
                   </div>
                   <div className="text-[10px] text-[#64748B]">
-                    配 PDF/Word 发对方的防串台留言
+                    配 PDF/Word 发对方的微信留言
                   </div>
                 </div>
               </DropdownMenuItem>

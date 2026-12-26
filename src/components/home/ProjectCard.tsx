@@ -190,12 +190,20 @@ export function ProjectCard({ project, onDelete }: ProjectCardProps) {
             <span className="truncate">{status.text}</span>
           </div>
 
-          <div className="mt-2.5 flex items-center justify-between text-[11px] text-[#64748B]">
-            <span className="inline-flex min-w-0 items-center gap-1 truncate">
-              <Clock className="h-3 w-3 shrink-0 text-[#94A3B8]" />
-              <span className="truncate">{project.deadline || "暂未设定死线"}</span>
-            </span>
-            <span className="tabular-nums-sans ml-2 shrink-0 text-[#94A3B8]">
+          <div className="mt-2.5 flex items-center justify-between gap-2 text-[11px] text-[#64748B]">
+            {project.deadline &&
+            /今天|明天|周一|周二|周三|周四|周五|今晚|本周/.test(project.deadline) ? (
+              <span className="inline-flex min-w-0 items-center gap-1 rounded-full border border-[#FDE68A] bg-[#FFFBEB] px-2 py-0.5 text-[10.5px] font-semibold text-[#B45309]">
+                <Clock className="h-3 w-3 shrink-0 text-[#D97706]" />
+                <span className="truncate">{project.deadline}</span>
+              </span>
+            ) : (
+              <span className="inline-flex min-w-0 items-center gap-1 truncate">
+                <Clock className="h-3 w-3 shrink-0 text-[#94A3B8]" />
+                <span className="truncate">{project.deadline || "暂未设定死线"}</span>
+              </span>
+            )}
+            <span className="tabular-nums-sans shrink-0 text-[#94A3B8]">
               {project.materials.length} 物料
             </span>
           </div>

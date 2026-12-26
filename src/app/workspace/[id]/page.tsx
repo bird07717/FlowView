@@ -11,6 +11,7 @@ import { DeliverableCanvas } from "@/components/workspace/DeliverableCanvas";
 import { ExportConfirmModal } from "@/components/workspace/ExportConfirmModal";
 import { PostExportCompanionModal } from "@/components/workspace/PostExportCompanionModal";
 import { SharePreviewModal } from "@/components/workspace/SharePreviewModal";
+import { HistoryPreviewModal } from "@/components/home/HistoryPreviewModal";
 import { FlowViewAssistant } from "@/components/assistant/FlowViewAssistant";
 import { useFlowViewStore } from "@/store/useFlowViewStore";
 import { useHydrated } from "@/lib/use-hydrated";
@@ -21,6 +22,7 @@ import { buildWechatText, copyVersionToWechat } from "@/lib/export-wechat";
 import type {
   AppliedFixRecord,
   AuditIssue,
+  ExportHistoryItem,
   HiddenOpportunity,
   ProjectVersion,
 } from "@/types/flowview";
@@ -41,6 +43,7 @@ export default function WorkspacePage() {
   const project = useFlowViewStore((s) =>
     s.projects.find((p) => p.id === projectId)
   );
+  const exportHistory = useFlowViewStore((s) => s.exportHistory);
   const setActiveVersion = useFlowViewStore((s) => s.setActiveVersion);
   const addVersion = useFlowViewStore((s) => s.addVersion);
   const updateVersion = useFlowViewStore((s) => s.updateVersion);
@@ -77,6 +80,8 @@ export default function WorkspacePage() {
   const [forcePrintCheckNonce, setForcePrintCheckNonce] = useState(0);
   const [focusedIssueId, setFocusedIssueId] = useState<string | null>(null);
   const [sharePreviewOpen, setSharePreviewOpen] = useState(false);
+  const [previewHistoryItem, setPreviewHistoryItem] =
+    useState<ExportHistoryItem | null>(null);
   const [pendingExportFormat, setPendingExportFormat] = useState<
     "pdf" | "docx" | "wechat" | null
   >(null);
@@ -468,11 +473,16 @@ export default function WorkspacePage() {
     }, 2400);
   };
 
+  const projectExportHistory = exportHistory.filter(
+    (item) => item.projectId === project.id
+  );
+
   return (
     <div className="flowview-ambient-bg flex min-h-screen flex-col">
       <WorkspaceHeader
         project={project}
         activeVersion={activeVersion}
+        projectExportHistory={projectExportHistory}
         recentlyUpdatedVersionIds={recentlyUpdatedVersionIds}
         onSelectVersion={(versionId) => {
           setActiveVersion(project.id, versionId);
@@ -482,6 +492,7 @@ export default function WorkspacePage() {
         }}
         onAddVersion={(version) => addVersion(project.id, version)}
         onOpenPreview={() => setSharePreviewOpen(true)}
+        onPreviewExportItem={(item) => setPreviewHistoryItem(item)}
         onRequestExport={handleRequestExport}
       />
 
@@ -614,6 +625,10 @@ export default function WorkspacePage() {
           setSharePreviewOpen(false);
           handleRequestExport(fmt);
         }}
+      />
+      <HistoryPreviewModal
+        item={previewHistoryItem}
+        onClose={() => setPreviewHistoryItem(null)}
       />
     </div>
   );
