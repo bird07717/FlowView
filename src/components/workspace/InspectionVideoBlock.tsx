@@ -5,7 +5,11 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Eye,
+  EyeOff,
+  FileSpreadsheet,
   Film,
+  MapPin,
   Pause,
   Play,
   Plus,
@@ -105,6 +109,8 @@ export function InspectionVideoBlock({
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [showOsdOverlay, setShowOsdOverlay] = useState(true);
+  const [isDraggingVideo, setIsDraggingVideo] = useState(false);
   const [currentSeconds, setCurrentSeconds] = useState(
     rows[0]?.videoSeconds ?? 0
   );
@@ -190,23 +196,28 @@ export function InspectionVideoBlock({
     setCurrentSeconds(activeRow?.videoSeconds ?? 0);
   };
 
+  const getEffectiveRowSeconds = (index: number): number => {
+    const row = rows[index];
+    if (!row) return 0;
+    if (hasRealVideo && realDuration > 0 && row.videoSeconds > realDuration) {
+      return Math.max(
+        0,
+        Math.min(
+          realDuration - 0.5,
+          ((index + 0.5) / Math.max(1, rows.length)) * realDuration
+        )
+      );
+    }
+    return Math.max(0, row.videoSeconds);
+  };
+
   const jumpToRow = (index: number, autoPlay = false) => {
     const row = rows[index];
     if (!row) return;
     setActiveIndex(index);
 
     if (hasRealVideo && videoRef.current) {
-      const targetSec =
-        realDuration > 0 && row.videoSeconds > realDuration
-          ? Math.max(
-              0,
-              Math.min(
-                realDuration - 0.5,
-                ((index + 0.5) / Math.max(1, rows.length)) * realDuration
-              )
-            )
-          : Math.max(0, row.videoSeconds);
-
+      const targetSec = getEffectiveRowSeconds(index);
       videoRef.current.currentTime = targetSec;
       setCurrentSeconds(targetSec);
       if (autoPlay) {
@@ -448,7 +459,25 @@ export function InspectionVideoBlock({
     </div>
   ) : (
     /* Editable 7-column Generic Video Timecode Index Table */
-    <div className="overflow-x-auto rounded-xl border border-[#E2E8F0]">
+    <div className="overflow-x-auto rounded-xl border border-[#E2E8F0] bg-white">
+      {enableUnderwaterSim && !hasRealVideo ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 text-[11px] text-[#475569]">
+          <span className="inline-flex items-center gap-1.5">
+            <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-[#0284C7]" />
+            <span>
+              <strong>原表补全溯源</strong>：基于《望桐桥巡查影像索引.xlsx》（原表仅填{" "}
+              <code className="rounded bg-[#E0F2FE] px-1 py-0.2 text-[10.5px] font-semibold text-[#0369A1]">
+                望桐桥 | P07
+              </code>
+              ，空缺朝向、文件名与时间码已按现场记录补齐，并增补{" "}
+              <code className="rounded bg-[#ECFDF5] px-1 py-0.2 text-[10.5px] font-semibold text-[#047857]">
+                P08
+              </code>{" "}
+              邻墩对照行）
+            </span>
+          </span>
+        </div>
+      ) : null}
         <table className="w-full min-w-[780px] border-collapse text-left text-[12px]">
           <thead className="bg-[#F8FAFC] text-[#475569]">
             <tr className="border-b border-[#E2E8F0]">
@@ -717,8 +746,26 @@ export function InspectionVideoBlock({
             {hasRealVideo ? (
               <>
                 <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-200">
-                  真实 .mp4 已挂载
+                  本地视频已就绪
                 </span>
+                <button
+                  type="button"
+                  onClick={() => setShowOsdOverlay((prev) => !prev)}
+                  title="开启或隐藏画面左上角点位信息角标（不影响原片播控）"
+                  className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/5 px-2 py-0.5 text-[10.5px] text-slate-200 hover:bg-white/15"
+                >
+                  {showOsdOverlay ? (
+                    <>
+                      <Eye className="h-3 w-3 text-sky-300" />
+                      点位角标
+                    </>
+                  ) : (
+                    <>
+                      <EyeOff className="h-3 w-3 text-slate-400" />
+                      角标已藏
+                    </>
+                  )}
+                </button>
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
@@ -732,7 +779,7 @@ export function InspectionVideoBlock({
                   onClick={handleClearLocalVideo}
                   className="inline-flex items-center gap-1 rounded-md border border-white/15 px-2 py-0.5 text-[10.5px] text-slate-300 hover:bg-white/10"
                 >
-                  切回预览帧
+                  切回演示帧
                 </button>
               </>
             ) : (
@@ -774,9 +821,51 @@ export function InspectionVideoBlock({
           </div>
         ) : null}
 
-        {/* Viewport: REAL <video> when uploaded, else Underwater Sim (CT-26110) or Clean Generic Anchor Card */}
+        {/* Viewport: REAL <video> when uploaded (supports drag & drop + non-blocking OSD), else Underwater Sim or Generic Anchor Card */}
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            setIsDraggingVideo(true);
+          }}
+          onDragLeave={() => setIsDraggingVideo(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setIsDraggingVideo(false);
+            const dropped = e.dataTransfer.files?.[0];
+            if (dropped && dropped.type.startsWith("video/")) {
+              handleSelectVideoFile(dropped);
+            } else if (dropped) {
+              toast.error("请拖入 .mp4 / .webm / .mov 格式的视频文件");
+            }
+          }}
+          className={cn(
+            "relative",
+            isDraggingVideo && "ring-2 ring-sky-400 ring-inset"
+          )}
+        >
+        {isDraggingVideo ? (
+          <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-[#0F172A]/80 text-[13px] font-semibold text-sky-200 backdrop-blur-xs">
+            松开鼠标即可挂载该本地视频进行点位跳秒
+          </div>
+        ) : null}
         {hasRealVideo && localVideoUrl ? (
-          <div className="bg-black">
+          <div className="relative bg-black">
+            {showOsdOverlay ? (
+              <div className="pointer-events-none absolute top-3 left-3 z-10 flex max-w-[85%] flex-wrap items-center gap-1.5 rounded-lg border border-white/15 bg-[#0F172A]/75 px-2.5 py-1 text-[11px] text-slate-100 shadow-md backdrop-blur-xs">
+                <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400" />
+                <span className="font-semibold text-white">
+                  {activeRow.bridgeName} · {activeRow.pierCode}
+                </span>
+                {activeRow.orientation ? (
+                  <span className="text-sky-200">
+                    ({activeRow.orientation})
+                  </span>
+                ) : null}
+                <span className="font-mono-tabular rounded bg-white/10 px-1.5 py-0.2 text-[10px] text-sky-300">
+                  {formatSecondsToTimecode(currentSeconds)}
+                </span>
+              </div>
+            ) : null}
             <video
               ref={videoRef}
               src={localVideoUrl}
@@ -790,7 +879,22 @@ export function InspectionVideoBlock({
                 }
               }}
               onTimeUpdate={(e) => {
-                setCurrentSeconds(e.currentTarget.currentTime);
+                const nowSec = e.currentTarget.currentTime;
+                setCurrentSeconds(nowSec);
+                if (!e.currentTarget.paused && rows.length > 1) {
+                  let matchedIdx = -1;
+                  let bestSec = -1;
+                  for (let i = 0; i < rows.length; i++) {
+                    const effSec = getEffectiveRowSeconds(i);
+                    if (effSec <= nowSec + 0.35 && effSec >= bestSec) {
+                      bestSec = effSec;
+                      matchedIdx = i;
+                    }
+                  }
+                  if (matchedIdx >= 0 && matchedIdx !== safeIndex) {
+                    setActiveIndex(matchedIdx);
+                  }
+                }
               }}
               onPlay={() => setIsPlaying(true)}
               onPause={() => setIsPlaying(false)}
@@ -994,10 +1098,11 @@ export function InspectionVideoBlock({
               上传本地 .mp4 / .webm 原片，点击表格即可精准跳秒
             </button>
             <p className="mt-2 text-[10.5px] text-slate-400">
-              视频仅在本地浏览器内存中读取播放，不上传服务器、不占用 localStorage
+              支持点击上传或直接将视频文件拖入此处（仅在浏览器本地内存播放，不上传服务器）
             </p>
           </div>
         )}
+        </div>
 
         {/* Anchor Timeline Controls */}
         <div className="space-y-2.5 bg-[#0B1222] px-4 py-3 text-slate-200">
@@ -1024,11 +1129,12 @@ export function InspectionVideoBlock({
             </div>
 
             {rows.map((row, idx) => {
+              const effSec = getEffectiveRowSeconds(idx);
               const leftPct = Math.min(
                 98,
                 Math.max(
                   2,
-                  (row.videoSeconds / Math.max(1, totalTimelineSeconds)) * 100
+                  (effSec / Math.max(1, totalTimelineSeconds)) * 100
                 )
               );
               const active = idx === safeIndex;
@@ -1036,7 +1142,7 @@ export function InspectionVideoBlock({
                 <button
                   key={row.id}
                   type="button"
-                  title={`跳至 ${row.pierCode} ${row.orientation} (${row.videoTimecode})`}
+                  title={`跳至 ${row.pierCode} ${row.orientation} (${formatSecondsToTimecode(effSec)})`}
                   onClick={() => jumpToRow(idx, true)}
                   style={{ left: `${leftPct}%` }}
                   className={cn(
@@ -1111,16 +1217,129 @@ export function InspectionVideoBlock({
       </div>
   );
 
+  const spatialAxisElement = (
+    <div className="rounded-xl border border-[#DBEAFE] bg-gradient-to-r from-[#F8FAFC] via-white to-[#EFF6FF]/60 px-3.5 py-2.5">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+        <span className="inline-flex items-center gap-1.5 font-semibold text-[#1E3A8A]">
+          <MapPin className="h-3.5 w-3.5 text-[#2563EB]" />
+          {hasRealVideo
+            ? `点位空间与时间轴导航（已关联本地视频 · 点击任一节点精准跳秒）`
+            : enableUnderwaterSim
+              ? "桥墩空间点位对照轴（点位一对一绑定视频秒数，清晰区分 P07 / P08 邻墩）"
+              : "视频关键点位导航轴（点击节点同步跳转画面）"}
+        </span>
+        <span className="tabular-nums-sans text-[10.5px] text-[#64748B]">
+          当前选中：{activeRow.pierCode}{" "}
+          {activeRow.orientation ? `· ${activeRow.orientation}` : ""} (
+          {formatSecondsToTimecode(getEffectiveRowSeconds(safeIndex))})
+        </span>
+      </div>
+
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+        <span className="shrink-0 rounded bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-medium text-[#64748B]">
+          {enableUnderwaterSim && !hasRealVideo ? "北岸起点" : "起点"}
+        </span>
+
+        {rows.map((row, idx) => {
+          const isSelected = idx === safeIndex;
+          const effSec = getEffectiveRowSeconds(idx);
+          const rawTc = formatSecondsToTimecode(effSec);
+          const shortTc =
+            rawTc.length >= 8 && rawTc.startsWith("00:")
+              ? rawTc.slice(3)
+              : rawTc;
+          const isP08 = row.pierCode.toUpperCase().includes("P08");
+
+          return (
+            <div key={row.id} className="flex shrink-0 items-center gap-1.5">
+              <span
+                aria-hidden="true"
+                className="h-[2px] w-3 bg-[#CBD5E1] sm:w-5"
+              />
+              <button
+                type="button"
+                onClick={() => jumpToRow(idx, true)}
+                className={cn(
+                  "group inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-left transition-all",
+                  isSelected
+                    ? "border-[#2563EB] bg-[#2563EB] text-white shadow-[0_2px_10px_-3px_rgba(37,99,235,0.45)]"
+                    : isP08
+                      ? "border-[#A7F3D0] bg-[#ECFDF5]/70 text-[#065F46] hover:border-[#10B981] hover:bg-[#ECFDF5]"
+                      : "border-[#CBD5E1] bg-white text-[#0F172A] hover:border-[#93C5FD] hover:bg-[#EFF6FF]/60"
+                )}
+              >
+                <span
+                  className={cn(
+                    "h-2 w-2 shrink-0 rounded-full",
+                    isSelected
+                      ? "bg-white"
+                      : row.defectTag === "正常"
+                        ? "bg-[#10B981]"
+                        : row.defectTag === "剥落"
+                          ? "bg-[#F59E0B]"
+                          : "bg-[#EF4444]"
+                  )}
+                />
+                <div className="leading-tight">
+                  <div className="flex items-center gap-1 text-[11.5px] font-bold">
+                    <span className="font-mono-tabular">{row.pierCode}</span>
+                    {!isCompact && row.orientation ? (
+                      <span
+                        className={cn(
+                          "max-w-[84px] truncate text-[10.5px] font-medium",
+                          isSelected ? "text-blue-100" : "text-[#475569]"
+                        )}
+                      >
+                        {row.orientation}
+                      </span>
+                    ) : isCompact ? (
+                      <span
+                        className={cn(
+                          "max-w-[100px] truncate text-[10.5px] font-medium",
+                          isSelected ? "text-blue-100" : "text-[#475569]"
+                        )}
+                      >
+                        {row.summary}
+                      </span>
+                    ) : null}
+                  </div>
+                  <div
+                    className={cn(
+                      "font-mono-tabular text-[10px]",
+                      isSelected ? "text-sky-200" : "text-[#0284C7]"
+                    )}
+                  >
+                    {shortTc}
+                  </div>
+                </div>
+              </button>
+            </div>
+          );
+        })}
+
+        <span
+          aria-hidden="true"
+          className="h-[2px] w-3 shrink-0 bg-[#CBD5E1] sm:w-5"
+        />
+        <span className="shrink-0 rounded bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-medium text-[#64748B]">
+          {enableUnderwaterSim && !hasRealVideo ? "南岸方向" : "终点"}
+        </span>
+      </div>
+    </div>
+  );
+
   return (
     <div className="space-y-3">
       {isCompact ? (
         <>
           {playerElement}
+          {spatialAxisElement}
           {tableElement}
         </>
       ) : (
         <>
           {tableElement}
+          {spatialAxisElement}
           {playerElement}
         </>
       )}
