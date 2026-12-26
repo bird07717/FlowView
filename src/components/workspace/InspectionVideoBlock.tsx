@@ -264,7 +264,7 @@ export function InspectionVideoBlock({
           </div>
           <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/30 bg-amber-500/15 px-2 py-0.5 text-[10px] font-medium text-amber-200">
             <Waves className="h-3 w-3" />
-            示例素材 · 模拟水下巡查画面
+            演示仿真帧 · 接入原片后自动跳秒
           </span>
         </div>
 
@@ -446,6 +446,9 @@ export function InspectionVideoBlock({
             <rect x="16" y="308" width="768" height="28" rx="4" fill="#020617" fillOpacity="0.72" />
             <text x="28" y="326" fill="#E2E8F0" fontSize="12">
               [{activeRow.videoTimecode}] {activeRow.summary}
+            </text>
+            <text x="772" y="326" fill="#94A3B8" fontSize="10" textAnchor="end">
+              SIMULATED FRAME · 仿真演示
             </text>
           </svg>
         </div>

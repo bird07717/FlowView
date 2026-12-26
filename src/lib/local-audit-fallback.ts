@@ -151,7 +151,7 @@ export function runLocalAudit(
             id: makeId("iss-price"),
             severity: "high",
             category: "price_leak",
-            title: "金额或打包报价串台风险",
+            title: "金额或报价信息外泄风险",
             reason: `当前版本启用了报价隔离规则，${block.label}混入了敏感金额或报价措辞。`,
             targetBlockId: block.id,
             matchedText: m[0].trim(),
@@ -718,7 +718,7 @@ export function runLocalAppendParse(
   return {
     summary:
       impactedCount > 0
-        ? `已按受众权限边界生成跨视角分发方案：将联动更新 ${impactedCount}/${project.versions.length} 个视角${totalNewRules > 0 ? `（含新增 ${totalNewRules} 条防串台红线）` : ""}${resolvedGapIds.size > 0 ? `，并自动核销 ${resolvedGapIds.size} 项信息缺口` : ""}。`
+        ? `已按受众权限边界生成跨视角分发方案：将联动更新 ${impactedCount}/${project.versions.length} 个视角${totalNewRules > 0 ? `（含新增 ${totalNewRules} 条发前检查规则）` : ""}${resolvedGapIds.size > 0 ? `，并自动核销 ${resolvedGapIds.size} 项信息缺口` : ""}。`
         : "已完成补充内容解析，当前各视角暂无结构变更，点击确认后将归档至项目原始物料库。",
     newGaps,
     resolvedGapIds: Array.from(resolvedGapIds),

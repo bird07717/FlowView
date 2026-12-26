@@ -9,7 +9,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "FlowView",
   description:
-    "面向多角色 B2B 协作的 AI 多视角交付与防串台工作台：一份杂乱项目物料，安全编排出业主白标、渠道报价与内部推进版。",
+    "面向 B2B 销售与交付团队的 AI 项目工作台：整理零散项目记录，按不同收件人安全出稿、溯源问答与发前纠错。",
 };
 
 export default function RootLayout({

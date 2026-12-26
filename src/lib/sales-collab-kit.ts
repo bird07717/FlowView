@@ -13,7 +13,7 @@ function formatRmb(amount: number): string {
 }
 
 /**
- * 根据当前项目与受众版本实时状态，生成「零串台、贴合角色身份」的伴随发送话术（配 PDF/Word/分享链接发给对方）。
+ * 根据当前项目与受众版本实时状态，生成贴合角色身份的伴随发送话术（配 PDF/Word/分享链接发给对方）。
  */
 export function buildOutboundCompanionNote(
   project: Project,
@@ -49,7 +49,7 @@ export function buildOutboundCompanionNote(
     return {
       recipientBadge: `对外白标 · 发给 ${recipient}`,
       guardrailNote: hasMaskBrand
-        ? "已通过白标防串台校验：零原厂公司名、零产品型号、零报价金额"
+        ? "已通过白标脱敏校验：零原厂公司名、零产品型号、零报价金额"
         : "已按业主审阅边界过滤内部核价信息",
       message: `${recipient}您好，附件是整理好的《${version.docTitle}》${isSample ? "（当前为一页格式核对样例）" : ""}。${hasVideoIndex ? "表内每处墩位记录均已绑定原始录像时间码，方便汇报时按秒回溯核查，且已调整为横向防截断版式方便直接打印。" : "各项核对要点已按最新沟通范围梳理完毕。"}您看下这种归档格式是否符合要求，确认无误后我们按此标准推进。`,
     };
