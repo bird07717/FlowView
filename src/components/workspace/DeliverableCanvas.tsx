@@ -47,6 +47,7 @@ interface DeliverableCanvasProps {
     oppId: string,
     status: HiddenOpportunity["status"]
   ) => void;
+  onConvertOpportunity?: (oppId: string) => string | null;
   onOpenMaterials?: () => void;
 }
 
@@ -64,6 +65,7 @@ export function DeliverableCanvas({
   onPatchVersion,
   onSelectIssue,
   onUpdateOpportunity,
+  onConvertOpportunity,
   onOpenMaterials,
 }: DeliverableCanvasProps) {
   const [printCheckMode, setPrintCheckMode] = useState(false);
@@ -456,11 +458,14 @@ export function DeliverableCanvas({
                   >
                     {renderBlockAccent("internalDealBoard")}
                     <InternalDealBlock
+                      project={project}
+                      version={version}
                       board={version.internalDealBoard}
                       onChangeBoard={(internalDealBoard) =>
                         onPatchVersion({ internalDealBoard })
                       }
                       onUpdateOpportunity={onUpdateOpportunity}
+                      onConvertOpportunity={onConvertOpportunity}
                     />
                   </div>
                 ) : null}

@@ -13,6 +13,7 @@ import type {
   ChatMessage,
 } from "@/types/flowview";
 import { SEED_EXPORT_HISTORY, SEED_PROJECTS } from "@/data/seed-projects";
+import { buildProjectFromOpportunity } from "@/lib/sales-collab-kit";
 
 function cloneData<T>(data: T): T {
   return JSON.parse(JSON.stringify(data)) as T;
@@ -51,6 +52,11 @@ interface FlowViewState {
     oppId: string,
     status: HiddenOpportunity["status"]
   ) => void;
+  convertOpportunityToProject: (
+    projectId: string,
+    versionId: string,
+    oppId: string
+  ) => string | null;
   addChatMessage: (projectId: string, msg: ChatMessage) => void;
   addExportHistory: (item: ExportHistoryItem) => void;
   deleteExportHistory: (id: string) => void;
@@ -296,6 +302,65 @@ export const useFlowViewStore = create<FlowViewState>()(
             }
           ),
         })),
+
+      convertOpportunityToProject: (projectId, versionId, oppId) => {
+        let createdOrExistingId: string | null = null;
+        set((state) => {
+          const parent = state.projects.find((p) => p.id === projectId);
+          const version = parent?.versions.find((v) => v.id === versionId);
+          const opp = version?.internalDealBoard?.hiddenOpportunities.find(
+            (o) => o.id === oppId
+          );
+          if (!parent || !version || !opp) return state;
+
+          // Idempotent: reuse existing project if already created
+          if (
+            opp.convertedProjectId &&
+            state.projects.some((p) => p.id === opp.convertedProjectId)
+          ) {
+            createdOrExistingId = opp.convertedProjectId;
+            return state;
+          }
+
+          const existingIds = new Set(state.projects.map((p) => p.id));
+          const newProject = buildProjectFromOpportunity(
+            parent,
+            opp,
+            existingIds
+          );
+          createdOrExistingId = newProject.id;
+
+          const updatedProjects = updateProjectVersion(
+            state.projects,
+            projectId,
+            versionId,
+            (v) => {
+              if (!v.internalDealBoard) return v;
+              return {
+                ...v,
+                internalDealBoard: {
+                  ...v.internalDealBoard,
+                  hiddenOpportunities:
+                    v.internalDealBoard.hiddenOpportunities.map((item) =>
+                      item.id === oppId
+                        ? {
+                            ...item,
+                            status: "converted",
+                            convertedProjectId: newProject.id,
+                          }
+                        : item
+                    ),
+                },
+              };
+            }
+          );
+
+          return {
+            projects: [newProject, ...updatedProjects],
+          };
+        });
+        return createdOrExistingId;
+      },
 
       addChatMessage: (projectId, msg) =>
         set((state) => ({

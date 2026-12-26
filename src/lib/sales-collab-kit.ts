@@ -1,4 +1,9 @@
-import type { Project, ProjectGap, ProjectVersion } from "@/types/flowview";
+import type {
+  HiddenOpportunity,
+  Project,
+  ProjectGap,
+  ProjectVersion,
+} from "@/types/flowview";
 
 function extractRecipientTitle(versionName: string, role: ProjectVersion["role"]): string {
   const afterDot = versionName.split("·")[1]?.trim();
@@ -151,5 +156,201 @@ export function buildGapFollowUpDraft(
     targetLabel: "发送核实确认",
     targetTone: "external_confirm",
     draft: `您好，关于【${project.name}】跟您补充确认一下：${gap.text}。为保证方案准确严谨，该项我们暂作留白处理，待您确认具体参数后第一时间更新补齐。`,
+  };
+}
+
+/**
+ * 生成可直接粘贴回填至老 CRM 系统跟进记录栏的《商机纠偏与推进摘要》。
+ */
+export function buildCrmUpdateSummary(
+  project: Project,
+  version: ProjectVersion
+): string {
+  const board = version.internalDealBoard;
+  const d = new Date();
+  const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+  const lines: string[] = [
+    `【CRM 项目卡更新摘要 · ${project.code}】`,
+    `更新日期：${dateStr}`,
+    `项目名称：${project.name}`,
+  ];
+
+  if (board) {
+    lines.push(`原 CRM 口径：${board.originalBaseline}`);
+    lines.push(`建议纠偏为：${board.revisedPlan}`);
+    lines.push(`核价/依据：${board.pricingAskNote}`);
+
+    const convertedOpps = board.hiddenOpportunities.filter(
+      (o) => o.status === "converted"
+    );
+    const pendingOpps = board.hiddenOpportunities.filter(
+      (o) => o.status === "pending"
+    );
+
+    if (convertedOpps.length > 0) {
+      lines.push("已拆立独立新商机：");
+      for (const opp of convertedOpps) {
+        lines.push(
+          `  • ${opp.title}（预估：${opp.estimatedValue}${opp.convertedProjectId ? ` · 编号 ${opp.convertedProjectId.toUpperCase()}` : ""}）`
+        );
+      }
+    }
+    if (pendingOpps.length > 0) {
+      lines.push("待评估潜在商机：");
+      for (const opp of pendingOpps) {
+        lines.push(`  • ${opp.title}（预估：${opp.estimatedValue}）`);
+      }
+    }
+  }
+
+  const openGaps = project.gaps.filter((g) => !g.resolved);
+  if (openGaps.length > 0) {
+    lines.push("下一步待确认事项：");
+    for (const g of openGaps.slice(0, 4)) {
+      lines.push(`  - ${g.text}`);
+    }
+  }
+
+  return lines.join("\n");
+}
+
+/**
+ * 将「内部核价/商机拆分」捕获的隐藏商机拆立为首页真实的独立跟进项目。
+ */
+export function buildProjectFromOpportunity(
+  parentProject: Project,
+  opp: HiddenOpportunity,
+  existingIds: Set<string>
+): Project {
+  const baseCode = `${parentProject.code}-B`;
+  let suffixIdx = 0;
+  let candidateId = baseCode.toLowerCase();
+  let candidateCode = baseCode;
+  while (existingIds.has(candidateId)) {
+    suffixIdx += 1;
+    const letter = String.fromCharCode(66 + suffixIdx); // C, D, E...
+    candidateCode = `${parentProject.code}-${letter}`;
+    candidateId = candidateCode.toLowerCase();
+  }
+
+  const d = new Date();
+  const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+
+  const isEquipmentPurchase = /S2|购机|自购|第二台|设备/.test(opp.title);
+
+  return {
+    id: candidateId,
+    code: candidateCode,
+    name: opp.title,
+    sceneTag: isEquipmentPurchase ? "衍生商机 · 设备" : "衍生商机 · 跟进",
+    deadline: "本周内完成首轮核价与推进",
+    updatedAt: stamp,
+    activeVersionId: `ver-${candidateId}-partner`,
+    statusHighlight: {
+      tone: "info",
+      text: `源自 ${parentProject.code} 拆分 · 待补齐推进`,
+    },
+    materials: [
+      {
+        id: `mat-${candidateId}-origin`,
+        type: "crm_card",
+        title: `衍生商机来源 · 拆自 ${parentProject.code}`,
+        timestamp: stamp,
+        content: `来源项目：${parentProject.code} ${parentProject.name}\n商机标题：${opp.title}\n预估价值：${opp.estimatedValue}\n原始依据：${opp.evidence}\n\n注：已从原项目内部推进版一键拆立为独立跟进项目，建议补充客户明确配置与交期后发出正式报价。`,
+      },
+    ],
+    gaps: [
+      {
+        id: `gap-${candidateId}-1`,
+        text: "确认本衍生商机的最终客户抬头、选配清单与期望交付时间",
+        sourceRef: `拆立自 ${parentProject.code} · 商机卡片`,
+        resolved: false,
+      },
+    ],
+    versions: [
+      {
+        id: `ver-${candidateId}-partner`,
+        name: "对外方案/报价版",
+        role: "partner",
+        tags: ["衍生商机", "待补配置"],
+        notes: `围绕「${opp.title}」生成的独立报价/方案视角；未确认的选配附件先保持留空挂起。`,
+        docHeaderBrand: "沧汀水下科技 · 商务合作部",
+        docTitle: `${opp.title} · 初步方案与报价单`,
+        docSubtitle: `衍生商机编号 ${candidateCode}（拆自 ${parentProject.code}）`,
+        introText: `结合前期项目（${parentProject.name}）沟通线索，现将本项需求独立立项跟进。以下为初步配置与预估参考，选配细节待双方确认后正式锁定。`,
+        sections: [
+          {
+            id: `sec-${candidateId}-1`,
+            heading: "一、立项背景与原始依据",
+            body: `1. 需求依据：${opp.evidence}\n2. 预估规模：${opp.estimatedValue}\n3. 产品边界：标准包仅含主机、控制端、照明及可见光相机；声呐/定位信标/定制工具须按需选配并由研发评估。`,
+          },
+        ],
+        quoteItems: isEquipmentPurchase
+          ? [
+              {
+                id: `q-${candidateId}-std`,
+                name: "汐眼 S2 标准包（参考）",
+                spec: "主机 + 地面控制端 + 水下照明 + 高清可见光相机",
+                qty: 1,
+                unitPrice: 168000,
+              },
+              {
+                id: `q-${candidateId}-opt`,
+                name: "选配附件（待确认）",
+                spec: "需客户确认实际工况后再行补入",
+                qty: 1,
+                unitPrice: null,
+                pendingNote: "⏳ 待确认具体选配需求后补入",
+              },
+            ]
+          : undefined,
+        footerNote: `衍生商机 ${candidateCode} · 预估范围：${opp.estimatedValue}`,
+        printOrientation: "portrait",
+        rules: [
+          {
+            id: `rule-${candidateId}-pending`,
+            label: "待定项显式挂起提醒",
+            type: "custom_semantic",
+            enabled: true,
+            description: "在客户确认具体选配与交期前，不得虚构配件型号与承诺排期。",
+            sourceRef: `拆立自 ${parentProject.code}`,
+          },
+        ],
+        issues: [],
+      },
+      {
+        id: `ver-${candidateId}-internal`,
+        name: "内部推进版 · 内部",
+        role: "internal",
+        tags: ["内部可见", "核价跟进"],
+        notes: "内部跟踪本衍生商机的预算确认、负责人与排期风险。",
+        docHeaderBrand: "沧汀水下科技 · 内部商机协同单",
+        docTitle: `${candidateCode} · 内部跟进与推进要点`,
+        docSubtitle: `源自母项目 ${parentProject.code} 拆分`,
+        introText: `本商机已从「${parentProject.name}」拆分独立管理，避免与原项目金额混记导致预测失真。`,
+        sections: [
+          {
+            id: `sec-${candidateId}-int-1`,
+            heading: "一、近期推进动作",
+            body: `1. 对齐买方/代理商采购节奏与预算归属。\n2. 涉及定制接口或选配夹具时提前拉研发评估排期。`,
+          },
+        ],
+        footerNote: `内部编号：${candidateCode}-INT · 来源：${parentProject.code}`,
+        printOrientation: "portrait",
+        rules: [],
+        issues: [],
+      },
+    ],
+    chatHistory: [
+      {
+        id: `msg-${candidateId}-welcome`,
+        role: "assistant",
+        intent: "query",
+        engine: "local_fallback",
+        content: `已从「${parentProject.name}」（${parentProject.code}）拆立独立商机「${opp.title}」，预估规模：${opp.estimatedValue}。您可以继续在这里补充最新沟通记录或完善报价单。`,
+        timestamp: `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`,
+      },
+    ],
   };
 }

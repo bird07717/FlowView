@@ -1,13 +1,29 @@
 "use client";
 
-import { CheckCircle2, Lightbulb, Sparkles } from "lucide-react";
+import { useState } from "react";
+import Link from "next/link";
+import {
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  ClipboardCopy,
+  Lightbulb,
+  Sparkles,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { AutoResizeTextarea } from "@/components/workspace/AutoResizeTextarea";
+import { buildCrmUpdateSummary } from "@/lib/sales-collab-kit";
 import { cn } from "@/lib/utils";
-import type { HiddenOpportunity, ProjectVersion } from "@/types/flowview";
+import type {
+  HiddenOpportunity,
+  Project,
+  ProjectVersion,
+} from "@/types/flowview";
 
 interface InternalDealBlockProps {
+  project?: Project;
+  version?: ProjectVersion;
   board: NonNullable<ProjectVersion["internalDealBoard"]>;
   readOnly?: boolean;
   onChangeBoard?: (
@@ -17,23 +33,61 @@ interface InternalDealBlockProps {
     oppId: string,
     status: HiddenOpportunity["status"]
   ) => void;
+  onConvertOpportunity?: (oppId: string) => string | null;
 }
 
 export function InternalDealBlock({
+  project,
+  version,
   board,
   readOnly = false,
   onChangeBoard,
   onUpdateOpportunity,
+  onConvertOpportunity,
 }: InternalDealBlockProps) {
+  const [copiedCrm, setCopiedCrm] = useState(false);
+
+  const handleCopyCrmSummary = async () => {
+    if (!project || !version) return;
+    const summary = buildCrmUpdateSummary(project, version);
+    try {
+      await navigator.clipboard.writeText(summary);
+      setCopiedCrm(true);
+      toast.success("已复制《CRM 项目卡更新摘要》，可直接粘贴回填老系统");
+      window.setTimeout(() => setCopiedCrm(false), 1800);
+    } catch {
+      toast.error("复制失败，请检查剪贴板权限");
+    }
+  };
+
   return (
     <div className="space-y-4 rounded-xl border border-[#DDD6FE] bg-[#F5F3FF]/70 p-4 sm:p-5">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="text-[13px] font-semibold text-[#5B21B6]">
-          内部核价 Diff 对比面板
-        </h3>
-        <span className="rounded-full bg-[#EDE9FE] px-2 py-0.5 text-[10px] font-semibold text-[#6D28D9]">
-          仅限内部可见
-        </span>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <h3 className="text-[13px] font-semibold text-[#5B21B6]">
+            内部核价 Diff 对比面板
+          </h3>
+          <span className="rounded-full bg-[#EDE9FE] px-2 py-0.5 text-[10px] font-semibold text-[#6D28D9]">
+            仅限内部可见
+          </span>
+        </div>
+
+        {!readOnly && project && version ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            onClick={() => void handleCopyCrmSummary()}
+            className="h-7 gap-1 border-[#C4B5FD] bg-white px-2.5 text-[11px] font-semibold text-[#5B21B6] hover:bg-[#EDE9FE]"
+          >
+            {copiedCrm ? (
+              <Check className="h-3 w-3 text-[#059669]" />
+            ) : (
+              <ClipboardCopy className="h-3 w-3" />
+            )}
+            {copiedCrm ? "已复制摘要" : "复制 CRM 更新摘要"}
+          </Button>
+        ) : null}
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -115,20 +169,35 @@ export function InternalDealBlock({
                 </div>
 
                 {!readOnly ? (
-                  <div className="flex shrink-0 items-center gap-1.5">
+                  <div className="flex shrink-0 flex-wrap items-center gap-1.5">
                     {opp.status === "converted" ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] px-2.5 py-1 text-[11px] font-semibold text-[#059669]">
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        已拆立独立商机
-                      </span>
+                      <>
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] px-2.5 py-1 text-[11px] font-semibold text-[#059669]">
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          已拆立独立商机
+                        </span>
+                        {opp.convertedProjectId ? (
+                          <Link
+                            href={`/workspace/${opp.convertedProjectId}`}
+                            className="inline-flex items-center gap-1 rounded-full border border-[#A7F3D0] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#047857] transition-colors hover:bg-[#059669] hover:text-white"
+                          >
+                            前往新商机工作台
+                            <ArrowRight className="h-3 w-3" />
+                          </Link>
+                        ) : null}
+                      </>
                     ) : (
                       <>
                         <Button
                           type="button"
                           size="xs"
                           onClick={() => {
-                            onUpdateOpportunity?.(opp.id, "converted");
-                            toast.success("已确认为独立设备商机 CT-26110-B");
+                            if (onConvertOpportunity) {
+                              onConvertOpportunity(opp.id);
+                            } else {
+                              onUpdateOpportunity?.(opp.id, "converted");
+                              toast.success("已确认为独立商机");
+                            }
                           }}
                           className="gap-1 bg-[#7C3AED] text-white hover:bg-[#6D28D9]"
                         >

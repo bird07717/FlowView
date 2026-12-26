@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -35,6 +35,7 @@ function exportTimeLabel(): string {
 export default function WorkspacePage() {
   const hydrated = useHydrated();
   const params = useParams<{ id: string }>();
+  const router = useRouter();
   const projectId = params?.id;
 
   const project = useFlowViewStore((s) =>
@@ -52,6 +53,9 @@ export default function WorkspacePage() {
   const addExportHistory = useFlowViewStore((s) => s.addExportHistory);
   const updateOpportunityStatus = useFlowViewStore(
     (s) => s.updateOpportunityStatus
+  );
+  const convertOpportunityToProject = useFlowViewStore(
+    (s) => s.convertOpportunityToProject
   );
 
   const [assistantTab, setAssistantTab] = useState("audit");
@@ -436,6 +440,23 @@ export default function WorkspacePage() {
     updateOpportunityStatus(project.id, activeVersion.id, oppId, status);
   };
 
+  const handleConvertOpportunity = (oppId: string): string | null => {
+    const newId = convertOpportunityToProject(
+      project.id,
+      activeVersion.id,
+      oppId
+    );
+    if (newId) {
+      toast.success(`已拆立独立商机「${newId.toUpperCase()}」并加入首页`, {
+        action: {
+          label: "立即进入",
+          onClick: () => router.push(`/workspace/${newId}`),
+        },
+      });
+    }
+    return newId;
+  };
+
   const handleSelectIssueFromCanvas = (issue: AuditIssue) => {
     setAssistantTab("audit");
     setFocusedIssueId(issue.id);
@@ -486,6 +507,7 @@ export default function WorkspacePage() {
             onPatchVersion={handlePatchVersion}
             onSelectIssue={handleSelectIssueFromCanvas}
             onUpdateOpportunity={handleUpdateOpportunity}
+            onConvertOpportunity={handleConvertOpportunity}
             onOpenMaterials={() => openMaterialsWithRef()}
           />
         </section>
