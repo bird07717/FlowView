@@ -190,65 +190,92 @@
 }
 
 /* =====================================================================
-   Pearl Liquid Glass（浅色珍珠液态玻璃）体系
+   Pearl Liquid Glass（浅色珍珠液态玻璃）体系 · 强化通透折射版
    全程使用 HEX / RGBA，兼容 modern-screenshot / jsPDF 导出
    ===================================================================== */
 
-/* 统一浅珍珠蓝靛环境光底衬：让全站毛玻璃组件可自然折射出柔和光感 */
+/* 统一浅珍珠蓝靛环境光底衬：fixed 极光底纹让滚动时上层玻璃产生真实流动折射感 */
 .flowview-ambient-bg {
-  background-color: #F8FAFC;
+  background-color: #EEF3FE;
   background-image:
-    radial-gradient(64rem 34rem at 82% -8%, rgba(191, 219, 254, 0.34), transparent 62%),
-    radial-gradient(50rem 28rem at 12% 102%, rgba(224, 231, 255, 0.38), transparent 60%),
-    radial-gradient(36rem 24rem at 52% 28%, rgba(240, 249, 255, 0.45), transparent 65%);
+    radial-gradient(54rem 34rem at 86% 4%, rgba(147, 197, 253, 0.52), transparent 62%),
+    radial-gradient(48rem 32rem at 8% 92%, rgba(196, 181, 253, 0.44), transparent 60%),
+    radial-gradient(40rem 26rem at 45% 24%, rgba(186, 230, 253, 0.40), transparent 65%);
+  background-attachment: fixed;
 }
 
 /* 浅磨砂液态玻璃面板（FlowView 助手容器等） */
 .flowview-glass-panel {
-  background: rgba(255, 255, 255, 0.78);
-  backdrop-filter: blur(18px) saturate(175%);
-  -webkit-backdrop-filter: blur(18px) saturate(175%);
-  border: 1px solid rgba(255, 255, 255, 0.82);
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.66) 0%,
+    rgba(241, 247, 255, 0.54) 55%,
+    rgba(238, 242, 255, 0.62) 100%
+  );
+  backdrop-filter: blur(24px) saturate(200%);
+  -webkit-backdrop-filter: blur(24px) saturate(200%);
+  border: 1px solid rgba(255, 255, 255, 0.92);
   box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.92),
-    inset 0 -1px 0 rgba(226, 232, 240, 0.45),
-    0 12px 32px -16px rgba(37, 99, 235, 0.14),
-    0 2px 8px -2px rgba(15, 23, 42, 0.05);
+    0 0 0 1px rgba(147, 197, 253, 0.32),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.98),
+    inset 0 -1px 2px rgba(99, 102, 241, 0.08),
+    0 20px 42px -18px rgba(37, 99, 235, 0.22),
+    0 4px 12px -4px rgba(15, 23, 42, 0.06);
 }
 
 /* 吸顶液态玻璃顶栏 */
 .flowview-glass-header {
-  background: rgba(255, 255, 255, 0.74);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  border-bottom: 1px solid rgba(226, 232, 240, 0.78);
+  background: rgba(255, 255, 255, 0.56);
+  backdrop-filter: blur(24px) saturate(200%);
+  -webkit-backdrop-filter: blur(24px) saturate(200%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.85);
   box-shadow:
-    inset 0 -1px 0 rgba(255, 255, 255, 0.7),
-    0 4px 18px -12px rgba(15, 23, 42, 0.08);
+    0 1px 0 rgba(147, 197, 253, 0.28),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.72),
+    0 8px 24px -14px rgba(37, 99, 235, 0.20);
 }
 
-/* 液态玻璃分段轨道（Tabs / Segmented Control 背景槽） */
+/* 液态玻璃冰蓝凹槽轨道（Tabs / Segmented Control 背景槽） */
 .flowview-glass-track {
-  background: rgba(226, 232, 240, 0.52);
-  backdrop-filter: blur(12px) saturate(160%);
-  -webkit-backdrop-filter: blur(12px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.72);
+  background: linear-gradient(
+    135deg,
+    rgba(219, 234, 254, 0.68) 0%,
+    rgba(224, 231, 255, 0.62) 52%,
+    rgba(226, 232, 240, 0.56) 100%
+  );
+  backdrop-filter: blur(16px) saturate(180%);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.85);
   box-shadow:
-    inset 0 1px 2px rgba(15, 23, 42, 0.06),
-    inset 0 -1px 1px rgba(255, 255, 255, 0.65);
+    0 0 0 1px rgba(147, 197, 253, 0.25),
+    inset 0 1.5px 3px rgba(30, 58, 138, 0.09),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.78);
 }
 
-/* 浮动水晶玻璃滑块（浅色亮透 + 顶部 1px 镜面高光） */
+/* 鼠标悬停预跟随幽灵玻璃光斑 */
+.flowview-glass-hover-pill {
+  background: rgba(255, 255, 255, 0.48);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+/* 浮动水晶玻璃透镜滑块（高光渐变 + 冰蓝折射边与投影） */
 .flowview-glass-thumb {
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(14px) saturate(180%);
-  -webkit-backdrop-filter: blur(14px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.95);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.98) 0%,
+    rgba(240, 247, 255, 0.88) 62%,
+    rgba(219, 234, 254, 0.82) 100%
+  );
+  backdrop-filter: blur(14px) saturate(190%);
+  -webkit-backdrop-filter: blur(14px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 1);
   box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 1),
-    inset 0 -1px 1.5px rgba(15, 23, 42, 0.04),
-    0 4px 12px -4px rgba(37, 99, 235, 0.18),
-    0 1px 3px rgba(15, 23, 42, 0.06);
+    inset 0 1.5px 1px rgba(255, 255, 255, 1),
+    inset 0 -1.5px 2px rgba(37, 99, 235, 0.12),
+    0 0 0 1px rgba(99, 102, 241, 0.18),
+    0 8px 20px -6px rgba(37, 99, 235, 0.30),
+    0 2px 5px rgba(15, 23, 42, 0.08);
 }
 
 /* 深海蓝靛液态玻璃强调滑块（主视图切换：编辑文稿 / 对比全部版本） */
@@ -258,38 +285,60 @@
     rgba(37, 99, 235, 0.96) 0%,
     rgba(79, 70, 229, 0.96) 100%
   );
-  border: 1px solid rgba(255, 255, 255, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.35);
   box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.45),
-    inset 0 -1px 2px rgba(30, 58, 138, 0.28),
-    0 6px 16px -6px rgba(37, 99, 235, 0.45),
-    0 1px 2px rgba(15, 23, 42, 0.08);
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.52),
+    inset 0 -1.5px 2px rgba(30, 58, 138, 0.32),
+    0 8px 20px -6px rgba(37, 99, 235, 0.50),
+    0 1px 3px rgba(15, 23, 42, 0.10);
+}
+
+/* 显式原生 CSS 物理弹性过渡（带轻回弹，确保 100% 触发） */
+.flowview-glass-slider-indicator.is-ready {
+  transition:
+    transform 420ms cubic-bezier(0.34, 1.38, 0.64, 1),
+    width 420ms cubic-bezier(0.34, 1.38, 0.64, 1),
+    opacity 180ms ease;
+}
+
+.flowview-glass-hover-indicator {
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 160ms ease;
 }
 
 /* 首页轻透磨砂玻璃卡片增强 */
 .flowview-glass-card {
-  background: rgba(255, 255, 255, 0.86);
-  backdrop-filter: blur(12px) saturate(150%);
-  -webkit-backdrop-filter: blur(12px) saturate(150%);
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.92);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.95),
-    0 1px 2px rgba(15, 23, 42, 0.035);
+    0 0 0 1px rgba(147, 197, 253, 0.25),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.98),
+    0 10px 26px -14px rgba(37, 99, 235, 0.16),
+    0 2px 6px rgba(15, 23, 42, 0.04);
+}
+
+.flowview-glass-card:hover {
+  background: rgba(255, 255, 255, 0.90);
 }
 
 /* Tab 面板轻切换淡入微上浮 */
 @keyframes flowview-tab-enter {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(6px) scale(0.992);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 
 .flowview-tab-enter {
-  animation: flowview-tab-enter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: flowview-tab-enter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* 减弱动效无障碍适配 */
@@ -297,7 +346,8 @@
   .flowview-tab-enter {
     animation: none;
   }
-  .flowview-glass-slider-indicator {
+  .flowview-glass-slider-indicator.is-ready,
+  .flowview-glass-hover-indicator {
     transition: none !important;
   }
 }

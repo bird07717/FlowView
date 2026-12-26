@@ -91,9 +91,9 @@ export function ExportHistorySidebar({
   };
 
   return (
-    <aside className="flex h-full w-full shrink-0 flex-col overflow-hidden border-r border-[#E2E8F0]/80 bg-white/72 backdrop-blur-xl lg:w-[280px]">
-      {/* Brand header — clean frosted surface */}
-      <div className="flex items-center gap-2.5 border-b border-[#E2E8F0]/75 bg-white/60 px-4 py-3.5">
+    <aside className="flex h-full w-full shrink-0 flex-col overflow-hidden border-r border-white/80 bg-white/55 shadow-[1px_0_0_rgba(147,197,253,0.28)] backdrop-blur-2xl lg:w-[280px]">
+      {/* Brand header — translucent frosted surface */}
+      <div className="flex items-center gap-2.5 border-b border-white/75 bg-white/40 px-4 py-3.5">
         <FlowViewLogo size="md" />
         <div className="min-w-0 leading-tight">
           <div className="text-[15.5px] font-bold tracking-tight text-[#0F172A]">
@@ -270,7 +270,7 @@ export function ExportHistorySidebar({
       </div>
 
       {/* Seamless lightweight frosted footer utility bar */}
-      <div className="flex items-center justify-between gap-1 border-t border-[#E2E8F0]/75 bg-white/55 px-2.5 py-2">
+      <div className="flex items-center justify-between gap-1 border-t border-white/75 bg-white/40 px-2.5 py-2">
         <button
           type="button"
           onClick={onOpenApiSettings}

@@ -251,7 +251,7 @@ export function FlowViewAssistant({
   return (
     <div className="flowview-glass-panel sticky top-[68px] flex h-[calc(100vh-88px)] min-h-[560px] flex-col overflow-hidden rounded-2xl">
       {/* Clean Frosted Single-Row Header */}
-      <div className="flex items-center justify-between gap-2 border-b border-[#E2E8F0]/75 bg-white/55 px-4 py-3">
+      <div className="flex items-center justify-between gap-2 border-b border-white/75 bg-white/40 px-4 py-3">
         <div className="flex items-center gap-1.5">
           <Sparkles className="h-4 w-4 text-[#2563EB]" />
           <h2 className="text-[14px] font-semibold text-[#0F172A]">
@@ -333,7 +333,7 @@ export function FlowViewAssistant({
           </div>
 
           {/* Chat Input Bar lives exclusively inside AI 对话 Tab */}
-          <div className="shrink-0 border-t border-[#E2E8F0]/75 bg-white/60 p-3 backdrop-blur-md">
+          <div className="shrink-0 border-t border-white/75 bg-white/45 p-3 backdrop-blur-md">
             <div className="mb-2 flex flex-wrap gap-1.5">
               <button
                 type="button"
