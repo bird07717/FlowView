@@ -228,6 +228,8 @@ export default function HomePage() {
           <div className="mx-auto max-w-6xl space-y-6">
             <WorkspaceBanner
               featuredProjectId={featuredProject?.id}
+              projects={projects}
+              stickyNotes={stickyNotes}
               resetNonce={bannerResetNonce}
               onStartPrompt={openPromptCreate}
               onOpenAllProjects={() => setDrawerOpen(true)}

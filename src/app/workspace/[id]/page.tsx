@@ -82,6 +82,10 @@ export default function WorkspacePage() {
     nonce: number;
     text: string;
   } | null>(null);
+  const [externalChatTrigger, setExternalChatTrigger] = useState<{
+    nonce: number;
+    prompt: string;
+  } | null>(null);
   const [highlightedBlockId, setHighlightedBlockId] = useState<string | null>(
     null
   );
@@ -211,8 +215,22 @@ export default function WorkspacePage() {
     const printCheckParam = sp.get("printCheck");
     const previewParam = sp.get("preview");
     const appendNoteParam = sp.get("appendNote");
+    const openAppendParam = sp.get("openAppend");
+    const aiPromptParam = sp.get("aiPrompt");
+    const openChatParam = sp.get("openChat");
 
-    if (!vParam && !locateParam && !printCheckParam && !previewParam && !appendNoteParam) return;
+    if (
+      !vParam &&
+      !locateParam &&
+      !printCheckParam &&
+      !previewParam &&
+      !appendNoteParam &&
+      !openAppendParam &&
+      !aiPromptParam &&
+      !openChatParam
+    ) {
+      return;
+    }
     urlHandledRef.current = true;
 
     if (vParam && project.versions.some((v) => v.id === vParam)) {
@@ -230,7 +248,22 @@ export default function WorkspacePage() {
         nonce: Date.now(),
         text: appendNoteParam.trim(),
       });
-      toast.info("已带入首页随手记便签，点击「生成跨视角分发路线图」即可同步更新");
+      toast.info("已带入补充内容，点击「生成跨视角分发路线图」即可同步更新");
+    } else if (openAppendParam === "1") {
+      setAssistantTab("materials");
+      setExternalAppendTrigger({
+        nonce: Date.now(),
+        text: "",
+      });
+    } else if (aiPromptParam && aiPromptParam.trim()) {
+      setAssistantTab("chat");
+      setExternalChatTrigger({
+        nonce: Date.now(),
+        prompt: aiPromptParam.trim(),
+      });
+      toast.info("已从首页带入改稿指令，AI 助手正在执行处理");
+    } else if (openChatParam === "1") {
+      setAssistantTab("chat");
     }
     if (locateParam) {
       window.setTimeout(() => {
@@ -245,8 +278,16 @@ export default function WorkspacePage() {
       toast.info("已自动展开 A4 打印边界检查");
     }
 
-    if (locateParam || printCheckParam || appendNoteParam) {
-      const cleanUrl = window.location.pathname + (previewParam === "1" ? "?preview=1" : "");
+    if (
+      locateParam ||
+      printCheckParam ||
+      appendNoteParam ||
+      openAppendParam ||
+      aiPromptParam ||
+      openChatParam
+    ) {
+      const cleanUrl =
+        window.location.pathname + (previewParam === "1" ? "?preview=1" : "");
       window.history.replaceState({}, "", cleanUrl);
     }
   }, [hydrated, project, setActiveVersion, locateBlock]);
@@ -709,6 +750,7 @@ export default function WorkspacePage() {
             }}
             externalSourceTrigger={externalSourceTrigger}
             externalAppendTrigger={externalAppendTrigger}
+            externalChatTrigger={externalChatTrigger}
           />
         </aside>
       </main>

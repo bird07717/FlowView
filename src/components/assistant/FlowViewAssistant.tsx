@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Send, Shield, Sparkles, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -55,6 +55,7 @@ interface FlowViewAssistantProps {
   onSelectVersion?: (versionId: string) => void;
   externalSourceTrigger?: { nonce: number; ref?: string } | null;
   externalAppendTrigger?: { nonce: number; text: string } | null;
+  externalChatTrigger?: { nonce: number; prompt: string } | null;
 }
 
 function nowTime(): string {
@@ -134,6 +135,7 @@ export function FlowViewAssistant({
   onSelectVersion,
   externalSourceTrigger,
   externalAppendTrigger,
+  externalChatTrigger,
 }: FlowViewAssistantProps) {
   const [engine, setEngine] = useState<"deepseek" | "local_fallback" | null>(
     null
@@ -147,6 +149,8 @@ export function FlowViewAssistant({
   const [highlightRef, setHighlightRef] = useState<string | null>(null);
   const [appendOpen, setAppendOpen] = useState(false);
   const [appendInitText, setAppendInitText] = useState<string>("");
+  const handledChatNonceRef = useRef<number | null>(null);
+  const sendingChatRef = useRef(false);
 
   const currentTab: AssistantTabKey =
     activeTab === "chat" || activeTab === "materials" ? activeTab : "audit";
@@ -198,6 +202,90 @@ export function FlowViewAssistant({
     setAppendOpen(true);
   }, [externalAppendTrigger]);
 
+  const handleSendChat = useCallback(
+    async (preset?: string) => {
+      const text = (preset ?? inputValue).trim();
+      if (!text || sendingChatRef.current) return;
+      if (!preset) setInputValue("");
+
+      onTabChange("chat");
+      onAddChatMessage({
+        id: `msg-u-${Date.now().toString(36)}`,
+        role: "user",
+        content: text,
+        timestamp: nowTime(),
+      });
+
+      sendingChatRef.current = true;
+      setIsChatting(true);
+      try {
+        const res = await fetch("/api/ai/assistant", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: text,
+            project,
+            version,
+          }),
+        });
+        const data = (await res.json()) as {
+          engine?: "deepseek" | "local_fallback";
+          intent?: "edit" | "query";
+          reply?: string;
+          appliedSummary?: string;
+          patchedVersion?: Partial<ProjectVersion>;
+          addedRules?: GuardrailRule[];
+          citations?: { title: string; quote: string }[];
+          rateLimited?: boolean;
+          error?: string;
+        };
+
+        if (data.rateLimited && data.error) {
+          toast.warning(data.error);
+        }
+        const nextEngine = data.engine ?? "local_fallback";
+        setEngine(nextEngine);
+
+        if (data.intent === "edit" && data.patchedVersion) {
+          onPatchVersion(data.patchedVersion);
+        }
+        if (Array.isArray(data.addedRules) && data.addedRules.length > 0) {
+          data.addedRules.forEach((rule) => onAddRule(rule));
+        }
+
+        onAddChatMessage({
+          id: `msg-a-${Date.now().toString(36)}`,
+          role: "assistant",
+          intent: data.intent,
+          engine: nextEngine,
+          content: data.reply || "已完成处理。",
+          appliedSummary: data.appliedSummary,
+          citations: data.citations,
+          timestamp: nowTime(),
+        });
+      } catch {
+        onAddChatMessage({
+          id: `msg-e-${Date.now().toString(36)}`,
+          role: "assistant",
+          engine: "local_fallback",
+          content: "请求超时或网络异常，请稍后重试。",
+          timestamp: nowTime(),
+        });
+      } finally {
+        sendingChatRef.current = false;
+        setIsChatting(false);
+      }
+    },
+    [inputValue, onTabChange, onAddChatMessage, project, version, onPatchVersion, onAddRule]
+  );
+
+  useEffect(() => {
+    if (!externalChatTrigger || !externalChatTrigger.prompt.trim()) return;
+    if (handledChatNonceRef.current === externalChatTrigger.nonce) return;
+    handledChatNonceRef.current = externalChatTrigger.nonce;
+    void handleSendChat(externalChatTrigger.prompt);
+  }, [externalChatTrigger, handleSendChat]);
+
   const handleRunAudit = async (overrideVersion?: ProjectVersion) => {
     const targetVersion = overrideVersion ?? version;
     setIsAuditing(true);
@@ -237,78 +325,6 @@ export function FlowViewAssistant({
       toast.error("检查请求失败，请稍后重试");
     } finally {
       setIsAuditing(false);
-    }
-  };
-
-  const handleSendChat = async (preset?: string) => {
-    const text = (preset ?? inputValue).trim();
-    if (!text || isChatting) return;
-    if (!preset) setInputValue("");
-
-    onTabChange("chat");
-    onAddChatMessage({
-      id: `msg-u-${Date.now().toString(36)}`,
-      role: "user",
-      content: text,
-      timestamp: nowTime(),
-    });
-
-    setIsChatting(true);
-    try {
-      const res = await fetch("/api/ai/assistant", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message: text,
-          project,
-          version,
-        }),
-      });
-      const data = (await res.json()) as {
-        engine?: "deepseek" | "local_fallback";
-        intent?: "edit" | "query";
-        reply?: string;
-        appliedSummary?: string;
-        patchedVersion?: Partial<ProjectVersion>;
-        addedRules?: GuardrailRule[];
-        citations?: { title: string; quote: string }[];
-        rateLimited?: boolean;
-        error?: string;
-      };
-
-      if (data.rateLimited && data.error) {
-        toast.warning(data.error);
-      }
-      const nextEngine = data.engine ?? "local_fallback";
-      setEngine(nextEngine);
-
-      if (data.intent === "edit" && data.patchedVersion) {
-        onPatchVersion(data.patchedVersion);
-      }
-      if (Array.isArray(data.addedRules) && data.addedRules.length > 0) {
-        data.addedRules.forEach((rule) => onAddRule(rule));
-      }
-
-      onAddChatMessage({
-        id: `msg-a-${Date.now().toString(36)}`,
-        role: "assistant",
-        intent: data.intent,
-        engine: nextEngine,
-        content: data.reply || "已完成处理。",
-        appliedSummary: data.appliedSummary,
-        citations: data.citations,
-        timestamp: nowTime(),
-      });
-    } catch {
-      onAddChatMessage({
-        id: `msg-e-${Date.now().toString(36)}`,
-        role: "assistant",
-        engine: "local_fallback",
-        content: "请求超时或网络异常，请稍后重试。",
-        timestamp: nowTime(),
-      });
-    } finally {
-      setIsChatting(false);
     }
   };
 

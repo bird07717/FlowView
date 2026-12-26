@@ -11,6 +11,7 @@ import {
   Plus,
   StickyNote as StickyNoteIcon,
   Trash2,
+  Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  getShortProjectName,
+  matchProjectFromText,
+} from "@/lib/project-intent-match";
 import { cn } from "@/lib/utils";
 import type { Project, StickyNote } from "@/types/flowview";
 
@@ -132,6 +137,10 @@ export function StickyNotesBar({
             {notes.map((note) => {
               const tone = NOTE_TONE[note.color] ?? NOTE_TONE.amber;
               const trimmed = note.content.trim();
+              const autoMatch =
+                !note.done && trimmed
+                  ? matchProjectFromText(trimmed, activeProjects)
+                  : null;
 
               return (
                 <div
@@ -188,59 +197,78 @@ export function StickyNotesBar({
                   </div>
 
                   {/* Action Links: Turn Note into Action */}
-                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1 border-t border-black/5 pt-2">
-                    <button
-                      type="button"
-                      disabled={!trimmed}
-                      onClick={() => {
-                        if (!trimmed) {
-                          toast.warning("请先在便签中输入内容");
-                          return;
+                  <div className="mt-2.5 space-y-1.5 border-t border-black/5 pt-2">
+                    {autoMatch ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          router.push(
+                            `/workspace/${autoMatch.project.id}?appendNote=${encodeURIComponent(trimmed)}`
+                          )
                         }
-                        onCreateProjectFromNote(trimmed);
-                      }}
-                      className={cn(
-                        "inline-flex items-center gap-1 rounded-md bg-white/85 px-1.5 py-0.5 text-[10.5px] font-semibold transition-colors hover:bg-white disabled:opacity-40",
-                        tone.badge
-                      )}
-                    >
-                      <FolderPlus className="h-3 w-3" />
-                      转新建
-                    </button>
+                        className="flex w-full items-center justify-center gap-1 rounded-md border border-[#BFDBFE] bg-white/95 px-2 py-1 text-[10.5px] font-semibold text-[#1D4ED8] shadow-2xs transition-colors hover:bg-[#2563EB] hover:text-white"
+                      >
+                        <Zap className="h-3 w-3 shrink-0" />
+                        <span className="truncate">
+                          补充到「{getShortProjectName(autoMatch.project.name, 9)}」
+                        </span>
+                      </button>
+                    ) : null}
 
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <button
-                          type="button"
-                          disabled={!trimmed || activeProjects.length === 0}
-                          className="inline-flex items-center gap-0.5 rounded-md bg-white/85 px-1.5 py-0.5 text-[10.5px] font-semibold text-[#334155] transition-colors hover:bg-white hover:text-[#2563EB] disabled:opacity-40"
-                        >
-                          <GitBranch className="h-3 w-3 text-[#2563EB]" />
-                          补充到项目
-                        </button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-56">
-                        <DropdownMenuLabel className="text-[11px] font-normal text-[#64748B]">
-                          带入到项目「补充新进展」
-                        </DropdownMenuLabel>
-                        <DropdownMenuSeparator />
-                        {activeProjects.map((proj) => (
-                          <DropdownMenuItem
-                            key={proj.id}
-                            onClick={() =>
-                              router.push(
-                                `/workspace/${proj.id}?appendNote=${encodeURIComponent(trimmed)}`
-                              )
-                            }
-                            className="cursor-pointer text-[12px]"
+                    <div className="flex flex-wrap items-center justify-between gap-1">
+                      <button
+                        type="button"
+                        disabled={!trimmed}
+                        onClick={() => {
+                          if (!trimmed) {
+                            toast.warning("请先在便签中输入内容");
+                            return;
+                          }
+                          onCreateProjectFromNote(trimmed);
+                        }}
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded-md bg-white/85 px-1.5 py-0.5 text-[10.5px] font-semibold transition-colors hover:bg-white disabled:opacity-40",
+                          tone.badge
+                        )}
+                      >
+                        <FolderPlus className="h-3 w-3" />
+                        转新建
+                      </button>
+
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <button
+                            type="button"
+                            disabled={!trimmed || activeProjects.length === 0}
+                            className="inline-flex items-center gap-0.5 rounded-md bg-white/85 px-1.5 py-0.5 text-[10.5px] font-semibold text-[#334155] transition-colors hover:bg-white hover:text-[#2563EB] disabled:opacity-40"
                           >
-                            <span className="truncate font-medium text-[#0F172A]">
-                              {proj.name}
-                            </span>
-                          </DropdownMenuItem>
-                        ))}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                            <GitBranch className="h-3 w-3 text-[#2563EB]" />
+                            补充到项目
+                          </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-56">
+                          <DropdownMenuLabel className="text-[11px] font-normal text-[#64748B]">
+                            带入到项目「补充新进展」
+                          </DropdownMenuLabel>
+                          <DropdownMenuSeparator />
+                          {activeProjects.map((proj) => (
+                            <DropdownMenuItem
+                              key={proj.id}
+                              onClick={() =>
+                                router.push(
+                                  `/workspace/${proj.id}?appendNote=${encodeURIComponent(trimmed)}`
+                                )
+                              }
+                              className="cursor-pointer text-[12px]"
+                            >
+                              <span className="truncate font-medium text-[#0F172A]">
+                                {proj.name}
+                              </span>
+                            </DropdownMenuItem>
+                          ))}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
                   </div>
                 </div>
               );
