@@ -196,17 +196,34 @@ function summarizePatchDiffs(
   return diffs;
 }
 
+interface SimulatedIncomingMessage {
+  id: string;
+  sender: string;
+  channel: "wechat" | "internal";
+  timeBadge: string;
+  headline: string;
+  text: string;
+}
+
 function getQuickExamplesForProject(
   project: Project
-): { label: string; text: string }[] {
+): SimulatedIncomingMessage[] {
   if (project.id === "ct-26107") {
     return [
       {
-        label: "示例 1：研发核实固件时间戳 + 禁写死双机交期",
+        id: "sim-a-1",
+        sender: "魏巍 · 工程研发",
+        channel: "internal",
+        timeBadge: "12/16 17:40 内部回信",
+        headline: "核实 v2.4 固件可导时间戳 CSV · 双机硬同步禁写死交期",
         text: "研发刚确认展会机升级 v2.4 固件后可独立导出每帧 UTC 时间戳 CSV；但双机硬同步线还需定制评估，发给周岚老师课题组的方案里千万别提“保证下月交付双机硬同步”。",
       },
       {
-        label: "示例 2：博士生补充实验用途与接口字段要求",
+        id: "sim-a-2",
+        sender: "唐沐 · 湾屿理工博士生",
+        channel: "wechat",
+        timeBadge: "12/16 19:05 微信消息",
+        headline: "补充波浪扰动实验用途与 Python 返回字段要求",
         text: "唐沐补充：水池实验主要用于波浪扰动下目标追踪，Python 接口返回示例需包含 frame_id、utc_ms 和 depth_m 三个字段。",
       },
     ];
@@ -214,24 +231,40 @@ function getQuickExamplesForProject(
   if (project.id === "ct-26114") {
     return [
       {
-        label: "示例 1：确认水深 6.5m 渔网工况 + 禁承诺机械爪清网",
+        id: "sim-c-1",
+        sender: "吕师傅 & 研发协同",
+        channel: "wechat",
+        timeBadge: "12/23 10:20 现场同步",
+        headline: "确认进水口水深 6.5m 缠绕渔网 · 轻型夹爪禁承诺清网",
         text: "现场补充确认：进水口水深约 6.5 米，缠绕物为废弃尼龙渔网；研发反馈展会轻型夹爪夹不动渔网，给邱主任的协同单里别提能顺带清理渔网，给贺工的清理项继续保持留空待特种工装核价。",
       },
       {
-        label: "示例 2：反馈宽表打印丢列需改横向排版",
-        text: "补充反馈：上次那种多列宽表竖版打印出来最右边一列没了，后续含宽表版本统一调整为 A4 横向防截断排版。",
+        id: "sim-c-2",
+        sender: "贺旭 · 沅砺工程",
+        channel: "wechat",
+        timeBadge: "12/23 11:05 微信消息",
+        headline: "补充多列宽表需改 A4 横向排版防打印丢列",
+        text: "补充反馈：上次那种多列宽表竖版打印出来最右边一列没了，后续含宽表版本统一调整为 A4 横向排版。",
       },
     ];
   }
   if (project.id === "ct-26110") {
     return [
       {
-        label: "示例 1：确认配件 1.5 万补入渠道价 + 业主页禁提南渡桥",
+        id: "sim-b-1",
+        sender: "贺旭 · 沅砺工程",
+        channel: "wechat",
+        timeBadge: "12/18 20:15 晚间微信",
+        headline: "干活师傅确认增配定位信标 (+1.5万) · 业主页禁提南渡桥",
         text: "刚确认一线作业人员需求：选配确定加一个「水下定位信标附件」（按目录价 1.5 万算进沅砺那份渠道报价里）。另外周一给袁工看的那页样例里，千万别提“南渡桥”三个字，中心这次只批了望桐桥专项经费。",
       },
       {
-        label: "示例 2：反馈宽表打印丢列 + 内部核定单桥底价 3.8 万",
-        text: "望桐 7 号墩那张表打印出来最右边一列被裁掉了，需调成横向防截断；另外闫姐刚核完单跑望桐桥服务含往返差旅内部底价按 3.8 万掌握（仅内部留底，别放对外版本里）。",
+        id: "sim-b-2",
+        sender: "闫姐 · 商务 & 贺旭反馈",
+        channel: "internal",
+        timeBadge: "12/19 09:30 内部核价",
+        headline: "闫姐核定单跑望桐桥底价 3.8 万 · 修复 7 号墩表打印缺右列",
+        text: "望桐 7 号墩那张表打印出来最右边一列被裁掉了，需调成横向完整容纳；另外闫姐刚核完单跑望桐桥服务含往返差旅内部底价按 3.8 万掌握（仅内部留底，别放对外版本里）。",
       },
     ];
   }
@@ -241,23 +274,35 @@ function getQuickExamplesForProject(
   const partnerVer = project.versions.find((v) => v.role === "partner");
   const internalVer = project.versions.find((v) => v.role === "internal");
 
-  const suggestions: { label: string; text: string }[] = [];
+  const suggestions: SimulatedIncomingMessage[] = [];
   if (openGap) {
     suggestions.push({
-      label: `补充待确认项：${openGap.text.slice(0, 16)}${openGap.text.length > 16 ? "…" : ""}`,
+      id: "sim-gen-1",
+      sender: "项目对接最新反馈",
+      channel: "wechat",
+      timeBadge: "刚刚 · 沟通进展",
+      headline: `回填待确认事项：${openGap.text.slice(0, 22)}${openGap.text.length > 22 ? "…" : ""}`,
       text: `最新沟通已确认「${openGap.text}」：具体参数待双方最终书面核对；${clientVer ? `发给「${clientVer.name}」的版本里请先保持审慎口径勿写死绝对承诺` : "对外版本保持审慎表述"}${internalVer ? `，请同步记录到「${internalVer.name}」跟进。` : "。"}`,
     });
   } else {
     suggestions.push({
-      label: "补充最新技术/交付边界确认",
+      id: "sim-gen-1",
+      sender: "产研技术评估回执",
+      channel: "internal",
+      timeBadge: "刚刚 · 内部同步",
+      headline: "确认标准版优先交付，定制项需评估排期",
       text: `技术团队刚反馈：核心功能按标准版先交付，定制项仍需评估工期；${clientVer ? `在「${clientVer.name}」中补充分阶段说明，勿提前承诺未定交付日期。` : "请同步更新至各受众版本。"}`,
     });
   }
 
   suggestions.push({
-    label: partnerVer
-      ? "补充报价变更与内部底价（自动隔离对外版）"
-      : "补充内部核价结论与新增禁提红线",
+    id: "sim-gen-2",
+    sender: "内部商务核价同步",
+    channel: "internal",
+    timeBadge: "刚刚 · 商务确认",
+    headline: partnerVer
+      ? "选配项核定参考价 2 万（仅入合作方版，严禁外露）"
+      : "内部实施成本底价留底 + 客户要求先看一页摘要",
     text: partnerVer
       ? `商务刚确认选配项参考价 2 万元（写入「${partnerVer.name}」待复核，严禁泄露至业主对外版）；另外对外沟通中请勿提及未确认的二期总预算。`
       : "内部复核补充：本项目实施成本底价仅限内部留底，严禁出现在给客户的版本里；并补充记录客户希望下周先看一页核心摘要。",
@@ -469,21 +514,54 @@ export function AppendMaterialModal({
             />
 
             {!targetGap ? (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] text-[#94A3B8]">填入测试输入：</span>
-                {examples.map((ex) => (
-                  <button
-                    key={ex.label}
-                    type="button"
-                    onClick={() => {
-                      setText(ex.text);
-                      setResult(null);
-                    }}
-                    className="rounded-full border border-[#DBEAFE] bg-[#EFF6FF]/75 px-2.5 py-0.5 text-[11px] font-medium text-[#1D4ED8] transition-colors hover:bg-[#DBEAFE]"
-                  >
-                    {ex.label}
-                  </button>
-                ))}
+              <div className="space-y-1.5 pt-1">
+                <div className="flex items-center justify-between text-[11px] text-[#64748B]">
+                  <span className="inline-flex items-center gap-1 font-medium">
+                    <MessageSquarePlus className="h-3.5 w-3.5 text-[#2563EB]" />
+                    模拟按跟进时间线收到新消息（点击载入）：
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {examples.map((ex) => {
+                    const isSelected = text.trim() === ex.text.trim();
+                    return (
+                      <button
+                        key={ex.id}
+                        type="button"
+                        onClick={() => {
+                          setText(ex.text);
+                          setResult(null);
+                        }}
+                        className={cn(
+                          "flex cursor-pointer flex-col items-start gap-1 rounded-xl border p-2.5 text-left transition-all",
+                          isSelected
+                            ? "border-[#2563EB] bg-[#EFF6FF] ring-1 ring-[#93C5FD]"
+                            : "border-[#E2E8F0] bg-[#F8FAFC] hover:border-[#93C5FD] hover:bg-white"
+                        )}
+                      >
+                        <div className="flex w-full items-center justify-between gap-1.5">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0F172A]">
+                            <span
+                              className={cn(
+                                "inline-block h-1.5 w-1.5 rounded-full",
+                                ex.channel === "wechat"
+                                  ? "bg-[#10B981]"
+                                  : "bg-[#2563EB]"
+                              )}
+                            />
+                            {ex.sender}
+                          </span>
+                          <span className="font-mono-tabular rounded bg-white px-1.5 py-0.2 text-[10px] text-[#64748B] ring-1 ring-[#E2E8F0]">
+                            {ex.timeBadge}
+                          </span>
+                        </div>
+                        <p className="line-clamp-2 text-[11px] leading-snug text-[#475569]">
+                          {ex.headline}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             ) : null}
           </div>
