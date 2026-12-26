@@ -9,6 +9,7 @@ import {
   Link2,
   Lock,
   MessageSquareQuote,
+  ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -28,14 +29,12 @@ import {
 import { GenericTableBlock } from "@/components/workspace/GenericTableBlock";
 import { QuoteSheetBlock } from "@/components/workspace/QuoteSheetBlock";
 import { MessageCraftToolbar } from "@/components/workspace/MessageCraftToolbar";
-import { SampleEngineeringStamp } from "@/components/workspace/SampleEngineeringStamp";
 import {
   estimateA4PageCount,
   formatEngineeringHeaderMeta,
 } from "@/lib/export-naming";
 import { buildOutboundCompanionNote } from "@/lib/sales-collab-kit";
 import { DEFAULT_VIDEO_INDEX_TITLE } from "@/lib/video-index-defaults";
-import { cn } from "@/lib/utils";
 import type { Project, ProjectVersion } from "@/types/flowview";
 
 interface SharePreviewModalProps {
@@ -44,6 +43,7 @@ interface SharePreviewModalProps {
   project: Project;
   version: ProjectVersion;
   localVideo?: SharedLocalVideo | null;
+  onGoToAudit?: () => void;
   onRequestExport: (format: "pdf" | "docx" | "wechat") => void;
 }
 
@@ -53,6 +53,7 @@ export function SharePreviewModal({
   project,
   version,
   localVideo,
+  onGoToAudit,
   onRequestExport,
 }: SharePreviewModalProps) {
   const [copiedLink, setCopiedLink] = useState(false);
@@ -83,7 +84,13 @@ export function SharePreviewModal({
     try {
       await navigator.clipboard.writeText(url);
       setCopiedLink(true);
-      toast.success("已复制物理隔离客户链接（对方打开仅可见当前单版本）");
+      if (companion.hasUnresolvedRisks) {
+        toast.warning(
+          `已复制隔离链接，但正文仍有 ${companion.unresolvedCount} 项风险未修复，外发前建议先处理`
+        );
+      } else {
+        toast.success("已复制物理隔离客户链接（对方打开仅可见当前单版本）");
+      }
       window.setTimeout(() => setCopiedLink(false), 1800);
     } catch {
       toast.error("链接复制失败");
@@ -92,6 +99,11 @@ export function SharePreviewModal({
 
   const handleOpenIsolatedTab = () => {
     if (typeof window === "undefined") return;
+    if (companion.hasUnresolvedRisks) {
+      toast.warning(
+        `当前正文仍有 ${companion.unresolvedCount} 项待处理风险，外发客户前请先在「发前纠错」一键修复`
+      );
+    }
     const url = `${window.location.origin}/workspace/${project.id}?preview=1&version=${encodeURIComponent(version.id)}`;
     window.open(url, "_blank", "noopener,noreferrer");
   };
@@ -173,17 +185,39 @@ export function SharePreviewModal({
 
         <div className="flex-1 overflow-y-auto p-5 sm:p-8">
           {/* Outbound Companion Message Kit (Sales Last-Mile Package) */}
-          <div className="mx-auto mb-5 max-w-[900px] rounded-2xl border border-[#BFDBFE] bg-gradient-to-r from-[#EFF6FF] via-white to-[#ECFDF5]/50 p-4 shadow-2xs">
+          <div
+            className={
+              companion.hasUnresolvedRisks
+                ? "mx-auto mb-5 max-w-[900px] rounded-2xl border border-[#FECACA] bg-gradient-to-r from-[#FEF2F2] via-white to-[#FFFBEB]/70 p-4 shadow-2xs"
+                : "mx-auto mb-5 max-w-[900px] rounded-2xl border border-[#BFDBFE] bg-gradient-to-r from-[#EFF6FF] via-white to-[#ECFDF5]/50 p-4 shadow-2xs"
+            }
+          >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1 rounded-full bg-[#2563EB] px-2.5 py-0.5 text-[11px] font-semibold text-white">
                   <MessageSquareQuote className="h-3 w-3" />
                   {companion.recipientBadge}
                 </span>
-                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#047857]">
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  {companion.guardrailNote}
-                </span>
+                {companion.hasUnresolvedRisks ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FECACA] bg-[#FEF2F2] px-2.5 py-0.5 text-[11px] font-semibold text-[#DC2626]">
+                    <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+                    <span>{companion.guardrailNote}</span>
+                    {onGoToAudit ? (
+                      <button
+                        type="button"
+                        onClick={onGoToAudit}
+                        className="ml-1 rounded bg-[#DC2626] px-1.5 py-0.5 text-[10px] font-semibold text-white hover:bg-[#B91C1C]"
+                      >
+                        去处理
+                      </button>
+                    ) : null}
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#047857]">
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    {companion.guardrailNote}
+                  </span>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
@@ -232,10 +266,6 @@ export function SharePreviewModal({
           </div>
 
           <div className="flowview-paper-shadow relative mx-auto max-w-[900px] space-y-5 rounded-2xl border border-[#E2E8F0] bg-white p-6 sm:p-10">
-            {headerMeta.sampleEnabled ? (
-              <SampleEngineeringStamp className="absolute top-12 right-6 z-10 sm:top-14 sm:right-10" />
-            ) : null}
-
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F1F5F9] pb-3 text-[12px] text-[#64748B]">
               <span className="font-medium text-[#334155]">
                 {version.docHeaderBrand}
@@ -245,7 +275,7 @@ export function SharePreviewModal({
               </span>
             </div>
 
-            <div className={cn(headerMeta.sampleEnabled && "sm:pr-36")}>
+            <div>
               <h1 className="text-[24px] font-bold tracking-tight text-[#0F172A]">
                 {version.docTitle}
               </h1>

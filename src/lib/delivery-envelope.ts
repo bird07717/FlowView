@@ -52,7 +52,7 @@ export function buildDeliveryEnvelope(
         guardrailPills: [
           "隐去沧汀品牌",
           "禁带任何报价",
-          sampleOn ? "已盖「样例」工程章" : "建议开启样例章",
+          sampleOn ? "页眉标注「版式确认样页」" : "正式交付稿",
           version.printOrientation === "landscape"
             ? "A4 横向 1 页防缺列"
             : "注意宽表右列防裁切",

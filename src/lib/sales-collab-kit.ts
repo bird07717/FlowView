@@ -17,6 +17,22 @@ function formatRmb(amount: number): string {
   return `¥${amount.toLocaleString("zh-CN")}`;
 }
 
+function formatNaturalDeadlineClause(deadline?: string): string {
+  if (!deadline) return "您看下整体格式与口径是否符合预期";
+  const clean = deadline.trim();
+  const timeMatch = clean.match(
+    /((?:今|明|后|本|下)?(?:周[一二三四五六日天]|星期[一二三四五六日天]|明天|后天|\d{1,2}月\d{1,2}日)[^，,。发给提]*?(?:\d{1,2}:\d{2}|上午|中午|下午|晚上)?)/
+  );
+  if (timeMatch?.[1]) {
+    const t = timeMatch[1].replace(/[前\s]+$/, "").trim();
+    if (t) return `如方便，麻烦您在${t}前协助核对一下`;
+  }
+  if (clean.includes("前")) {
+    return `如方便，麻烦在${clean.replace(/前.*$/, "前")}协助核对一下`;
+  }
+  return `如方便，麻烦在${clean}前协助核对一下`;
+}
+
 /**
  * 根据当前项目与受众版本实时状态，生成贴合角色身份的伴随发送话术（配 PDF/Word/分享链接发给对方）。
  */
@@ -26,9 +42,14 @@ export function buildOutboundCompanionNote(
 ): {
   recipientBadge: string;
   guardrailNote: string;
+  hasUnresolvedRisks: boolean;
+  unresolvedCount: number;
   message: string;
 } {
   const recipient = extractRecipientTitle(version.name, version.role);
+  const unresolvedCount = version.issues.filter((i) => !i.resolved).length;
+  const hasUnresolvedRisks = unresolvedCount > 0;
+  const riskWarningNote = `正文尚有 ${unresolvedCount} 项风险未处理，建议先在「发前纠错」修复后再外发`;
 
   if (version.role === "client") {
     const isSample = /样例|样页|示范/.test(version.docTitle);
@@ -38,7 +59,11 @@ export function buildOutboundCompanionNote(
     if (project.id === "ct-26107") {
       return {
         recipientBadge: `对外直客 · 发给 ${recipient}`,
-        guardrailNote: "已按首台标配 + 二台扩展单列口径生成，不夸大未核实固件能力",
+        guardrailNote: hasUnresolvedRisks
+          ? riskWarningNote
+          : "已通过发前核对：按首台标配 + 二台扩展单列口径，无越界承诺",
+        hasUnresolvedRisks,
+        unresolvedCount,
         message: `${recipient}您好，整理了《${version.docTitle}》供课题组参考。考虑到实验室同期还需统筹外置相机预算，方案已按「首台核心套 + 第二台扩展单列」拆分；水池无叠加原片及固件帧级时间戳示例数据我们核对完毕后第一时间同步唐沐同学。`,
       };
     }
@@ -46,7 +71,11 @@ export function buildOutboundCompanionNote(
     if (project.id === "ct-26114") {
       return {
         recipientBadge: `对外业主 · 发给 ${recipient}`,
-        guardrailNote: "极简实用口径：已过滤公司宣传介绍与代理方口头估算金额",
+        guardrailNote: hasUnresolvedRisks
+          ? riskWarningNote
+          : "已通过发前核对：已过滤公司宣传介绍与未核实口头估算金额",
+        hasUnresolvedRisks,
+        unresolvedCount,
         message: `${recipient}您好，《${version.docTitle}》已整理好（未附多余宣传材料）。单子里列明了入场需现场对照的迎水面旧接缝照片范围与吕师傅对接项，严格遵守资料室档案不外发要求；周四交接班我们不专门打扰，等您定好窗口期我们再配合到场。`,
       };
     }
@@ -61,16 +90,18 @@ export function buildOutboundCompanionNote(
       sectionNames.length > 0
         ? `重点梳理了「${sectionNames.join("、")}」`
         : "各项核对要点已按最新沟通范围梳理完毕";
-    const deadlineClause = project.deadline
-      ? `如方便，麻烦您在「${project.deadline}」前核对一下`
-      : "您看下整体格式与口径是否符合预期";
+    const deadlineClause = formatNaturalDeadlineClause(project.deadline);
 
     return {
       recipientBadge: `对外白标 · 发给 ${recipient}`,
-      guardrailNote: hasMaskBrand
-        ? "已通过白标脱敏校验：零原厂公司名、零产品型号、零报价金额"
-        : "已按业主审阅边界过滤内部核价信息",
-      message: `${recipient}您好，附件是整理好的《${version.docTitle}》${isSample ? "（当前为一页格式核对样例）" : ""}。${hasVideoIndex ? "表内关键记录均已绑定原始录像时间码，方便按秒回溯核查，并已调整为横向防截断版式。" : `${focusClause}。`}${deadlineClause}，确认无误后我们即按此标准推进。`,
+      guardrailNote: hasUnresolvedRisks
+        ? riskWarningNote
+        : hasMaskBrand
+          ? "已通过发前防错核对：零原厂公司名、零产品型号、零报价外露"
+          : "已通过发前防错核对：符合当前收件人审阅边界",
+      hasUnresolvedRisks,
+      unresolvedCount,
+      message: `${recipient}您好，附件是整理好的《${version.docTitle}》${isSample ? "（一页格式核对样例）" : ""}。${hasVideoIndex ? "表内关键记录均已绑定原始录像时间码，方便按秒回溯核查，并采用横向 A4 一页版式方便打印。" : `${focusClause}。`}${deadlineClause}，确认无误后我们即按此标准推进。`,
     };
   }
 
@@ -88,10 +119,14 @@ export function buildOutboundCompanionNote(
 
       return {
         recipientBadge: `渠道专供 · 单独发给 ${recipient}`,
-        guardrailNote: "已与业主白标版物理隔离，切勿将本条报价混发至业主群",
+        guardrailNote: hasUnresolvedRisks
+          ? riskWarningNote
+          : "已与业主白标版物理隔离，切勿将本条报价混发至业主群",
+        hasUnresolvedRisks,
+        unresolvedCount,
         message:
           pendingItems.length > 0
-            ? `${recipient}您好，给贵司单独整理的《${version.docTitle}》${headerLock}发您核对：当前已确认项合计 ${formatRmb(confirmedTotal)}；其中「${pendingItems.map((p) => p.name).join("、")}」按咱们约定先行留空挂起，等现场工况/配件确认后我立刻补入重算。给业主看的那份脱敏文件我也已单独拆开，放心转发。`
+            ? `${recipient}您好，给贵司单独整理的《${version.docTitle}》${headerLock}发您核对：当前已确认项合计 ${formatRmb(confirmedTotal)}；其中「${pendingItems.map((p) => p.name).join("、")}」按咱们约定先行留空挂起，等现场工况/配件确认后我立刻补入重算。给业主看的那份文件我也已单独拆开，放心转发。`
             : `${recipient}您好，最新《${version.docTitle}》${headerLock}已全部核算完毕，含确认选配项合计 ${formatRmb(confirmedTotal)}（共 ${version.quoteItems.length} 项明细）。本单已与业主审阅版物理隔离，请查收核对。`,
       };
     }
@@ -106,7 +141,11 @@ export function buildOutboundCompanionNote(
 
     return {
       recipientBadge: `渠道协同 · 发给 ${recipient}`,
-      guardrailNote: "渠道伙伴专属沟通口径，已隔离最终业主视角",
+      guardrailNote: hasUnresolvedRisks
+        ? riskWarningNote
+        : "渠道伙伴专属沟通口径，已隔离最终业主视角",
+      hasUnresolvedRisks,
+      unresolvedCount,
       message: `${recipient}您好，《${version.docTitle}》已按最新沟通边界整理完毕${sectionNames.length > 0 ? `（涵盖「${sectionNames.join("、")}」）` : ""}。${openGaps.length > 0 ? `其中 ${openGaps.length} 项待确认事项已显式标注留白，` : ""}已与最终客户版物理拆开，方便贵司内部评估核对。`,
     };
   }
@@ -118,7 +157,11 @@ export function buildOutboundCompanionNote(
 
   return {
     recipientBadge: `内部流转 · 同步 ${recipient}`,
-    guardrailNote: "内部协同口吻：直奔底价核定、排期请示与新商机拆分",
+    guardrailNote: hasUnresolvedRisks
+      ? riskWarningNote
+      : "内部协同口吻：直奔底价核定、排期请示与新商机拆分",
+    hasUnresolvedRisks,
+    unresolvedCount,
     message: `${recipient}，【${project.code} ${project.name}】最新内部推进单已更新（见《${version.docTitle}》）。${boardSummary}${openGapCount > 0 ? `目前还有 ${openGapCount} 项待确认缺口，` : ""}麻烦帮忙确认一下底价与资源排期，确认后我再对外锁定。`,
   };
 }

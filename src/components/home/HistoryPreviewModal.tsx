@@ -22,7 +22,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { getRoleMeta } from "@/lib/role-meta";
-import { SampleEngineeringStamp } from "@/components/workspace/SampleEngineeringStamp";
 import {
   estimateA4PageCount,
   formatEngineeringHeaderMeta,
@@ -173,12 +172,6 @@ export function HistoryPreviewModal({
             </pre>
           ) : (
             <div className="flowview-paper-shadow relative space-y-4 rounded-xl border border-[#E2E8F0] bg-white p-5">
-              {headerMeta.sampleEnabled ? (
-                <SampleEngineeringStamp
-                  compact
-                  className="absolute top-10 right-4 z-10"
-                />
-              ) : null}
               <div className="flex items-center justify-between border-b border-[#F1F5F9] pb-2 text-[11px] text-[#64748B]">
                 <span className="font-medium text-[#334155]">
                   {snap.docHeaderBrand}
@@ -188,7 +181,7 @@ export function HistoryPreviewModal({
                 </span>
               </div>
 
-              <div className={cn(headerMeta.sampleEnabled && "pr-28")}>
+              <div>
                 <h3 className="text-[17px] font-bold text-[#0F172A]">
                   {snap.docTitle}
                 </h3>

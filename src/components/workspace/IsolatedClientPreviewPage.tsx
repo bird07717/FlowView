@@ -10,7 +10,6 @@ import {
 } from "@/components/workspace/InspectionVideoBlock";
 import { GenericTableBlock } from "@/components/workspace/GenericTableBlock";
 import { QuoteSheetBlock } from "@/components/workspace/QuoteSheetBlock";
-import { SampleEngineeringStamp } from "@/components/workspace/SampleEngineeringStamp";
 import {
   buildSafeExportFileName,
   estimateA4PageCount,
@@ -111,10 +110,6 @@ export function IsolatedClientPreviewPage({
             isLandscape ? "max-w-[1040px]" : "max-w-[780px]"
           )}
         >
-          {headerMeta.sampleEnabled ? (
-            <SampleEngineeringStamp className="absolute top-12 right-6 z-10 sm:top-14 sm:right-10" />
-          ) : null}
-
           {/* 真实工程文档页眉 */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3 text-[12px] text-[#64748B]">
             <span className="font-medium text-[#334155]">
@@ -126,7 +121,7 @@ export function IsolatedClientPreviewPage({
             </span>
           </div>
 
-          <div className={cn(headerMeta.sampleEnabled && "sm:pr-36")}>
+          <div>
             <h1 className="text-[22px] leading-snug font-bold tracking-tight text-[#0F172A] sm:text-[25px]">
               {version.docTitle}
             </h1>

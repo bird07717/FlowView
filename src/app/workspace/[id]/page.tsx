@@ -955,6 +955,11 @@ export default function WorkspacePage() {
         project={project}
         version={previewVersion}
         localVideo={localVideosByVersion[previewVersion.id] ?? null}
+        onGoToAudit={() => {
+          setSharePreviewOpen(false);
+          setPreviewVersionOverrideId(null);
+          setAssistantTab("audit");
+        }}
         onRequestExport={(fmt) => {
           if (previewVersionOverrideId) {
             setActiveVersion(project.id, previewVersionOverrideId);
@@ -968,33 +973,36 @@ export default function WorkspacePage() {
         item={previewHistoryItem}
         onClose={() => setPreviewHistoryItem(null)}
       />
-      <ScenarioStoryGuide
-        inFeaturedWorkspace={project.id === "ct-26110"}
-        onStepOpenMaterials={() => {
-          setViewMode("matrix");
-          openMaterialsWithRef();
-        }}
-        onStepFocusClientAudit={() => {
-          setActiveVersion(project.id, "ver-b-client");
-          setViewMode("editor");
-          setAssistantTab("audit");
-        }}
-        onStepSimulateEveningWechat={(msgText) => {
-          setAssistantTab("materials");
-          setExternalAppendTrigger({
-            nonce: Date.now(),
-            text: msgText,
-          });
-        }}
-        onStepInspectPrintAndShare={() => {
-          setActiveVersion(project.id, "ver-b-client");
-          setViewMode("editor");
-          setForcePrintCheckNonce((n) => n + 1);
-          window.setTimeout(() => {
-            locateBlock("inspectionRows", "宽表纸张核对");
-          }, 80);
-        }}
-      />
+      {project.id === "ct-26110" ? (
+        <ScenarioStoryGuide
+          placement="workspace"
+          inFeaturedWorkspace
+          onStepOpenMaterials={() => {
+            setViewMode("matrix");
+            openMaterialsWithRef();
+          }}
+          onStepFocusClientAudit={() => {
+            setActiveVersion(project.id, "ver-b-client");
+            setViewMode("editor");
+            setAssistantTab("audit");
+          }}
+          onStepSimulateEveningWechat={(msgText) => {
+            setAssistantTab("materials");
+            setExternalAppendTrigger({
+              nonce: Date.now(),
+              text: msgText,
+            });
+          }}
+          onStepInspectPrintAndShare={() => {
+            setActiveVersion(project.id, "ver-b-client");
+            setViewMode("editor");
+            setForcePrintCheckNonce((n) => n + 1);
+            window.setTimeout(() => {
+              locateBlock("inspectionRows", "宽表纸张核对");
+            }, 80);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

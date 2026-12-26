@@ -266,7 +266,7 @@ export default function HomePage() {
         </main>
       </div>
 
-      <ScenarioStoryGuide />
+      <ScenarioStoryGuide placement="home" />
 
       {/* Modals & Drawers */}
       <CreateProjectModal

@@ -36,17 +36,6 @@ function buildPrintableHtml(
   const headerMeta = formatEngineeringHeaderMeta(version, updatedAt);
   const estPages = estimateA4PageCount(version);
 
-  if (headerMeta.sampleEnabled) {
-    parts.push(
-      `<div style="position:absolute;top:52px;right:48px;transform:rotate(-7deg);border:2px solid #DC2626;background:#FEF2F2;border-radius:6px;padding:4px 10px;text-align:center;">
-        <div style="border:1px dashed #EF4444;border-radius:3px;padding:3px 9px;">
-          <div style="font-size:12px;font-weight:700;letter-spacing:3px;color:#B91C1C;line-height:1.2;">样 例 · SAMPLE</div>
-          <div style="font-size:9px;font-weight:600;letter-spacing:1.5px;color:#DC2626;margin-top:2px;">仅供版式确认</div>
-        </div>
-      </div>`
-    );
-  }
-
   parts.push(
     `<div style="font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;padding-bottom:10px;margin-bottom:18px;display:flex;justify-content:space-between;align-items:center;">
       <span style="font-weight:600;color:#334155;">${escapeHtml(version.docHeaderBrand || "")}</span>
@@ -55,7 +44,7 @@ function buildPrintableHtml(
   );
 
   parts.push(
-    `<h1 style="font-size:24px;font-weight:700;color:#0F172A;margin:0 0 6px 0;line-height:1.3;${headerMeta.sampleEnabled ? "padding-right:150px;" : ""}">${escapeHtml(
+    `<h1 style="font-size:24px;font-weight:700;color:#0F172A;margin:0 0 6px 0;line-height:1.3;">${escapeHtml(
       version.docTitle || projectName
     )}</h1>`
   );

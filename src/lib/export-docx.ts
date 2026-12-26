@@ -125,15 +125,6 @@ export async function exportVersionToDocx(
           `    |    ${headerMeta.docStatusLabel} · ${headerMeta.dateText}`,
           { size: 17, color: "64748B" }
         ),
-        ...(headerMeta.sampleEnabled
-          ? [
-              makeTextRun("    [样 例 · 仅供版式确认]", {
-                bold: true,
-                size: 18,
-                color: "B91C1C",
-              }),
-            ]
-          : []),
       ],
     })
   );

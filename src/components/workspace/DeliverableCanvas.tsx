@@ -41,7 +41,6 @@ import { QuoteSheetBlock } from "@/components/workspace/QuoteSheetBlock";
 import { InternalDealBlock } from "@/components/workspace/InternalDealBlock";
 import { MultiViewMatrix } from "@/components/workspace/MultiViewMatrix";
 import { DeliveryEnvelopeBar } from "@/components/workspace/DeliveryEnvelopeBar";
-import { SampleEngineeringStamp } from "@/components/workspace/SampleEngineeringStamp";
 import {
   estimateA4PageCount,
   formatEngineeringHeaderMeta,
@@ -175,8 +174,8 @@ export function DeliverableCanvas({
     onPatchVersion({ showSampleStamp: next }, { skipDirty: true });
     toast.success(
       next
-        ? "已加盖「样例 · 仅供版式确认」工程章（导出与分享同步生效）"
-        : "已切换为正式稿（移除样例工程章）"
+        ? "已标记为「版式确认样页」（页眉状态与外发文件名同步生效）"
+        : "已切换为「正式交付文件」"
     );
   };
 
@@ -419,13 +418,8 @@ export function DeliverableCanvas({
                 </div>
               ) : null}
 
-              {/* 克制的斜角工程确认章：[样 例 · 仅供版式确认] */}
-              {sampleStampOn ? (
-                <SampleEngineeringStamp className="absolute top-16 right-6 z-10 sm:top-20 sm:right-9" />
-              ) : null}
-
               <div className="space-y-4">
-                {/* Header Brand Block + Sample Stamp Switch + Compact A4 Status Pill */}
+                {/* Header Brand Block + Document Status Switch + Compact A4 Status Pill */}
                 <div
                   data-block-id="docHeaderBrand"
                   className={blockClass("docHeaderBrand")}
@@ -456,16 +450,16 @@ export function DeliverableCanvas({
                       <button
                         type="button"
                         onClick={toggleSampleStamp}
-                        title="切换纸张右上角「样例 · 仅供版式确认」工程印章（导出 PDF/Word 与客户预览同步生效）"
+                        title="切换页眉文档性质标识（版式确认样页 / 正式交付文件，导出与预览页眉同步生效）"
                         className={cn(
                           "inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium shadow-2xs transition-all hover:shadow-xs active:scale-[0.99]",
                           sampleStampOn
-                            ? "border-[#FCA5A5] bg-[#FEF2F2] text-[#B91C1C] hover:bg-[#FEE2E2]"
+                            ? "border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8] hover:bg-[#DBEAFE]"
                             : "border-[#CBD5E1] bg-white text-[#64748B] hover:border-[#94A3B8] hover:bg-[#F8FAFC] hover:text-[#0F172A]"
                         )}
                       >
                         <Stamp className="h-3.5 w-3.5" />
-                        <span>{sampleStampOn ? "印章：样例" : "印章：正式稿"}</span>
+                        <span>{sampleStampOn ? "文档：样页" : "文档：正式稿"}</span>
                       </button>
 
                       <button
@@ -505,13 +499,7 @@ export function DeliverableCanvas({
                 </div>
 
                 {/* Title & Subtitle Block */}
-                <div
-                  data-block-id="docTitle"
-                  className={cn(
-                    blockClass("docTitle"),
-                    sampleStampOn && "sm:pr-40"
-                  )}
-                >
+                <div data-block-id="docTitle" className={blockClass("docTitle")}>
                   {renderBlockAccent("docTitle")}
                   <HighlightedTextField
                     value={version.docTitle}

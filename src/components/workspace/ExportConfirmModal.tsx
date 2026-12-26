@@ -199,14 +199,14 @@ export function ExportConfirmModal({
                       className={cn(
                         "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-medium transition-colors",
                         sampleEnabled
-                          ? "border-[#FCA5A5] bg-[#FEF2F2] text-[#B91C1C] hover:bg-[#FEE2E2]"
+                          ? "border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8] hover:bg-[#DBEAFE]"
                           : "border-[#CBD5E1] bg-white text-[#64748B] hover:text-[#0F172A]"
                       )}
                     >
                       <Stamp className="h-3 w-3" />
                       {sampleEnabled
-                        ? "已盖「样例」工程章（点击切换正式稿）"
-                        : "正式稿无印章（点击加盖样例章）"}
+                        ? "文档性质：版式确认样页（点击切正式稿）"
+                        : "文档性质：正式交付稿（点击标为样页）"}
                     </button>
                   ) : null}
                 </div>

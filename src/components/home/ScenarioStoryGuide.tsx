@@ -17,6 +17,7 @@ import {
 import { cn } from "@/lib/utils";
 
 interface ScenarioStoryGuideProps {
+  placement?: "home" | "workspace";
   /** 当前若已在 ct-26110 工作台内，可直接触发页内联动免刷新跳转 */
   inFeaturedWorkspace?: boolean;
   onStepOpenMaterials?: () => void;
@@ -29,6 +30,7 @@ const EVENING_WECHAT_TEXT =
   "刚确认一线作业人员需求：选配确定加一个「水下定位信标附件」（按目录价 1.5 万算进沅砺那份渠道报价里）。另外周一给袁工看的那页样例里，千万别提“南渡桥”三个字，中心这次只批了望桐桥专项经费。";
 
 export function ScenarioStoryGuide({
+  placement = "workspace",
   inFeaturedWorkspace = false,
   onStepOpenMaterials,
   onStepFocusClientAudit,
@@ -56,8 +58,8 @@ export function ScenarioStoryGuide({
     },
     {
       time: "12/18 15:00 · 发前核对",
-      title: "业主样页防穿帮与「样例」盖章",
-      desc: "揪出给袁工样页里残留的原厂名称与 6.8 万打包价，确认右上角已盖「样例 · 仅供版式确认」工程章。",
+      title: "业主样页防穿帮与页眉状态确认",
+      desc: "揪出给袁工样页里残留的原厂名称与 6.8 万打包价，确认页眉已标「版式确认样页」。",
       btnLabel: "去业主版做发前检查",
       icon: <ShieldCheck className="h-3.5 w-3.5 text-[#059669]" />,
       onAction: () => {
@@ -106,7 +108,12 @@ export function ScenarioStoryGuide({
   ];
 
   return (
-    <div className="fixed right-4 bottom-4 z-40 flex flex-col items-end sm:right-6 sm:bottom-5">
+    <div
+      className={cn(
+        "fixed bottom-4 left-4 z-40 flex flex-col items-start",
+        placement === "home" && "lg:left-[296px]"
+      )}
+    >
       {open ? (
         <div className="mb-2.5 w-[340px] overflow-hidden rounded-2xl border border-[#CBD5E1] bg-white shadow-[0_18px_48px_-12px_rgba(15,23,42,0.28)] sm:w-[376px]">
           <div className="flex items-start justify-between gap-2 border-b border-[#E2E8F0] bg-gradient-to-r from-[#EFF6FF] via-white to-[#F8FAFC] px-4 py-3">

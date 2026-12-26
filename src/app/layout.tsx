@@ -22,7 +22,7 @@ export default function RootLayout({
       <body className="min-h-screen bg-[#F8FAFC] text-[#0F172A] antialiased">
         <TooltipProvider delayDuration={200}>
           {children}
-          <Toaster position="top-right" richColors closeButton />
+          <Toaster position="bottom-center" richColors closeButton />
         </TooltipProvider>
       </body>
     </html>
