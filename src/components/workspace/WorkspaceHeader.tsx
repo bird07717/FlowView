@@ -3,9 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
-  AlertTriangle,
   ArrowLeft,
-  CheckCircle2,
   ChevronDown,
   CloudCheck,
   Eye,
@@ -15,7 +13,6 @@ import {
   MessageSquareText,
   Plus,
   Share2,
-  ShieldAlert,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -57,7 +54,6 @@ interface WorkspaceHeaderProps {
   onAddVersion: (version: ProjectVersion) => void;
   onOpenPreview: () => void;
   onRequestExport: (format: "pdf" | "docx" | "wechat") => void;
-  onClickRiskPill: () => void;
 }
 
 export function WorkspaceHeader({
@@ -68,16 +64,11 @@ export function WorkspaceHeader({
   onAddVersion,
   onOpenPreview,
   onRequestExport,
-  onClickRiskPill,
 }: WorkspaceHeaderProps) {
   const [addOpen, setAddOpen] = useState(false);
   const [newName, setNewName] = useState("新受众版本");
   const [newRole, setNewRole] = useState<AudienceRole>("client");
   const [newNotes, setNewNotes] = useState("");
-
-  const unresolved = activeVersion.issues.filter((i) => !i.resolved);
-  const highCount = unresolved.filter((i) => i.severity === "high").length;
-  const medCount = unresolved.length - highCount;
 
   const handleCreateVersion = () => {
     const trimmed = newName.trim();
@@ -218,38 +209,8 @@ export function WorkspaceHeader({
           </button>
         </div>
 
-        {/* Right: Compliance + Share Preview + Export */}
+        {/* Right: Share Preview + Export */}
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onClickRiskPill}
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-medium transition-colors",
-              highCount > 0
-                ? "border-[#FECACA] bg-[#FEF2F2] text-[#DC2626] hover:bg-[#FEE2E2]"
-                : medCount > 0
-                  ? "border-[#FDE68A] bg-[#FFFBEB] text-[#B45309] hover:bg-[#FEF3C7]"
-                  : "border-[#A7F3D0] bg-[#ECFDF5] text-[#059669] hover:bg-[#D1FAE5]"
-            )}
-          >
-            {highCount > 0 ? (
-              <>
-                <ShieldAlert className="h-3.5 w-3.5" />
-                {highCount} 项高危越界
-              </>
-            ) : medCount > 0 ? (
-              <>
-                <AlertTriangle className="h-3.5 w-3.5" />
-                {medCount} 项版式预警
-              </>
-            ) : (
-              <>
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                合规放行
-              </>
-            )}
-          </button>
-
           <Button
             variant="outline"
             size="sm"
@@ -257,7 +218,7 @@ export function WorkspaceHeader({
             className="h-8 gap-1.5 rounded-lg border-[#E2E8F0] bg-white px-2.5 text-[12px] font-medium text-[#334155] hover:bg-[#F1F5F9]"
           >
             <Eye className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">预览分享页</span>
+            <span className="hidden sm:inline">预览分享</span>
           </Button>
 
           <DropdownMenu>

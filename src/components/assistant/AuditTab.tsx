@@ -1,110 +1,147 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
-  Check,
+  ArrowLeft,
   CheckCircle2,
-  Copy,
-  Lightbulb,
   Loader2,
   MapPin,
-  MessageSquareShare,
   Paperclip,
   RefreshCw,
+  RotateCcw,
+  Settings2,
   ShieldAlert,
   Sparkles,
 } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { buildGapFollowUpDraft } from "@/lib/sales-collab-kit";
+import { RuleSettingsTab } from "@/components/assistant/RuleSettingsTab";
 import { cn } from "@/lib/utils";
-import type { AuditIssue, Project, ProjectVersion } from "@/types/flowview";
+import type {
+  AppliedFixRecord,
+  AuditIssue,
+  GuardrailRule,
+  ProjectVersion,
+} from "@/types/flowview";
 
 interface AuditTabProps {
-  project: Project;
   version: ProjectVersion;
   isAuditing: boolean;
   complianceScore: number | null;
   lastSummary: string | null;
+  focusedIssueId?: string | null;
+  recentFixes?: AppliedFixRecord[];
   onRunAudit: () => void;
   onLocateIssue: (blockId?: string, label?: string) => void;
   onApplyFix: (issue: AuditIssue) => void;
   onApplyAllFixes: () => void;
-  onToggleGap: (gapId: string) => void;
+  onUndoIssueFix?: (issueId: string) => void;
   onOpenSource: (sourceRef?: string) => void;
+  onToggleRule: (ruleId: string) => void;
+  onAddRule: (rule: GuardrailRule) => void;
+  onRemoveRule: (ruleId: string) => void;
 }
 
 export function AuditTab({
-  project,
   version,
   isAuditing,
   complianceScore,
   lastSummary,
+  focusedIssueId,
+  recentFixes = [],
   onRunAudit,
   onLocateIssue,
   onApplyFix,
   onApplyAllFixes,
-  onToggleGap,
+  onUndoIssueFix,
   onOpenSource,
+  onToggleRule,
+  onAddRule,
+  onRemoveRule,
 }: AuditTabProps) {
+  const [showRules, setShowRules] = useState(false);
+  const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+  useEffect(() => {
+    if (!focusedIssueId) return;
+    setShowRules(false);
+    const timer = window.setTimeout(() => {
+      const el = cardRefs.current[focusedIssueId];
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [focusedIssueId]);
+
   const unresolvedIssues = version.issues.filter((i) => !i.resolved);
   const highCount = unresolvedIssues.filter((i) => i.severity === "high").length;
   const medCount = unresolvedIssues.length - highCount;
+  const enabledRuleCount = version.rules.filter((r) => r.enabled).length;
 
-  const displayScore =
-    complianceScore ??
-    Math.max(20, 100 - highCount * 22 - medCount * 10);
+  const progressPct =
+    unresolvedIssues.length === 0
+      ? 100
+      : complianceScore ?? Math.max(18, 100 - highCount * 24 - medCount * 12);
 
-  const openGaps = project.gaps.filter((g) => !g.resolved);
-  const pendingOpps =
-    project.versions
-      .flatMap((v) => v.internalDealBoard?.hiddenOpportunities ?? [])
-      .filter((o) => o.status === "pending");
-
-  const [expandedGapId, setExpandedGapId] = useState<string | null>(null);
-  const [customGapDrafts, setCustomGapDrafts] = useState<Record<string, string>>(
-    {}
-  );
-  const [copiedGapId, setCopiedGapId] = useState<string | null>(null);
+  if (showRules) {
+    return (
+      <div className="space-y-3">
+        <button
+          type="button"
+          onClick={() => setShowRules(false)}
+          className="inline-flex items-center gap-1 rounded-lg px-1.5 py-1 text-[11.5px] font-medium text-[#475569] transition-colors hover:bg-[#F1F5F9] hover:text-[#0F172A]"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          返回发前纠错
+        </button>
+        <RuleSettingsTab
+          version={version}
+          onToggleRule={onToggleRule}
+          onAddRule={onAddRule}
+          onRemoveRule={onRemoveRule}
+          onRunAudit={() => {
+            setShowRules(false);
+            onRunAudit();
+          }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-3.5">
-      {/* Compact single-row compliance bar (frees +110px space) */}
+      {/* Compact Plain-Language Check Summary */}
       <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0 flex-1">
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-[11.5px] font-semibold text-[#334155]">
-                合规评分
-              </span>
-              <span
-                className={cn(
-                  "font-mono-tabular text-[15px] font-bold leading-none",
-                  displayScore >= 90
-                    ? "text-[#059669]"
-                    : displayScore >= 65
-                      ? "text-[#D97706]"
-                      : "text-[#DC2626]"
-                )}
-              >
-                {displayScore}
-              </span>
-              <span className="font-mono-tabular text-[10px] text-[#94A3B8]">
-                /100
-              </span>
-            </div>
+            {unresolvedIssues.length === 0 ? (
+              <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#059669]">
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                <span>发前检查已通过</span>
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#0F172A]">
+                <span className="h-2 w-2 shrink-0 rounded-full bg-[#DC2626]" />
+                <span>
+                  发前检查：
+                  <strong className="tabular-nums-sans text-[#DC2626]">
+                    {unresolvedIssues.length}
+                  </strong>{" "}
+                  处待修改
+                </span>
+              </div>
+            )}
+
             <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
               <div
                 className={cn(
                   "h-full rounded-full transition-all duration-500",
-                  displayScore >= 90
+                  unresolvedIssues.length === 0
                     ? "bg-[#059669]"
-                    : displayScore >= 65
+                    : progressPct >= 65
                       ? "bg-[#D97706]"
                       : "bg-[#DC2626]"
                 )}
-                style={{ width: `${displayScore}%` }}
+                style={{ width: `${progressPct}%` }}
               />
             </div>
           </div>
@@ -116,7 +153,7 @@ export function AuditTab({
               size="xs"
               disabled={isAuditing}
               onClick={onRunAudit}
-              title="重新 DeepSeek 语义审校"
+              title="重新 AI 检查"
               className="h-7 gap-1 border-[#CBD5E1] bg-white px-2 text-[11px] font-medium text-[#334155] hover:border-[#2563EB] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
             >
               {isAuditing ? (
@@ -124,7 +161,7 @@ export function AuditTab({
               ) : (
                 <RefreshCw className="h-3 w-3" />
               )}
-              {isAuditing ? "审校中" : "重检"}
+              {isAuditing ? "检查中" : "重检"}
             </Button>
 
             {unresolvedIssues.length > 0 ? (
@@ -142,22 +179,30 @@ export function AuditTab({
           </div>
         </div>
 
-        {lastSummary ? (
-          <p className="mt-2 border-t border-[#E2E8F0]/70 pt-1.5 text-[11px] leading-snug text-[#64748B]">
-            {lastSummary}
-          </p>
-        ) : null}
+        <div className="mt-2 flex items-center justify-between gap-2 border-t border-[#E2E8F0]/70 pt-1.5">
+          <span className="truncate text-[10.5px] text-[#64748B]">
+            {lastSummary || `已启用 ${enabledRuleCount} 条检查规则`}
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowRules(true)}
+            className="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[10.5px] font-medium text-[#475569] transition-colors hover:bg-white hover:text-[#2563EB]"
+          >
+            <Settings2 className="h-3 w-3" />
+            规则 ({enabledRuleCount})
+          </button>
+        </div>
       </div>
 
-      {/* Clean white risk cards with 3px left accent strip (reduces visual noise) */}
+      {/* Single Primary Home for Issue Diff Cards */}
       <div className="space-y-2.5">
         {unresolvedIssues.length === 0 ? (
           <div className="flex items-start gap-2 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5]/70 p-3 text-[12px] text-[#047857]">
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
             <div>
-              <div className="font-semibold">未检测到串台或越界风险</div>
+              <div className="font-semibold">当前版本可以放心发出</div>
               <p className="mt-0.5 text-[11px] leading-relaxed opacity-90">
-                可尝试在左侧输入一句隐晦原厂表述（如“我们研发部刷过固件”），再点击「重检」实测 L2 语义识别。
+                如修改了正文内容，可随时点击上方「重检」再次核查敏感词与隐性泄密表述。
               </p>
             </div>
           </div>
@@ -167,17 +212,37 @@ export function AuditTab({
             const isLayout =
               iss.category === "layout_overflow" ||
               iss.suggestedFix === "SWITCH_LANDSCAPE";
+            const isFocused = focusedIssueId === iss.id;
+
+            const badgeLabel =
+              iss.category === "semantic_risk"
+                ? "隐性泄密"
+                : isLayout
+                  ? "排版溢出"
+                  : "敏感词";
 
             return (
               <div
                 key={iss.id}
-                className="relative overflow-hidden rounded-xl border border-[#E2E8F0] bg-white p-3 pl-3.5 text-[12px] shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-all hover:border-[#CBD5E1] hover:shadow-xs"
+                ref={(el) => {
+                  cardRefs.current[iss.id] = el;
+                }}
+                className={cn(
+                  "relative overflow-hidden rounded-xl border bg-white p-3 pl-3.5 text-[12px] shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-all",
+                  isFocused
+                    ? "border-[#2563EB] bg-[#EFF6FF]/40 ring-2 ring-[#BFDBFE]"
+                    : "border-[#E2E8F0] hover:border-[#CBD5E1] hover:shadow-xs"
+                )}
               >
                 <span
                   aria-hidden="true"
                   className={cn(
                     "absolute top-2.5 bottom-2.5 left-0 w-[3px] rounded-full",
-                    isHigh ? "bg-[#DC2626]" : "bg-[#D97706]"
+                    isFocused
+                      ? "bg-[#2563EB]"
+                      : isHigh
+                        ? "bg-[#DC2626]"
+                        : "bg-[#D97706]"
                   )}
                 />
 
@@ -203,11 +268,7 @@ export function AuditTab({
                         : "bg-[#FFFBEB] text-[#B45309]"
                     )}
                   >
-                    {iss.category === "semantic_risk"
-                      ? "L2语义"
-                      : isLayout
-                        ? "版式"
-                        : "L1红线"}
+                    {badgeLabel}
                   </span>
                 </div>
 
@@ -224,7 +285,7 @@ export function AuditTab({
                     <div className="rounded bg-[#ECFDF5] px-1.5 py-0.5 font-medium text-[#047857]">
                       <span className="mr-1 font-mono font-bold">+</span>
                       <span>
-                        {iss.suggestedFix || "（直接剥离该敏感表述）"}
+                        {iss.suggestedFix || "（直接删除该敏感表述）"}
                       </span>
                     </div>
                   </div>
@@ -237,7 +298,7 @@ export function AuditTab({
                     className="mt-1.5 inline-flex max-w-full items-center gap-1 truncate text-left text-[10.5px] font-medium text-[#2563EB] hover:underline"
                   >
                     <Paperclip className="h-2.5 w-2.5 shrink-0" />
-                    <span className="truncate">溯源：{iss.sourceRef}</span>
+                    <span className="truncate">依据：{iss.sourceRef}</span>
                   </button>
                 ) : null}
 
@@ -250,7 +311,7 @@ export function AuditTab({
                     className="h-6 gap-1 border-[#E2E8F0] bg-[#F8FAFC] text-[11px] font-medium text-[#334155] hover:border-[#2563EB] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
                   >
                     <MapPin className="h-3 w-3" />
-                    定位画布
+                    定位
                   </Button>
                   <Button
                     type="button"
@@ -265,7 +326,7 @@ export function AuditTab({
                     )}
                   >
                     <Sparkles className="h-3 w-3" />
-                    {isLayout ? "切 A4 横向" : "一键脱敏"}
+                    {isLayout ? "切 A4 横向" : "采纳改写"}
                   </Button>
                 </div>
               </div>
@@ -274,129 +335,39 @@ export function AuditTab({
         )}
       </div>
 
-      {/* Gaps & Hidden Opportunities */}
-      {project.gaps.length > 0 || pendingOpps.length > 0 ? (
-        <div className="space-y-2 border-t border-[#E2E8F0] pt-3">
-          <div className="flex items-center justify-between text-[12px] font-semibold text-[#0F172A]">
-            <span className="inline-flex items-center gap-1.5">
-              <Lightbulb className="h-3.5 w-3.5 text-[#D97706]" />
-              缺口与隐藏商机 ({openGaps.length + pendingOpps.length})
-            </span>
+      {/* Recently Applied Fixes with 1-Click Undo (keeps left canvas clean) */}
+      {recentFixes.length > 0 ? (
+        <div className="space-y-1.5 border-t border-[#E2E8F0] pt-3">
+          <div className="text-[11.5px] font-semibold text-[#065F46]">
+            已采纳改写（{recentFixes.length}）
           </div>
-
-          {pendingOpps.map((opp) => (
+          {recentFixes.map((rec) => (
             <div
-              key={opp.id}
-              className="rounded-lg border border-[#DDD6FE] bg-[#F5F3FF] px-3 py-2 text-[11px]"
+              key={rec.issueId}
+              className="flex items-center justify-between gap-2 rounded-lg border border-[#A7F3D0] bg-[#ECFDF5]/70 px-2.5 py-1.5 text-[11px] text-[#065F46]"
             >
-              <div className="font-semibold text-[#5B21B6]">
-                隐藏商机：{opp.title}
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-medium">{rec.issueTitle}</div>
+                <div className="truncate text-[10px] text-[#047857]/80">
+                  <span className="line-through opacity-75">
+                    {rec.beforeText}
+                  </span>
+                  {" ➔ "}
+                  <span>{rec.afterText || "已删除"}</span>
+                </div>
               </div>
-              <div className="mt-0.5 text-[#6D28D9]">
-                预估：{opp.estimatedValue}（切至「内部推进版」可拆立）
-              </div>
+              {onUndoIssueFix ? (
+                <button
+                  type="button"
+                  onClick={() => onUndoIssueFix(rec.issueId)}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#A7F3D0] bg-white px-2 py-0.5 text-[10.5px] font-medium text-[#047857] transition-colors hover:bg-[#D1FAE5]"
+                >
+                  <RotateCcw className="h-2.5 w-2.5" />
+                  撤回
+                </button>
+              ) : null}
             </div>
           ))}
-
-          <div className="space-y-2">
-            {project.gaps.map((gap) => {
-              const followUp = buildGapFollowUpDraft(project, gap);
-              const isExpanded = expandedGapId === gap.id && !gap.resolved;
-              const draftText = customGapDrafts[gap.id] ?? followUp.draft;
-
-              return (
-                <div
-                  key={gap.id}
-                  className={cn(
-                    "rounded-xl border px-2.5 py-2 text-[11px] leading-snug transition-colors",
-                    gap.resolved
-                      ? "border-[#E2E8F0] bg-[#F8FAFC] text-[#94A3B8]"
-                      : "border-[#FDE68A]/90 bg-[#FFFBEB]/45 text-[#475569]"
-                  )}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <label className="flex flex-1 cursor-pointer items-start gap-2">
-                      <input
-                        type="checkbox"
-                        checked={gap.resolved}
-                        onChange={() => onToggleGap(gap.id)}
-                        className="mt-0.5 h-3.5 w-3.5 rounded accent-[#059669]"
-                      />
-                      <span className={cn(gap.resolved && "line-through")}>
-                        {gap.text}
-                      </span>
-                    </label>
-
-                    {!gap.resolved ? (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setExpandedGapId((prev) =>
-                            prev === gap.id ? null : gap.id
-                          )
-                        }
-                        className={cn(
-                          "inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-semibold transition-colors",
-                          isExpanded
-                            ? "border-[#2563EB] bg-[#2563EB] text-white"
-                            : "border-[#DBEAFE] bg-white text-[#1D4ED8] hover:bg-[#EFF6FF]"
-                        )}
-                        title="对外留白不瞎承诺，对内一键生成核实追问消息"
-                      >
-                        <MessageSquareShare className="h-2.5 w-2.5" />
-                        拟追问
-                      </button>
-                    ) : null}
-                  </div>
-
-                  {isExpanded ? (
-                    <div className="mt-2 space-y-1.5 rounded-lg border border-[#DBEAFE] bg-white p-2">
-                      <div className="flex items-center justify-between gap-1 text-[10px]">
-                        <span className="font-semibold text-[#1D4ED8]">
-                          {followUp.targetLabel}（防过度承诺·协同追问）
-                        </span>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            try {
-                              await navigator.clipboard.writeText(draftText);
-                              setCopiedGapId(gap.id);
-                              toast.success(`已复制「${followUp.targetLabel}」追问话术`);
-                              window.setTimeout(
-                                () => setCopiedGapId(null),
-                                1800
-                              );
-                            } catch {
-                              toast.error("复制失败");
-                            }
-                          }}
-                          className="inline-flex items-center gap-1 rounded bg-[#EFF6FF] px-1.5 py-0.5 font-semibold text-[#2563EB] hover:bg-[#DBEAFE]"
-                        >
-                          {copiedGapId === gap.id ? (
-                            <Check className="h-2.5 w-2.5 text-[#059669]" />
-                          ) : (
-                            <Copy className="h-2.5 w-2.5" />
-                          )}
-                          {copiedGapId === gap.id ? "已复制" : "复制追问"}
-                        </button>
-                      </div>
-                      <textarea
-                        value={draftText}
-                        onChange={(e) =>
-                          setCustomGapDrafts((prev) => ({
-                            ...prev,
-                            [gap.id]: e.target.value,
-                          }))
-                        }
-                        rows={3}
-                        className="w-full resize-none rounded border border-[#E2E8F0] bg-[#F8FAFC] p-1.5 text-[11px] leading-relaxed text-[#1E293B] outline-none focus:border-[#2563EB] focus:bg-white"
-                      />
-                    </div>
-                  ) : null}
-                </div>
-              );
-            })}
-          </div>
         </div>
       ) : null}
     </div>

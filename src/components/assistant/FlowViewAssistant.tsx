@@ -1,25 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import {
-  MessageSquarePlus,
-  Paperclip,
-  Send,
-  Settings2,
-  Shield,
-  Sparkles,
-  Zap,
-} from "lucide-react";
+import { Send, Shield, Sparkles, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { AuditTab } from "@/components/assistant/AuditTab";
 import { ChatQueryTab } from "@/components/assistant/ChatQueryTab";
-import { RuleSettingsTab } from "@/components/assistant/RuleSettingsTab";
+import { MaterialsGapsTab } from "@/components/assistant/MaterialsGapsTab";
 import { SourceMaterialsDrawer } from "@/components/assistant/SourceMaterialsDrawer";
 import { AppendMaterialModal } from "@/components/assistant/AppendMaterialModal";
 import type {
   AppendRippleResult,
+  AppliedFixRecord,
   AuditIssue,
   ChatMessage,
   GuardrailRule,
@@ -32,10 +25,13 @@ interface FlowViewAssistantProps {
   project: Project;
   version: ProjectVersion;
   activeTab: string;
+  focusedIssueId?: string | null;
+  recentFixes?: AppliedFixRecord[];
   onTabChange: (tab: string) => void;
   onPatchVersion: (patch: Partial<ProjectVersion>) => void;
   onApplyIssueFix: (issue: AuditIssue) => void;
   onApplyAllFixes: () => void;
+  onUndoIssueFix?: (issueId: string) => void;
   onLocateIssue: (blockId?: string, label?: string) => void;
   onToggleRule: (ruleId: string) => void;
   onAddRule: (rule: GuardrailRule) => void;
@@ -46,6 +42,7 @@ interface FlowViewAssistantProps {
     material: SourceMaterial,
     ripple: AppendRippleResult
   ) => void;
+  onSelectVersion?: (versionId: string) => void;
   externalSourceTrigger?: { nonce: number; ref?: string } | null;
 }
 
@@ -60,10 +57,13 @@ export function FlowViewAssistant({
   project,
   version,
   activeTab,
+  focusedIssueId,
+  recentFixes = [],
   onTabChange,
   onPatchVersion,
   onApplyIssueFix,
   onApplyAllFixes,
+  onUndoIssueFix,
   onLocateIssue,
   onToggleRule,
   onAddRule,
@@ -71,6 +71,7 @@ export function FlowViewAssistant({
   onToggleGap,
   onAddChatMessage,
   onApplyCrossViewAppend,
+  onSelectVersion,
   externalSourceTrigger,
 }: FlowViewAssistantProps) {
   const [engine, setEngine] = useState<"deepseek" | "local_fallback" | null>(
@@ -86,6 +87,7 @@ export function FlowViewAssistant({
   const [appendOpen, setAppendOpen] = useState(false);
 
   const unresolvedCount = version.issues.filter((i) => !i.resolved).length;
+  const openGapsCount = project.gaps.filter((g) => !g.resolved).length;
 
   const openSourceDrawer = (ref?: string) => {
     setHighlightRef(ref ?? null);
@@ -129,11 +131,11 @@ export function FlowViewAssistant({
       if (Array.isArray(data.issues)) {
         onPatchVersion({ issues: data.issues });
         toast.success(
-          `${data.engine === "deepseek" ? "DeepSeek Flash" : "本地规则"}审校完成：发现 ${data.issues.length} 项待审风险`
+          `${data.engine === "deepseek" ? "DeepSeek Flash" : "本地规则"}检查完成：发现 ${data.issues.length} 处待修改`
         );
       }
     } catch {
-      toast.error("审校请求失败，请稍后重试");
+      toast.error("检查请求失败，请稍后重试");
     } finally {
       setIsAuditing(false);
     }
@@ -213,66 +215,41 @@ export function FlowViewAssistant({
 
   return (
     <div className="sticky top-[68px] flex h-[calc(100vh-88px)] min-h-[560px] flex-col overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-xs">
-      {/* Header */}
-      <div className="border-b border-[#E2E8F0] px-4 pt-3.5 pb-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
-            <Sparkles className="h-4 w-4 text-[#2563EB]" />
-            <h2 className="text-[14px] font-semibold text-[#0F172A]">
-              FlowView 助手
-            </h2>
-          </div>
-
-          {engine === "deepseek" ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#EFF6FF] px-2 py-0.5 text-[10px] font-semibold text-[#1D4ED8]">
-              <Zap className="h-2.5 w-2.5" />
-              DeepSeek Flash
-            </span>
-          ) : engine === "local_fallback" ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#FFFBEB] px-2 py-0.5 text-[10px] font-semibold text-[#B45309]">
-              <Shield className="h-2.5 w-2.5" />
-              本地兜底
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[10px] font-medium text-[#64748B]">
-              待推理
-            </span>
-          )}
+      {/* Clean Single-Row Header */}
+      <div className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] px-4 py-3">
+        <div className="flex items-center gap-1.5">
+          <Sparkles className="h-4 w-4 text-[#2563EB]" />
+          <h2 className="text-[14px] font-semibold text-[#0F172A]">
+            FlowView 助手
+          </h2>
         </div>
 
-        <div className="mt-2.5 flex items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="xs"
-            onClick={() => openSourceDrawer()}
-            className="h-7 flex-1 gap-1 rounded-lg border-[#E2E8F0] bg-[#F8FAFC] text-[11px] font-medium text-[#334155] hover:bg-[#F1F5F9]"
-          >
-            <Paperclip className="h-3 w-3 text-[#64748B]" />
-            原始物料 ({project.materials.length})
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="xs"
-            onClick={() => setAppendOpen(true)}
-            className="h-7 flex-1 gap-1 rounded-lg border-[#DBEAFE] bg-[#EFF6FF] text-[11px] font-medium text-[#1D4ED8] hover:bg-[#DBEAFE]"
-          >
-            <MessageSquarePlus className="h-3 w-3" />
-            追加内容
-          </Button>
-        </div>
+        {engine === "deepseek" ? (
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#EFF6FF] px-2 py-0.5 text-[10px] font-semibold text-[#1D4ED8]">
+            <Zap className="h-2.5 w-2.5" />
+            DeepSeek Flash
+          </span>
+        ) : engine === "local_fallback" ? (
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#FFFBEB] px-2 py-0.5 text-[10px] font-semibold text-[#B45309]">
+            <Shield className="h-2.5 w-2.5" />
+            本地兜底
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[10px] font-medium text-[#64748B]">
+            就绪
+          </span>
+        )}
       </div>
 
-      {/* Tabs */}
+      {/* 3 Clear Tabs aligned with core value: 发前纠错 / AI 对话 / 资料与待办 */}
       <Tabs
         value={activeTab}
         onValueChange={onTabChange}
         className="flex min-h-0 flex-1 flex-col"
       >
-        <TabsList className="mx-4 mt-2.5 grid h-8 grid-cols-3 rounded-lg bg-[#F1F5F9] p-0.5">
+        <TabsList className="mx-4 mt-2.5 grid h-8 shrink-0 grid-cols-3 rounded-lg bg-[#F1F5F9] p-0.5">
           <TabsTrigger value="audit" className="text-[11px]">
-            审校提醒
+            发前纠错
             {unresolvedCount > 0 ? (
               <span className="font-mono-tabular ml-1 rounded-full bg-[#DC2626] px-1 text-[9px] font-bold text-white">
                 {unresolvedCount}
@@ -280,103 +257,125 @@ export function FlowViewAssistant({
             ) : null}
           </TabsTrigger>
           <TabsTrigger value="chat" className="text-[11px]">
-            对话查料
+            AI 对话
           </TabsTrigger>
-          <TabsTrigger value="rules" className="gap-0.5 text-[11px]">
-            <Settings2 className="h-3 w-3" />
-            规则
+          <TabsTrigger value="materials" className="text-[11px]">
+            资料与待办
+            {openGapsCount > 0 ? (
+              <span className="font-mono-tabular ml-1 rounded-full bg-[#D97706] px-1 text-[9px] font-bold text-white">
+                {openGapsCount}
+              </span>
+            ) : null}
           </TabsTrigger>
         </TabsList>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
-          <TabsContent value="audit" className="mt-0">
-            <AuditTab
-              project={project}
-              version={version}
-              isAuditing={isAuditing}
-              complianceScore={complianceScore}
-              lastSummary={lastSummary}
-              onRunAudit={() => void handleRunAudit()}
-              onLocateIssue={onLocateIssue}
-              onApplyFix={onApplyIssueFix}
-              onApplyAllFixes={onApplyAllFixes}
-              onToggleGap={onToggleGap}
-              onOpenSource={openSourceDrawer}
-            />
-          </TabsContent>
+        <TabsContent
+          value="audit"
+          className="mt-0 min-h-0 flex-1 overflow-y-auto px-4 py-3"
+        >
+          <AuditTab
+            version={version}
+            isAuditing={isAuditing}
+            complianceScore={complianceScore}
+            lastSummary={lastSummary}
+            focusedIssueId={focusedIssueId}
+            recentFixes={recentFixes}
+            onRunAudit={() => void handleRunAudit()}
+            onLocateIssue={onLocateIssue}
+            onApplyFix={onApplyIssueFix}
+            onApplyAllFixes={onApplyAllFixes}
+            onUndoIssueFix={onUndoIssueFix}
+            onOpenSource={openSourceDrawer}
+            onToggleRule={onToggleRule}
+            onAddRule={onAddRule}
+            onRemoveRule={onRemoveRule}
+          />
+        </TabsContent>
 
-          <TabsContent value="chat" className="mt-0">
+        <TabsContent
+          value="chat"
+          className="mt-0 flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden"
+        >
+          <div className="shrink-0 border-b border-[#F1F5F9] bg-[#F8FAFC]/80 px-4 py-2 text-[11px] text-[#64748B]">
+            直接发指令修改左侧文稿，或提问项目原始记录（附原文出处）
+          </div>
+
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
             <ChatQueryTab
               messages={project.chatHistory}
               isLoading={isChatting}
               onOpenSource={openSourceDrawer}
             />
-          </TabsContent>
+          </div>
 
-          <TabsContent value="rules" className="mt-0">
-            <RuleSettingsTab
-              version={version}
-              onToggleRule={onToggleRule}
-              onAddRule={onAddRule}
-              onRemoveRule={onRemoveRule}
-              onRunAudit={() => {
-                onTabChange("audit");
-                void handleRunAudit();
-              }}
-            />
-          </TabsContent>
-        </div>
-      </Tabs>
+          {/* Chat Input Bar lives exclusively inside AI 对话 Tab */}
+          <div className="shrink-0 border-t border-[#E2E8F0] bg-[#F8FAFC] p-3">
+            <div className="mb-2 flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() =>
+                  void handleSendChat("一键将当前页面做合规脱敏润色并去掉敏感报价")
+                }
+                className="rounded-full border border-[#E2E8F0] bg-white px-2.5 py-0.5 text-[10px] font-medium text-[#475569] hover:border-[#2563EB] hover:text-[#2563EB]"
+              >
+                ✦ 一键脱敏润色
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  void handleSendChat("去年拍的照片具体有什么问题？")
+                }
+                className="rounded-full border border-[#E2E8F0] bg-white px-2.5 py-0.5 text-[10px] font-medium text-[#475569] hover:border-[#2563EB] hover:text-[#2563EB]"
+              >
+                查去年照片问题
+              </button>
+            </div>
 
-      {/* Bottom Natural-Language Input Bar */}
-      <div className="border-t border-[#E2E8F0] bg-[#F8FAFC] p-3">
-        <div className="mb-2 flex flex-wrap gap-1.5">
-          <button
-            type="button"
-            onClick={() => void handleSendChat("一键将当前页面做合规脱敏润色并去掉敏感报价")}
-            className="rounded-full border border-[#E2E8F0] bg-white px-2.5 py-0.5 text-[10px] font-medium text-[#475569] hover:border-[#2563EB] hover:text-[#2563EB]"
-          >
-            ✦ 一键合规润色
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleSendChat("去年拍的照片具体有什么问题？")}
-            className="rounded-full border border-[#E2E8F0] bg-white px-2.5 py-0.5 text-[10px] font-medium text-[#475569] hover:border-[#2563EB] hover:text-[#2563EB]"
-          >
-            查去年照片问题
-          </button>
-        </div>
+            <div className="flex items-end gap-2 rounded-xl border border-[#CBD5E1] bg-white p-1.5 focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-[#2563EB]/15">
+              <textarea
+                value={inputValue}
+                onChange={(e) => setInputValue(e.target.value)}
+                onKeyDown={(e) => {
+                  if (
+                    e.key === "Enter" &&
+                    !e.shiftKey &&
+                    !e.nativeEvent.isComposing
+                  ) {
+                    e.preventDefault();
+                    void handleSendChat();
+                  }
+                }}
+                rows={2}
+                placeholder="输入改稿指令或提问原始记录..."
+                className="min-h-[38px] flex-1 resize-none border-0 bg-transparent px-1.5 py-1 text-[12px] leading-snug text-[#0F172A] outline-none placeholder:text-[#94A3B8]"
+              />
+              <Button
+                type="button"
+                size="icon-sm"
+                disabled={isChatting || !inputValue.trim()}
+                onClick={() => void handleSendChat()}
+                className="h-8 w-8 shrink-0 rounded-lg bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
+                aria-label="发送指令"
+              >
+                <Send className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          </div>
+        </TabsContent>
 
-        <div className="flex items-end gap-2 rounded-xl border border-[#CBD5E1] bg-white p-1.5 focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-[#2563EB]/15">
-          <textarea
-            value={inputValue}
-            onChange={(e) => setInputValue(e.target.value)}
-            onKeyDown={(e) => {
-              if (
-                e.key === "Enter" &&
-                !e.shiftKey &&
-                !e.nativeEvent.isComposing
-              ) {
-                e.preventDefault();
-                void handleSendChat();
-              }
-            }}
-            rows={2}
-            placeholder="输入改稿指令或提问原始物料..."
-            className="min-h-[38px] flex-1 resize-none border-0 bg-transparent px-1.5 py-1 text-[12px] leading-snug text-[#0F172A] outline-none placeholder:text-[#94A3B8]"
+        <TabsContent
+          value="materials"
+          className="mt-0 min-h-0 flex-1 overflow-y-auto px-4 py-3"
+        >
+          <MaterialsGapsTab
+            project={project}
+            onOpenAppend={() => setAppendOpen(true)}
+            onOpenSource={openSourceDrawer}
+            onToggleGap={onToggleGap}
+            onJumpToVersion={onSelectVersion}
           />
-          <Button
-            type="button"
-            size="icon-sm"
-            disabled={isChatting || !inputValue.trim()}
-            onClick={() => void handleSendChat()}
-            className="h-8 w-8 shrink-0 rounded-lg bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
-            aria-label="发送指令"
-          >
-            <Send className="h-3.5 w-3.5" />
-          </Button>
-        </div>
-      </div>
+        </TabsContent>
+      </Tabs>
 
       {/* Drawers & Modals */}
       <SourceMaterialsDrawer
@@ -394,7 +393,7 @@ export function FlowViewAssistant({
           const material: SourceMaterial = {
             id: `mat-app-${Date.now().toString(36)}`,
             type: "appended",
-            title: "追加补充内容记录",
+            title: "补充新进展记录",
             timestamp: nowTime(),
             content: rawText,
           };
@@ -408,8 +407,8 @@ export function FlowViewAssistant({
             role: "assistant",
             intent: "append",
             engine: result.engine,
-            content: `已完成跨视角联动分发：${result.summary}`,
-            appliedSummary: impactedSummary || "已归档至原始物料库",
+            content: `已同步更新各版本：${result.summary}`,
+            appliedSummary: impactedSummary || "已归档至原始记录",
             timestamp: nowTime(),
           });
           setEngine(result.engine);

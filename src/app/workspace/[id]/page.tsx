@@ -8,7 +8,6 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { WorkspaceHeader } from "@/components/workspace/WorkspaceHeader";
 import { DeliverableCanvas } from "@/components/workspace/DeliverableCanvas";
-import type { AppliedFixRecord } from "@/components/workspace/InlineRiskBanner";
 import { ExportConfirmModal } from "@/components/workspace/ExportConfirmModal";
 import { SharePreviewModal } from "@/components/workspace/SharePreviewModal";
 import { FlowViewAssistant } from "@/components/assistant/FlowViewAssistant";
@@ -20,6 +19,7 @@ import { exportVersionToDocx } from "@/lib/export-docx";
 import { buildWechatText, copyVersionToWechat } from "@/lib/export-wechat";
 import { buildOutboundCompanionNote } from "@/lib/sales-collab-kit";
 import type {
+  AppliedFixRecord,
   AuditIssue,
   HiddenOpportunity,
   ProjectVersion,
@@ -70,6 +70,7 @@ export default function WorkspacePage() {
     null
   );
   const [highlightedLabel, setHighlightedLabel] = useState<string | null>(null);
+  const [focusedIssueId, setFocusedIssueId] = useState<string | null>(null);
   const [sharePreviewOpen, setSharePreviewOpen] = useState(false);
   const [pendingExportFormat, setPendingExportFormat] = useState<
     "pdf" | "docx" | "wechat" | null
@@ -95,6 +96,7 @@ export default function WorkspacePage() {
     >
   >({});
   const highlightTimerRef = useRef<number | null>(null);
+  const focusedIssueTimerRef = useRef<number | null>(null);
 
   // Support share links: /workspace/[id]?preview=1&version=...
   useEffect(() => {
@@ -406,6 +408,17 @@ export default function WorkspacePage() {
     updateOpportunityStatus(project.id, activeVersion.id, oppId, status);
   };
 
+  const handleSelectIssueFromCanvas = (issue: AuditIssue) => {
+    setAssistantTab("audit");
+    setFocusedIssueId(issue.id);
+    if (focusedIssueTimerRef.current) {
+      window.clearTimeout(focusedIssueTimerRef.current);
+    }
+    focusedIssueTimerRef.current = window.setTimeout(() => {
+      setFocusedIssueId(null);
+    }, 2400);
+  };
+
   return (
     <div className="flex min-h-screen flex-col bg-[#F8FAFC]">
       <WorkspaceHeader
@@ -421,15 +434,10 @@ export default function WorkspacePage() {
         onAddVersion={(version) => addVersion(project.id, version)}
         onOpenPreview={() => setSharePreviewOpen(true)}
         onRequestExport={handleRequestExport}
-        onClickRiskPill={() => {
-          setAssistantTab("audit");
-          const first = activeVersion.issues.find((i) => !i.resolved);
-          locateBlock(first?.targetBlockId, first?.title);
-        }}
       />
 
       <main className="mx-auto grid w-full max-w-[1480px] flex-1 grid-cols-1 gap-5 px-4 py-5 sm:px-5 lg:grid-cols-10">
-        {/* Left 70%: Editable Interactive Deliverable Canvas & Multi-View Isolation Matrix */}
+        {/* Left 70%: Clean Editable Deliverable Canvas & Multi-Version Comparison */}
         <section className="min-w-0 lg:col-span-7">
           <DeliverableCanvas
             project={project}
@@ -446,26 +454,26 @@ export default function WorkspacePage() {
             onFixAllVersion={handleFixAllForVersion}
             highlightedBlockId={highlightedBlockId}
             highlightedLabel={highlightedLabel}
-            recentFixes={undoRecordsByVersion[activeVersion.id] ?? []}
             onPatchVersion={handlePatchVersion}
-            onApplyIssueFix={handleApplyIssueFix}
-            onUndoIssueFix={handleUndoIssueFix}
+            onSelectIssue={handleSelectIssueFromCanvas}
             onUpdateOpportunity={handleUpdateOpportunity}
-            onClickSource={(ref) => openMaterialsWithRef(ref)}
             onOpenMaterials={() => openMaterialsWithRef()}
           />
         </section>
 
-        {/* Right 30%: FlowView AI Assistant */}
+        {/* Right 30%: FlowView AI Assistant (3 Focused Tabs) */}
         <aside className="min-w-0 lg:col-span-3">
           <FlowViewAssistant
             project={project}
             version={activeVersion}
             activeTab={assistantTab}
+            focusedIssueId={focusedIssueId}
+            recentFixes={undoRecordsByVersion[activeVersion.id] ?? []}
             onTabChange={setAssistantTab}
             onPatchVersion={handlePatchVersion}
             onApplyIssueFix={handleApplyIssueFix}
             onApplyAllFixes={handleApplyAllFixes}
+            onUndoIssueFix={handleUndoIssueFix}
             onLocateIssue={locateBlock}
             onToggleRule={(ruleId) =>
               toggleRule(project.id, activeVersion.id, ruleId)
@@ -482,6 +490,10 @@ export default function WorkspacePage() {
                 .filter((d) => d.impacted)
                 .map((d) => d.versionId);
               setRecentlyUpdatedVersionIds(impactedIds);
+            }}
+            onSelectVersion={(versionId) => {
+              setActiveVersion(project.id, versionId);
+              setViewMode("editor");
             }}
             externalSourceTrigger={externalSourceTrigger}
           />

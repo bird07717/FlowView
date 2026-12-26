@@ -227,15 +227,15 @@ export function MultiViewMatrix({
           <div className="space-y-1">
             <div className="inline-flex items-center gap-1.5 rounded-full border border-[#BFDBFE] bg-white/90 px-2.5 py-0.5 text-[11px] font-semibold text-[#1D4ED8]">
               <Layers className="h-3 w-3 text-[#2563EB]" />
-              一源多视 · 信息物理隔离透视镜
+              全版本内容对比 · 发前防穿帮
             </div>
             <h2 className="text-[16px] font-bold tracking-tight text-[#0F172A] sm:text-[17px]">
-              同源 {project.materials.length} 份碎片物料 ➔ 按受众权限拆分为{" "}
-              {versions.length} 个隔离交付视角
+              同源 {project.materials.length} 份原始记录 ➔ 拆给{" "}
+              {versions.length} 类收件人看
             </h2>
             <p className="text-[12px] text-[#475569]">
-              直观对照同一项目在不同受众面前的<strong>品牌隐匿</strong>、
-              <strong>价格隔离</strong>与<strong>专属交付模块</strong>，杜绝发错群与报价串台。
+              一眼对比同一项目给不同人看时，哪些<strong>公司名已隐藏</strong>、
+              <strong>价格已分开</strong>、以及<strong>内容模块有何不同</strong>。
             </p>
           </div>
 
@@ -247,19 +247,19 @@ export function MultiViewMatrix({
                 className="inline-flex items-center gap-1.5 rounded-xl border border-[#CBD5E1] bg-white px-3 py-1.5 text-[11.5px] font-medium text-[#334155] shadow-2xs transition-colors hover:border-[#93C5FD] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
               >
                 <FileSpreadsheet className="h-3.5 w-3.5 text-[#2563EB]" />
-                查看同源输入物料 ({project.materials.length})
+                查看原始项目记录 ({project.materials.length})
               </button>
             ) : null}
 
             {totalUnresolved > 0 ? (
               <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3 py-1.5 text-[11.5px] font-semibold text-[#DC2626]">
                 <ShieldAlert className="h-3.5 w-3.5" />
-                跨视角共 {totalUnresolved} 项风险待隔离
+                共 {totalUnresolved} 处发前风险待修改
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-1.5 text-[11.5px] font-semibold text-[#047857]">
                 <ShieldCheck className="h-3.5 w-3.5" />
-                全部视角已完成合规隔离
+                全部版本均已通过发前检查
               </span>
             )}
           </div>

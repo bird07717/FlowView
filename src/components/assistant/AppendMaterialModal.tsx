@@ -157,7 +157,7 @@ export function AppendMaterialModal({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-[16px] font-semibold text-[#0F172A]">
             <GitBranch className="h-4.5 w-4.5 text-[#2563EB]" />
-            追加内容 · 跨视角联动分发
+            补充新进展 · 同步更新各版本
           </DialogTitle>
           <DialogDescription className="text-[12px] text-[#64748B]">
             输入新收到的补充要求、客户反馈或内部确认结果，AI 将识别各受众权限边界，生成

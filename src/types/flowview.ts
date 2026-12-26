@@ -172,6 +172,14 @@ export interface Project {
   chatHistory: ChatMessage[];
 }
 
+export interface AppliedFixRecord {
+  issueId: string;
+  issueTitle: string;
+  targetBlockId?: string;
+  beforeText: string;
+  afterText: string;
+}
+
 export interface ExportHistoryItem {
   id: string;
   projectId: string;
