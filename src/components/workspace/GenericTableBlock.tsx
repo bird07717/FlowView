@@ -1,6 +1,7 @@
 "use client";
 
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, X } from "lucide-react";
+import { toast } from "sonner";
 import type { GenericTableData } from "@/types/flowview";
 
 interface GenericTableBlockProps {
@@ -42,6 +43,36 @@ export function GenericTableBlock({
     });
   };
 
+  const updateColumnHeader = (cIdx: number, val: string) => {
+    if (!onChange) return;
+    onChange({
+      ...table,
+      columns: table.columns.map((col, idx) => (idx === cIdx ? val : col)),
+    });
+  };
+
+  const addColumn = () => {
+    if (!onChange) return;
+    onChange({
+      ...table,
+      columns: [...table.columns, `新列 ${table.columns.length + 1}`],
+      rows: table.rows.map((row) => [...row, ""]),
+    });
+  };
+
+  const removeColumn = (cIdx: number) => {
+    if (!onChange) return;
+    if (table.columns.length <= 1) {
+      toast.warning("表格至少保留 1 列；如需删除整张表请点击「移除表格」");
+      return;
+    }
+    onChange({
+      ...table,
+      columns: table.columns.filter((_, idx) => idx !== cIdx),
+      rows: table.rows.map((row) => row.filter((_, idx) => idx !== cIdx)),
+    });
+  };
+
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
@@ -59,7 +90,7 @@ export function GenericTableBlock({
           />
         )}
         {!readOnly ? (
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={addRow}
@@ -67,6 +98,14 @@ export function GenericTableBlock({
             >
               <Plus className="h-3 w-3" />
               新增一行
+            </button>
+            <button
+              type="button"
+              onClick={addColumn}
+              className="inline-flex items-center gap-1 rounded-md border border-[#E2E8F0] bg-white px-2 py-1 text-[11px] font-medium text-[#475569] hover:border-[#2563EB] hover:text-[#2563EB]"
+            >
+              <Plus className="h-3 w-3" />
+              新增一列
             </button>
             {onRemoveBlock ? (
               <button
@@ -87,8 +126,31 @@ export function GenericTableBlock({
           <thead className="bg-[#F8FAFC] text-[#475569]">
             <tr className="border-b border-[#E2E8F0]">
               {table.columns.map((col, idx) => (
-                <th key={`${col}-${idx}`} className="px-3 py-2.5 font-semibold whitespace-nowrap">
-                  {col}
+                <th
+                  key={idx}
+                  className="group/col px-3 py-2 font-semibold whitespace-nowrap"
+                >
+                  {readOnly ? (
+                    col
+                  ) : (
+                    <div className="flex items-center gap-1">
+                      <input
+                        value={col}
+                        onChange={(e) => updateColumnHeader(idx, e.target.value)}
+                        title="点击修改列头名称"
+                        className="min-w-[64px] flex-1 bg-transparent text-[12px] font-semibold text-[#475569] outline-none focus:rounded focus:bg-white focus:px-1 focus:ring-1 focus:ring-[#2563EB]/40"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeColumn(idx)}
+                        aria-label={`删除列 ${col}`}
+                        title="删除此列"
+                        className="rounded p-0.5 text-[#94A3B8] opacity-0 transition-opacity group-hover/col:opacity-100 hover:bg-[#FEF2F2] hover:text-[#DC2626]"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                  )}
                 </th>
               ))}
               {!readOnly ? <th className="w-10 px-2 py-2.5" /> : null}

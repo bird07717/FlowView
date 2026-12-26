@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getRoleMeta } from "@/lib/role-meta";
+import { DEFAULT_VIDEO_INDEX_TITLE } from "@/lib/video-index-defaults";
 import { cn } from "@/lib/utils";
 import type { Project, ProjectVersion } from "@/types/flowview";
 
@@ -51,30 +52,30 @@ function summarizeBrandIsolation(ver: ProjectVersion): {
   if (unresolvedBrand.length > 0) {
     return {
       tone: "danger",
-      badge: `⚠️ 检出 ${unresolvedBrand.length} 处原厂暴露`,
-      detail: `当前落款「${ver.docHeaderBrand}」或正文含原厂身份痕迹，待脱敏拦截`,
+      badge: `⚠️ 发现 ${unresolvedBrand.length} 处敏感身份暴露`,
+      detail: `当前落款「${ver.docHeaderBrand}」或正文含敏感身份痕迹，待修改替换`,
     };
   }
   if (ver.role === "client" || hasMaskBrand) {
     return {
       tone: "safe",
-      badge: "🛡 白标物理脱敏",
-      detail: `落款「${ver.docHeaderBrand}」，已剥离原厂公司名与自有型号暗示`,
+      badge: "🛡 已隐藏敏感身份",
+      detail: `落款「${ver.docHeaderBrand}」，已剥离内部公司名与敏感品牌暗示`,
     };
   }
   if (ver.role === "partner") {
     return {
       tone: "partner",
-      badge: ver.quoteHeader ? "🔒 渠道抬头锁定" : "🤝 渠道合作口径",
+      badge: ver.quoteHeader ? "🔒 合作方抬头已锁定" : "🤝 合作方沟通口径",
       detail: ver.quoteHeader
-        ? `抬头锁定为「${ver.quoteHeader}」，严防串发至最终业主`
-        : `落款「${ver.docHeaderBrand}」，仅面向代理伙伴沟通`,
+        ? `抬头锁定为「${ver.quoteHeader}」，避免混发给最终客户`
+        : `落款「${ver.docHeaderBrand}」，仅面向合作方伙伴沟通`,
     };
   }
   return {
     tone: "internal",
-    badge: "🏢 内部实名底牌",
-    detail: `落款「${ver.docHeaderBrand}」，保留完整原厂设备与研发固件上下文`,
+    badge: "🏢 内部实名视角",
+    detail: `落款「${ver.docHeaderBrand}」，保留完整内部评估、成本与协同记录`,
   };
 }
 
@@ -93,8 +94,8 @@ function summarizePriceIsolation(ver: ProjectVersion): {
   if (unresolvedPrice.length > 0) {
     return {
       tone: "danger",
-      badge: "🚨 报价串台预警",
-      detail: `检出残留金额「${unresolvedPrice[0]?.matchedText?.slice(0, 26) ?? "打包报价"}」，需立即剥离`,
+      badge: "⚠️ 发现价格外露风险",
+      detail: `检出残留金额「${unresolvedPrice[0]?.matchedText?.slice(0, 26) ?? "敏感报价"}」，建议及时移除`,
     };
   }
 
@@ -153,13 +154,20 @@ function summarizeDeliverableShape(ver: ProjectVersion): {
   subtext: string;
 } {
   if (ver.inspectionRows && ver.inspectionRows.length > 0) {
+    if (ver.videoIndexMode === "compact") {
+      return {
+        icon: "video",
+        label: `关键视频画面打点（${ver.inspectionRows.length} 个时间点）`,
+        subtext: "极简 2 列模式 · 适配 A4 纵向",
+      };
+    }
     const layoutNote =
       ver.printOrientation === "landscape"
         ? "A4 横向防截断已就绪"
         : "A4 竖版宽表待切横向";
     return {
       icon: "video",
-      label: `7 列影像索引宽表 + 视频跳秒（${ver.inspectionRows.length} 条锚点）`,
+      label: `${ver.videoIndexTitle || DEFAULT_VIDEO_INDEX_TITLE}（${ver.inspectionRows.length} 条锚点）`,
       subtext: layoutNote,
     };
   }
@@ -271,7 +279,7 @@ export function MultiViewMatrix({
             <thead>
               <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC]">
                 <th className="w-[132px] px-3.5 py-2.5 text-[11px] font-semibold text-[#64748B]">
-                  隔离控制维度
+                  对比维度
                 </th>
                 {versions.map((ver) => {
                   const meta = getRoleMeta(ver.role);
@@ -451,7 +459,7 @@ export function MultiViewMatrix({
                       {unresolved.length === 0 ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[10.5px] font-semibold text-[#059669]">
                           <CheckCircle2 className="h-3 w-3" />
-                          已合规隔离
+                          发前检查已通过
                         </span>
                       ) : (
                         <span
@@ -534,7 +542,7 @@ export function MultiViewMatrix({
                       className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#DC2626] px-2 py-1 text-[10.5px] font-semibold text-white shadow-2xs transition-colors hover:bg-[#B91C1C]"
                     >
                       <Sparkles className="h-2.5 w-2.5" />
-                      一键隔离 ({unresolved.length})
+                      一键修复 ({unresolved.length})
                     </button>
                   </div>
                 ) : null}
@@ -548,7 +556,7 @@ export function MultiViewMatrix({
                   onClick={() => onEnterEditVersion(ver.id)}
                   className="h-8 flex-1 gap-1 rounded-lg bg-[#2563EB] text-[11.5px] font-semibold text-white hover:bg-[#1D4ED8]"
                 >
-                  进入精编
+                  编辑此版
                   <ArrowRight className="h-3 w-3" />
                 </Button>
                 <Button
@@ -559,7 +567,7 @@ export function MultiViewMatrix({
                   className="h-8 gap-1 rounded-lg border-[#E2E8F0] px-2.5 text-[11.5px] text-[#475569] hover:border-[#BFDBFE] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
                 >
                   <Eye className="h-3.5 w-3.5" />
-                  预览客户态
+                  预览效果
                 </Button>
               </div>
             </div>
