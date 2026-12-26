@@ -6,6 +6,7 @@ import {
   ArrowRight,
   BookOpen,
   Check,
+  CheckSquare,
   Copy,
   ExternalLink,
   FileSpreadsheet,
@@ -22,11 +23,12 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { buildGapFollowUpDraft } from "@/lib/sales-collab-kit";
 import { cn } from "@/lib/utils";
-import type { Project, SourceMaterial } from "@/types/flowview";
+import type { Project, ProjectGap, SourceMaterial } from "@/types/flowview";
 
 interface MaterialsGapsTabProps {
   project: Project;
   onOpenAppend: () => void;
+  onAnswerGap?: (gap: ProjectGap) => void;
   onOpenSource: (sourceRef?: string) => void;
   onToggleGap: (gapId: string) => void;
   onJumpToVersion?: (versionId: string) => void;
@@ -52,6 +54,7 @@ function getMaterialIcon(type: SourceMaterial["type"]) {
 export function MaterialsGapsTab({
   project,
   onOpenAppend,
+  onAnswerGap,
   onOpenSource,
   onToggleGap,
   onJumpToVersion,
@@ -172,24 +175,37 @@ export function MaterialsGapsTab({
                     </label>
 
                     {!gap.resolved ? (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setExpandedGapId((prev) =>
-                            prev === gap.id ? null : gap.id
-                          )
-                        }
-                        className={cn(
-                          "inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-semibold transition-colors",
-                          isExpanded
-                            ? "border-[#2563EB] bg-[#2563EB] text-white"
-                            : "border-[#DBEAFE] bg-white text-[#1D4ED8] hover:bg-[#EFF6FF]"
-                        )}
-                        title="对外留白不瞎承诺，对内一键生成核实追问消息"
-                      >
-                        <MessageSquareShare className="h-2.5 w-2.5" />
-                        拟追问
-                      </button>
+                      <div className="flex shrink-0 items-center gap-1">
+                        {onAnswerGap ? (
+                          <button
+                            type="button"
+                            onClick={() => onAnswerGap(gap)}
+                            className="inline-flex items-center gap-1 rounded-md border border-[#A7F3D0] bg-[#ECFDF5] px-2 py-0.5 text-[10px] font-semibold text-[#047857] transition-colors hover:border-[#059669] hover:bg-[#059669] hover:text-white"
+                            title="已确认答案？点击录入进展、改稿并核销该待办"
+                          >
+                            <CheckSquare className="h-2.5 w-2.5" />
+                            填答复
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedGapId((prev) =>
+                              prev === gap.id ? null : gap.id
+                            )
+                          }
+                          className={cn(
+                            "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-semibold transition-colors",
+                            isExpanded
+                              ? "border-[#2563EB] bg-[#2563EB] text-white"
+                              : "border-[#DBEAFE] bg-white text-[#1D4ED8] hover:bg-[#EFF6FF]"
+                          )}
+                          title="对外留白不瞎承诺，对内一键生成核实追问消息"
+                        >
+                          <MessageSquareShare className="h-2.5 w-2.5" />
+                          拟追问
+                        </button>
+                      </div>
                     ) : null}
                   </div>
 

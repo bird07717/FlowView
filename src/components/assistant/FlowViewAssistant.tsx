@@ -20,6 +20,7 @@ import type {
   ChatMessage,
   GuardrailRule,
   Project,
+  ProjectGap,
   ProjectVersion,
   SourceMaterial,
 } from "@/types/flowview";
@@ -149,6 +150,9 @@ export function FlowViewAssistant({
   const [highlightRef, setHighlightRef] = useState<string | null>(null);
   const [appendOpen, setAppendOpen] = useState(false);
   const [appendInitText, setAppendInitText] = useState<string>("");
+  const [appendTargetGap, setAppendTargetGap] = useState<ProjectGap | null>(
+    null
+  );
   const handledChatNonceRef = useRef<number | null>(null);
   const sendingChatRef = useRef(false);
 
@@ -198,6 +202,7 @@ export function FlowViewAssistant({
 
   useEffect(() => {
     if (!externalAppendTrigger) return;
+    setAppendTargetGap(null);
     setAppendInitText(externalAppendTrigger.text);
     setAppendOpen(true);
   }, [externalAppendTrigger]);
@@ -467,7 +472,15 @@ export function FlowViewAssistant({
         >
           <MaterialsGapsTab
             project={project}
-            onOpenAppend={() => setAppendOpen(true)}
+            onOpenAppend={() => {
+              setAppendTargetGap(null);
+              setAppendOpen(true);
+            }}
+            onAnswerGap={(gap) => {
+              setAppendTargetGap(gap);
+              setAppendInitText("");
+              setAppendOpen(true);
+            }}
             onOpenSource={openSourceDrawer}
             onToggleGap={onToggleGap}
             onJumpToVersion={onSelectVersion}
@@ -487,10 +500,14 @@ export function FlowViewAssistant({
         open={appendOpen}
         onOpenChange={(next) => {
           setAppendOpen(next);
-          if (!next) setAppendInitText("");
+          if (!next) {
+            setAppendInitText("");
+            setAppendTargetGap(null);
+          }
         }}
         project={project}
         initialText={appendInitText}
+        targetGap={appendTargetGap}
         onApplyRipple={(rawText, result) => {
           const material: SourceMaterial = {
             id: `mat-app-${Date.now().toString(36)}`,

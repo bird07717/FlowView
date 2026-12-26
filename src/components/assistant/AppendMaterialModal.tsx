@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import {
   ArrowRight,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   GitBranch,
   Loader2,
   MessageSquarePlus,
@@ -25,14 +27,172 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { getRoleMeta } from "@/lib/role-meta";
 import { cn } from "@/lib/utils";
-import type { AppendRippleResult, Project } from "@/types/flowview";
+import type {
+  AppendRippleResult,
+  Project,
+  ProjectGap,
+  ProjectVersion,
+  VersionRippleAction,
+} from "@/types/flowview";
 
 interface AppendMaterialModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   project: Project;
   initialText?: string;
+  targetGap?: ProjectGap | null;
   onApplyRipple: (rawText: string, result: AppendRippleResult) => void;
+}
+
+interface PatchFieldDiff {
+  fieldLabel: string;
+  beforeText: string;
+  afterText: string;
+}
+
+function truncateExcerpt(text: string, maxLen = 78): string {
+  const normalized = text.replace(/\s+/g, " ").trim();
+  if (!normalized) return "（空）";
+  return normalized.length > maxLen
+    ? `${normalized.slice(0, maxLen)}…`
+    : normalized;
+}
+
+function summarizePatchDiffs(
+  currentVersion: ProjectVersion | undefined,
+  dispatch: VersionRippleAction
+): PatchFieldDiff[] {
+  if (!currentVersion || !dispatch.impacted) return [];
+  const diffs: PatchFieldDiff[] = [];
+  const patch = dispatch.patch;
+
+  if (patch) {
+    if (
+      typeof patch.docHeaderBrand === "string" &&
+      patch.docHeaderBrand !== currentVersion.docHeaderBrand
+    ) {
+      diffs.push({
+        fieldLabel: "页眉标识",
+        beforeText: truncateExcerpt(currentVersion.docHeaderBrand),
+        afterText: truncateExcerpt(patch.docHeaderBrand),
+      });
+    }
+
+    if (
+      typeof patch.introText === "string" &&
+      patch.introText !== currentVersion.introText
+    ) {
+      diffs.push({
+        fieldLabel: "导语说明",
+        beforeText: truncateExcerpt(currentVersion.introText),
+        afterText: truncateExcerpt(patch.introText),
+      });
+    }
+
+    if (Array.isArray(patch.sections) && patch.sections.length > 0) {
+      const oldSecMap = new Map(currentVersion.sections.map((s) => [s.id, s]));
+      for (const nextSec of patch.sections) {
+        const prevSec = oldSecMap.get(nextSec.id);
+        if (!prevSec) {
+          diffs.push({
+            fieldLabel: `新增章节「${nextSec.heading}」`,
+            beforeText: "无此章节",
+            afterText: truncateExcerpt(nextSec.body),
+          });
+        } else if (
+          prevSec.body !== nextSec.body ||
+          prevSec.heading !== nextSec.heading
+        ) {
+          const addedPart =
+            nextSec.body.startsWith(prevSec.body) &&
+            nextSec.body.length > prevSec.body.length
+              ? nextSec.body.slice(prevSec.body.length).trim()
+              : nextSec.body;
+          diffs.push({
+            fieldLabel: `章节「${nextSec.heading}」`,
+            beforeText: truncateExcerpt(prevSec.body),
+            afterText: truncateExcerpt(addedPart),
+          });
+        }
+      }
+    }
+
+    if (patch.genericTable) {
+      const prevRows = currentVersion.genericTable?.rows.length ?? 0;
+      const nextRows = patch.genericTable.rows.length;
+      diffs.push({
+        fieldLabel: `表格「${patch.genericTable.title}」`,
+        beforeText: currentVersion.genericTable
+          ? `原 ${prevRows} 行明细`
+          : "无表格",
+        afterText: `更新为 ${nextRows} 行数据（${patch.genericTable.columns.length} 列）`,
+      });
+    }
+
+    if (Array.isArray(patch.quoteItems)) {
+      const prevPending = (currentVersion.quoteItems ?? []).filter(
+        (q) => q.unitPrice === null
+      ).length;
+      const nextPending = patch.quoteItems.filter(
+        (q) => q.unitPrice === null
+      ).length;
+      const nextTotal = patch.quoteItems.reduce(
+        (sum, q) => sum + (q.unitPrice !== null ? q.unitPrice * q.qty : 0),
+        0
+      );
+      diffs.push({
+        fieldLabel: "分项报价单",
+        beforeText: `原 ${currentVersion.quoteItems?.length ?? 0} 项（${prevPending} 项待确认）`,
+        afterText: `更新为 ${patch.quoteItems.length} 项（已定合计 ¥${nextTotal.toLocaleString("zh-CN")}，${nextPending} 项待定）`,
+      });
+    }
+
+    if (patch.internalDealBoard) {
+      diffs.push({
+        fieldLabel: "内部核价与商机看板",
+        beforeText: truncateExcerpt(
+          currentVersion.internalDealBoard?.revisedPlan ?? ""
+        ),
+        afterText: truncateExcerpt(patch.internalDealBoard.revisedPlan),
+      });
+    }
+
+    if (
+      patch.printOrientation &&
+      patch.printOrientation !== currentVersion.printOrientation
+    ) {
+      diffs.push({
+        fieldLabel: "A4 打印版式",
+        beforeText:
+          currentVersion.printOrientation === "portrait" ? "A4 纵向" : "A4 横向",
+        afterText:
+          patch.printOrientation === "landscape"
+            ? "A4 横向防截断"
+            : "A4 纵向",
+      });
+    }
+
+    if (
+      typeof patch.footerNote === "string" &&
+      patch.footerNote !== currentVersion.footerNote
+    ) {
+      diffs.push({
+        fieldLabel: "页脚备注",
+        beforeText: truncateExcerpt(currentVersion.footerNote),
+        afterText: truncateExcerpt(patch.footerNote),
+      });
+    }
+  }
+
+  for (const r of dispatch.newRules) {
+    diffs.push({
+      fieldLabel: "新增防越界规则",
+      beforeText: "未配置该禁忌检查",
+      afterText: `+ ${r.label}`,
+    });
+  }
+
+  return diffs;
 }
 
 function getQuickExamplesForProject(
@@ -75,7 +235,6 @@ function getQuickExamplesForProject(
     ];
   }
 
-  // Generic dynamic suggestions for ANY new user/company project
   const openGap = project.gaps.find((g) => !g.resolved);
   const clientVer = project.versions.find((v) => v.role === "client");
   const partnerVer = project.versions.find((v) => v.role === "partner");
@@ -111,18 +270,28 @@ export function AppendMaterialModal({
   onOpenChange,
   project,
   initialText,
+  targetGap,
   onApplyRipple,
 }: AppendMaterialModalProps) {
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<AppendRippleResult | null>(null);
+  const [selectedVersions, setSelectedVersions] = useState<
+    Record<string, boolean>
+  >({});
+  const [expandedDiffIds, setExpandedDiffIds] = useState<
+    Record<string, boolean>
+  >({});
 
   useEffect(() => {
-    if (open && initialText && initialText.trim()) {
+    if (!open) return;
+    if (initialText && initialText.trim()) {
       setText(initialText.trim());
-      setResult(null);
+    } else if (targetGap) {
+      setText("");
     }
-  }, [open, initialText]);
+    setResult(null);
+  }, [open, initialText, targetGap]);
 
   const examples = getQuickExamplesForProject(project);
 
@@ -133,13 +302,17 @@ export function AppendMaterialModal({
     }
     setLoading(true);
     setResult(null);
+    const analysisInput = targetGap
+      ? `【回填核销待确认项：${targetGap.text}】\n${text.trim()}`
+      : text.trim();
+
     try {
       const res = await fetch("/api/ai/parse", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           mode: "append",
-          appendedText: text.trim(),
+          appendedText: analysisInput,
           project,
         }),
       });
@@ -150,17 +323,34 @@ export function AppendMaterialModal({
       if (data.rateLimited && data.error) {
         toast.warning(data.error);
       }
-      setResult({
+
+      const dispatches = Array.isArray(data.versionDispatches)
+        ? data.versionDispatches
+        : [];
+      const resolvedSet = new Set(
+        Array.isArray(data.resolvedGapIds) ? data.resolvedGapIds : []
+      );
+      if (targetGap) {
+        resolvedSet.add(targetGap.id);
+      }
+
+      const nextResult: AppendRippleResult = {
         engine: data.engine ?? "local_fallback",
         summary: data.summary ?? "已完成跨视角分发路线规划。",
         newGaps: Array.isArray(data.newGaps) ? data.newGaps : [],
-        resolvedGapIds: Array.isArray(data.resolvedGapIds)
-          ? data.resolvedGapIds
-          : [],
-        versionDispatches: Array.isArray(data.versionDispatches)
-          ? data.versionDispatches
-          : [],
+        resolvedGapIds: Array.from(resolvedSet),
+        versionDispatches: dispatches,
+      };
+      setResult(nextResult);
+
+      const initChecked: Record<string, boolean> = {};
+      const initExpanded: Record<string, boolean> = {};
+      dispatches.forEach((d) => {
+        initChecked[d.versionId] = d.impacted;
+        initExpanded[d.versionId] = d.impacted;
       });
+      setSelectedVersions(initChecked);
+      setExpandedDiffIds(initExpanded);
     } catch {
       toast.error("跨视角解析请求失败，请重试");
     } finally {
@@ -170,22 +360,52 @@ export function AppendMaterialModal({
 
   const handleConfirmDispatch = () => {
     if (!result) return;
-    onApplyRipple(text.trim(), result);
-    const impactedCount = result.versionDispatches.filter(
-      (d) => d.impacted
-    ).length;
+    const filteredDispatches = result.versionDispatches.map((d) => {
+      const keep = d.impacted && selectedVersions[d.versionId] !== false;
+      if (keep) return d;
+      return {
+        ...d,
+        impacted: false,
+        actionBadge: d.impacted ? "已按勾选跳过" : d.actionBadge,
+        changeSummary: d.impacted
+          ? "您已手动取消勾选此版本，本次不改写该视角文稿。"
+          : d.changeSummary,
+        newRules: [],
+        patch: undefined,
+      };
+    });
+
+    const resolvedSet = new Set(result.resolvedGapIds);
+    if (targetGap) resolvedSet.add(targetGap.id);
+
+    const finalResult: AppendRippleResult = {
+      ...result,
+      resolvedGapIds: Array.from(resolvedSet),
+      versionDispatches: filteredDispatches,
+    };
+
+    const recordedContent = targetGap
+      ? `【答复待办：${targetGap.text}】\n${text.trim()}`
+      : text.trim();
+
+    onApplyRipple(recordedContent, finalResult);
+    const impactedCount = filteredDispatches.filter((d) => d.impacted).length;
     setText("");
     setResult(null);
     onOpenChange(false);
     toast.success(
       impactedCount > 0
-        ? `已完成跨视角联动分发：同步更新 ${impactedCount} 个受众版本并归档物料`
-        : "已将补充内容归档至项目原始物料库"
+        ? `已完成联动分发：同步更新 ${impactedCount} 个版本${resolvedSet.size > 0 ? `并核销 ${resolvedSet.size} 项待办` : ""}`
+        : resolvedSet.size > 0
+          ? `已归档答复并核销 ${resolvedSet.size} 项待办`
+          : "已将补充内容归档至项目原始物料库"
     );
   };
 
-  const impactedCount =
-    result?.versionDispatches.filter((d) => d.impacted).length ?? 0;
+  const checkedImpactCount =
+    result?.versionDispatches.filter(
+      (d) => d.impacted && selectedVersions[d.versionId] !== false
+    ).length ?? 0;
 
   return (
     <Dialog
@@ -194,11 +414,13 @@ export function AppendMaterialModal({
         if (!loading) onOpenChange(next);
       }}
     >
-      <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-[660px]">
+      <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-[680px]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-[16px] font-semibold text-[#0F172A]">
             <GitBranch className="h-4.5 w-4.5 text-[#2563EB]" />
-            补充新进展 · 同步更新各版本
+            {targetGap
+              ? "填答复并同步更新各版本"
+              : "补充新进展 · 同步更新各版本"}
           </DialogTitle>
           <DialogDescription className="text-[12px] text-[#64748B]">
             输入新收到的补充要求、客户反馈或内部确认结果，AI 将识别各受众权限边界，生成
@@ -207,11 +429,23 @@ export function AppendMaterialModal({
         </DialogHeader>
 
         <div className="space-y-3.5 py-1">
+          {targetGap ? (
+            <div className="flex items-start gap-2 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5]/75 px-3 py-2 text-[12px] text-[#065F46]">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#059669]" />
+              <div className="min-w-0 flex-1">
+                <div className="font-semibold">正在回填核销待确认事项</div>
+                <p className="mt-0.5 text-[11.5px] leading-snug text-[#047857]">
+                  「{targetGap.text}」
+                </p>
+              </div>
+            </div>
+          ) : null}
+
           {/* Step 1: User Manual Input */}
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-1.5">
               <label className="text-[12px] font-semibold text-[#334155]">
-                1. 输入补充信息或变更要求
+                {targetGap ? "1. 填写核实结果或补充答复" : "1. 输入补充信息或变更要求"}
               </label>
               <span className="text-[11px] text-[#94A3B8]">
                 支持自由输入沟通要点、价格确认或新禁忌
@@ -225,40 +459,44 @@ export function AppendMaterialModal({
                 if (result) setResult(null);
               }}
               rows={3}
-              placeholder="请输入需要追加的最新进展、补充报价、内部核定结论或某受众版本的禁提要求..."
-              className="text-[12.5px] leading-relaxed"
+              placeholder={
+                targetGap
+                  ? "请输入已核实的具体答案（如确认价格、技术边界或交期结论），分发后将自动勾选完成该待办并改写对应版本..."
+                  : "请输入需要追加的最新进展、补充报价、内部核定结论或某受众版本的禁提要求..."
+              }
+              className="text-[12.5px] leading-relaxed md:text-[12.5px]"
             />
 
-            {/* Optional quick fill test inputs */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] text-[#94A3B8]">填入测试输入：</span>
-              {examples.map((ex) => (
-                <button
-                  key={ex.label}
-                  type="button"
-                  onClick={() => {
-                    setText(ex.text);
-                    setResult(null);
-                  }}
-                  className="rounded-full border border-[#DBEAFE] bg-[#EFF6FF]/75 px-2.5 py-0.5 text-[11px] font-medium text-[#1D4ED8] transition-colors hover:bg-[#DBEAFE]"
-                >
-                  {ex.label}
-                </button>
-              ))}
-            </div>
+            {!targetGap ? (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] text-[#94A3B8]">填入测试输入：</span>
+                {examples.map((ex) => (
+                  <button
+                    key={ex.label}
+                    type="button"
+                    onClick={() => {
+                      setText(ex.text);
+                      setResult(null);
+                    }}
+                    className="rounded-full border border-[#DBEAFE] bg-[#EFF6FF]/75 px-2.5 py-0.5 text-[11px] font-medium text-[#1D4ED8] transition-colors hover:bg-[#DBEAFE]"
+                  >
+                    {ex.label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
           </div>
 
           {/* Step 2: Visual Cross-View Dispatch Roadmap */}
           {result ? (
             <div className="space-y-3 rounded-2xl border border-[#BFDBFE] bg-gradient-to-b from-[#EFF6FF]/80 via-white to-[#F8FAFC] p-4">
-              {/* Roadmap Header Node */}
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DBEAFE] pb-2.5">
                 <div className="flex items-center gap-1.5">
                   <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[#2563EB] text-white">
                     <GitBranch className="h-3 w-3" />
                   </span>
                   <span className="text-[13px] font-bold text-[#0F172A]">
-                    2. 跨视角联动分发路线图
+                    2. 跨视角联动分发路线图（勾选确认改动范围）
                   </span>
                 </div>
 
@@ -266,7 +504,7 @@ export function AppendMaterialModal({
                   {result.resolvedGapIds.length > 0 ? (
                     <span className="inline-flex items-center gap-1 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2 py-0.5 text-[10.5px] font-semibold text-[#047857]">
                       <CheckCircle2 className="h-3 w-3" />
-                      核销 {result.resolvedGapIds.length} 项缺口
+                      核销 {result.resolvedGapIds.length} 项待办
                     </span>
                   ) : null}
 
@@ -292,14 +530,24 @@ export function AppendMaterialModal({
               <div className="relative ml-2.5 space-y-2.5 border-l-2 border-[#93C5FD] pl-4">
                 {result.versionDispatches.map((dispatch) => {
                   const meta = getRoleMeta(dispatch.role);
+                  const currentVer = project.versions.find(
+                    (v) => v.id === dispatch.versionId
+                  );
+                  const diffs = summarizePatchDiffs(currentVer, dispatch);
+                  const isChecked =
+                    dispatch.impacted &&
+                    selectedVersions[dispatch.versionId] !== false;
+                  const isDiffExpanded = Boolean(
+                    expandedDiffIds[dispatch.versionId]
+                  );
+
                   return (
                     <div key={dispatch.versionId} className="relative">
-                      {/* Horizontal branch connector dot */}
                       <span
                         aria-hidden="true"
                         className={cn(
                           "absolute top-4 -left-[21px] h-2.5 w-2.5 rounded-full border-2 border-white",
-                          dispatch.impacted
+                          isChecked
                             ? "bg-[#2563EB] ring-2 ring-[#BFDBFE]"
                             : "bg-[#CBD5E1]"
                         )}
@@ -308,13 +556,27 @@ export function AppendMaterialModal({
                       <div
                         className={cn(
                           "rounded-xl border p-3 transition-all",
-                          dispatch.impacted
+                          isChecked
                             ? "border-[#93C5FD] bg-white shadow-2xs"
-                            : "border-[#E2E8F0] bg-[#F8FAFC]/80 opacity-85"
+                            : "border-[#E2E8F0] bg-[#F8FAFC]/80 opacity-80"
                         )}
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex items-center gap-2">
+                            {dispatch.impacted ? (
+                              <input
+                                type="checkbox"
+                                checked={isChecked}
+                                onChange={(e) =>
+                                  setSelectedVersions((prev) => ({
+                                    ...prev,
+                                    [dispatch.versionId]: e.target.checked,
+                                  }))
+                                }
+                                aria-label={`同步更新 ${dispatch.versionName}`}
+                                className="h-4 w-4 cursor-pointer rounded accent-[#2563EB]"
+                              />
+                            ) : null}
                             <span
                               className={cn(
                                 "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] font-semibold",
@@ -337,36 +599,76 @@ export function AppendMaterialModal({
                             </span>
                           </div>
 
-                          <span
-                            className={cn(
-                              "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold",
-                              dispatch.impacted
-                                ? "bg-[#EFF6FF] text-[#1D4ED8] ring-1 ring-[#BFDBFE]"
-                                : "bg-[#F1F5F9] text-[#64748B]"
-                            )}
-                          >
-                            {dispatch.impacted ? (
-                              <Sparkles className="h-2.5 w-2.5 text-[#2563EB]" />
-                            ) : (
-                              <ShieldCheck className="h-3 w-3 text-[#059669]" />
-                            )}
-                            {dispatch.actionBadge}
-                          </span>
+                          <div className="flex items-center gap-1.5">
+                            {dispatch.impacted && diffs.length > 0 ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setExpandedDiffIds((prev) => ({
+                                    ...prev,
+                                    [dispatch.versionId]:
+                                      !prev[dispatch.versionId],
+                                  }))
+                                }
+                                className="inline-flex items-center gap-0.5 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 text-[10.5px] font-medium text-[#475569] hover:border-[#BFDBFE] hover:text-[#1D4ED8]"
+                              >
+                                {isDiffExpanded ? "收起对比" : `改前/改后 (${diffs.length})`}
+                                {isDiffExpanded ? (
+                                  <ChevronUp className="h-3 w-3" />
+                                ) : (
+                                  <ChevronDown className="h-3 w-3" />
+                                )}
+                              </button>
+                            ) : null}
+                            <span
+                              className={cn(
+                                "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold",
+                                isChecked
+                                  ? "bg-[#EFF6FF] text-[#1D4ED8] ring-1 ring-[#BFDBFE]"
+                                  : "bg-[#F1F5F9] text-[#64748B]"
+                              )}
+                            >
+                              {isChecked ? (
+                                <Sparkles className="h-2.5 w-2.5 text-[#2563EB]" />
+                              ) : (
+                                <ShieldCheck className="h-3 w-3 text-[#059669]" />
+                              )}
+                              {dispatch.impacted && !isChecked
+                                ? "已取消勾选"
+                                : dispatch.actionBadge}
+                            </span>
+                          </div>
                         </div>
 
                         <p className="mt-1.5 text-[11.5px] leading-relaxed text-[#475569]">
                           {dispatch.changeSummary}
                         </p>
 
-                        {dispatch.newRules.length > 0 ? (
-                          <div className="mt-2 flex flex-wrap gap-1.5">
-                            {dispatch.newRules.map((rule) => (
-                              <span
-                                key={rule.id}
-                                className="inline-flex items-center gap-1 rounded-md border border-[#FECACA] bg-[#FEF2F2] px-2 py-0.5 text-[10.5px] font-medium text-[#B91C1C]"
-                              >
-                                + 红线规则：{rule.label}
-                              </span>
+                        {/* Before vs After Field Diff Preview */}
+                        {dispatch.impacted &&
+                        isDiffExpanded &&
+                        diffs.length > 0 ? (
+                          <div className="mt-2.5 space-y-1.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 text-[11px]">
+                            {diffs.map((diff, idx) => (
+                              <div key={idx} className="space-y-1">
+                                <div className="font-semibold text-[#334155]">
+                                  {diff.fieldLabel}
+                                </div>
+                                <div className="rounded bg-[#FEF2F2] px-2 py-1 text-[#B91C1C]">
+                                  <span className="mr-1 font-mono font-bold">
+                                    −
+                                  </span>
+                                  <span className="line-through">
+                                    {diff.beforeText}
+                                  </span>
+                                </div>
+                                <div className="rounded bg-[#ECFDF5] px-2 py-1 font-medium text-[#047857]">
+                                  <span className="mr-1 font-mono font-bold">
+                                    +
+                                  </span>
+                                  <span>{diff.afterText}</span>
+                                </div>
+                              </div>
                             ))}
                           </div>
                         ) : null}
@@ -409,7 +711,11 @@ export function AppendMaterialModal({
               >
                 <Sparkles className="h-3.5 w-3.5" />
                 一键联动分发
-                {impactedCount > 0 ? `（更新 ${impactedCount} 个视角）` : ""}
+                {checkedImpactCount > 0
+                  ? `（更新 ${checkedImpactCount} 个视角）`
+                  : result.resolvedGapIds.length > 0
+                    ? "（归档并核销待办）"
+                    : "（仅归档记录）"}
               </Button>
             </>
           ) : (
