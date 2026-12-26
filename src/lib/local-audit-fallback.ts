@@ -573,7 +573,9 @@ export function runLocalAppendParse(
         // Explicitly note commercial isolation when pricing arrived in the input
         if (
           notes.length === 0 &&
-          (hasBeaconConfirm || hasSingleBridgePricing || priceMatch)
+          (hasBeaconConfirm ||
+            hasSingleBridgePricing ||
+            /底价|成本|人天底价|结算价|渠道价/.test(text))
         ) {
           return {
             versionId: ver.id,
@@ -582,9 +584,28 @@ export function runLocalAppendParse(
             impacted: false,
             actionBadge: "敏感报价已隔离",
             changeSummary:
-              "新内容中的渠道/内部价格信息已被自动阻断，不写入业主白标版本。",
+              "新内容中的渠道/内部价格信息已被自动阻断，不写入对外白标版本。",
             newRules: [],
           };
+        }
+
+        // Generic substantive content update for client versions (no internal/price leaks)
+        if (
+          notes.length === 0 &&
+          text.length >= 10 &&
+          !/内部留底|仅内部|底价|成本|结算/.test(text)
+        ) {
+          const brief = text.replace(/\s+/g, " ").slice(0, 120);
+          patch.sections = ver.sections.map((s, idx) =>
+            idx === 0
+              ? {
+                  ...s,
+                  body: `${s.body}\n• [最新进展同步] ${brief}${text.length > 120 ? "…" : ""}`,
+                }
+              : s
+          );
+          notes.push("将最新补充进展同步修订至正文章节");
+          badge = "同步修订正文";
         }
       }
 
@@ -631,6 +652,25 @@ export function runLocalAppendParse(
           );
           notes.push("更新进水口清理挂起项工况说明，维持报价留空防亏损");
           badge = "更新挂起项边界";
+        }
+
+        // Generic update for partner view when substantive non-internal info arrives
+        if (
+          notes.length === 0 &&
+          text.length >= 10 &&
+          !/内部留底|仅内部/.test(text)
+        ) {
+          const brief = text.replace(/\s+/g, " ").slice(0, 100);
+          patch.sections = ver.sections.map((s, idx) =>
+            idx === 0
+              ? {
+                  ...s,
+                  body: `${s.body}\n• [补充同步] ${brief}${text.length > 100 ? "…" : ""}`,
+                }
+              : s
+          );
+          notes.push("将最新沟通要点同步补充至合作方正文章节");
+          badge = "同步修订正文";
         }
 
         if (hasLayoutFeedback && notes.length === 0) {

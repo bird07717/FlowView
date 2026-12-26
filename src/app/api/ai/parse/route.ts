@@ -18,7 +18,8 @@ export const dynamic = "force-dynamic";
 
 const APPEND_SYSTEM_PROMPT = `你是 FlowView 的跨视角增量物料分发引擎。用户为已有项目录入了一段新的补充信息/客户反馈/内部确认结果。
 该项目下同时存在多个不同受众视角版本（如 client 业主白标版、partner 渠道报价版、internal 内部推进版）。
-请严格遵守各版本的角色与信息隔离边界（例如：渠道报价/内部底价绝不能写入业主白标版；业主的禁提词红线应挂到业主版；待定报价补齐应写入渠道报价版的 quoteItems；内部底价或商机进展应写入内部版的 internalDealBoard 或 sections），为每个版本规划联动分发动作（versionDispatches）。
+请严格遵守各版本的角色与信息隔离边界（例如：渠道报价/内部底价/成本绝不能写入 client 客户对外版；客户的禁提词红线应挂到对外版；待定报价补齐应写入 partner 版本的 quoteItems；内部底价或商机进展应写入 internal 版本的 internalDealBoard 或 sections），为每个版本规划联动分发动作（versionDispatches）。
+除了页眉/导语/页脚/报价单/内部核价板外，**当新补充信息涉及业务进展、技术参数、范围调整、表内待填项或需新增章节时，请同步在 patch 中返回更新后的完整 sections 数组和/或 genericTable 对象，真正改写或扩写正文与表格**。
 同时提取：
 - resolvedGapIds：existingGaps 中被本次新信息明确解决的缺口 id 列表；
 - newGaps：新出现的未决疑问缺口（如有）。
@@ -32,7 +33,7 @@ const APPEND_SYSTEM_PROMPT = `你是 FlowView 的跨视角增量物料分发引�
     {
       "versionId": "必须与输入 versions 中的 id 完全一致",
       "impacted": true,
-      "actionBadge": "4~7字短标签，如 新增红线拦截 / 补齐挂起报价槽 / 更新内部商机 / 版式防截断修复 / 敏感报价已隔离",
+      "actionBadge": "4~7字短标签，如 修订正文与表格 / 新增红线拦截 / 补齐挂起报价槽 / 更新内部商机 / 版式防截断修复 / 敏感报价已隔离",
       "changeSummary": "一句话讲清对该版本的具体修改或隔离原因",
       "newRules": [
         { "label": "规则短名", "type": "custom_semantic", "description": "规则说明", "keywords": ["禁词"] }
@@ -41,6 +42,8 @@ const APPEND_SYSTEM_PROMPT = `你是 FlowView 的跨视角增量物料分发引�
         "docHeaderBrand": "可选新页眉",
         "introText": "可选新导语",
         "footerNote": "可选新页脚",
+        "sections": [{ "id": "保留原 id 或新 id", "heading": "章节标题", "body": "更新后的完整正文内容" }],
+        "genericTable": { "id": "原表格 id", "title": "表标题", "columns": ["列1", "列2"], "rows": [["值1", "值2"]] },
         "printOrientation": "portrait 或 landscape（仅需改版式时传）",
         "quoteItems": "可选完整更新后的 quoteItems 数组（仅当该版本原本有 quoteItems 且需补入单价/配件时传）",
         "internalDealBoard": "可选完整更新后的 internalDealBoard 对象（仅当该版本原本有 internalDealBoard 且需更新核价/商机时传）"
@@ -179,6 +182,19 @@ export async function POST(req: Request) {
               hasWideTable:
                 Boolean(v.inspectionRows?.length) ||
                 Boolean(v.genericTable && v.genericTable.columns.length >= 6),
+              sections: v.sections.slice(0, 6).map((s) => ({
+                id: s.id,
+                heading: s.heading,
+                body: clampInputText(s.body, 600),
+              })),
+              genericTable: v.genericTable
+                ? {
+                    id: v.genericTable.id,
+                    title: v.genericTable.title,
+                    columns: v.genericTable.columns,
+                    rows: v.genericTable.rows.slice(0, 12),
+                  }
+                : undefined,
               quoteItems: v.quoteItems,
               internalDealBoard: v.internalDealBoard,
             })),
@@ -241,6 +257,50 @@ export async function POST(req: Request) {
             }
             if (typeof p.footerNote === "string" && p.footerNote.trim()) {
               cleanPatch.footerNote = p.footerNote.trim();
+            }
+            if (Array.isArray(p.sections) && p.sections.length > 0) {
+              const validSections = p.sections
+                .filter(
+                  (s) =>
+                    s &&
+                    typeof s === "object" &&
+                    typeof s.heading === "string" &&
+                    s.heading.trim().length > 0 &&
+                    typeof s.body === "string"
+                )
+                .map((s, sIdx) => ({
+                  id:
+                    typeof s.id === "string" && s.id.trim()
+                      ? s.id.trim()
+                      : `sec-app-${Date.now().toString(36)}-${vIdx}-${sIdx}`,
+                  heading: s.heading.trim(),
+                  body: s.body,
+                }));
+              if (validSections.length > 0) {
+                cleanPatch.sections = validSections;
+              }
+            }
+            if (
+              p.genericTable &&
+              typeof p.genericTable === "object" &&
+              Array.isArray(p.genericTable.columns) &&
+              p.genericTable.columns.length > 0 &&
+              Array.isArray(p.genericTable.rows)
+            ) {
+              cleanPatch.genericTable = {
+                id:
+                  typeof p.genericTable.id === "string" && p.genericTable.id.trim()
+                    ? p.genericTable.id.trim()
+                    : ver.genericTable?.id || `tbl-app-${Date.now().toString(36)}`,
+                title:
+                  typeof p.genericTable.title === "string" && p.genericTable.title.trim()
+                    ? p.genericTable.title.trim()
+                    : ver.genericTable?.title || "更新后明细表",
+                columns: p.genericTable.columns.map((c) => String(c ?? "")),
+                rows: p.genericTable.rows
+                  .filter((r) => Array.isArray(r))
+                  .map((r) => r.map((cell) => String(cell ?? ""))),
+              };
             }
             if (
               p.printOrientation === "landscape" ||

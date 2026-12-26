@@ -548,10 +548,32 @@ export default function WorkspacePage() {
             onAddChatMessage={(msg) => addChatMessage(project.id, msg)}
             onApplyCrossViewAppend={(mat, ripple) => {
               applyCrossViewAppend(project.id, mat, ripple);
-              const impactedIds = ripple.versionDispatches
-                .filter((d) => d.impacted)
-                .map((d) => d.versionId);
-              setRecentlyUpdatedVersionIds(impactedIds);
+              const impacted = ripple.versionDispatches.filter((d) => d.impacted);
+              setRecentlyUpdatedVersionIds(impacted.map((d) => d.versionId));
+
+              const currentDispatch = impacted.find(
+                (d) => d.versionId === activeVersion.id
+              );
+              if (currentDispatch) {
+                const targetBlock = currentDispatch.patch?.genericTable
+                  ? "genericTable"
+                  : currentDispatch.patch?.sections?.[0]?.id
+                    ? currentDispatch.patch.sections[0].id
+                    : currentDispatch.patch?.quoteItems
+                      ? "quoteHeader"
+                      : currentDispatch.patch?.internalDealBoard
+                        ? "internalDealBoard"
+                        : currentDispatch.patch?.introText
+                          ? "introText"
+                          : currentDispatch.patch?.footerNote
+                            ? "footerNote"
+                            : undefined;
+                if (targetBlock) {
+                  window.setTimeout(() => {
+                    locateBlock(targetBlock, "已联动更新");
+                  }, 140);
+                }
+              }
             }}
             onSelectVersion={(versionId) => {
               setActiveVersion(project.id, versionId);
