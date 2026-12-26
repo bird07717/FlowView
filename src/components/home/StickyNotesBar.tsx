@@ -203,7 +203,7 @@ export function StickyNotesBar({
                         type="button"
                         onClick={() =>
                           router.push(
-                            `/workspace/${autoMatch.project.id}?appendNote=${encodeURIComponent(trimmed)}`
+                            `/workspace/${autoMatch.project.id}?appendNote=${encodeURIComponent(trimmed)}&autoAnalyze=1`
                           )
                         }
                         className="flex w-full items-center justify-center gap-1 rounded-md border border-[#BFDBFE] bg-white/95 px-2 py-1 text-[10.5px] font-semibold text-[#1D4ED8] shadow-2xs transition-colors hover:bg-[#2563EB] hover:text-white"
@@ -256,7 +256,7 @@ export function StickyNotesBar({
                               key={proj.id}
                               onClick={() =>
                                 router.push(
-                                  `/workspace/${proj.id}?appendNote=${encodeURIComponent(trimmed)}`
+                                  `/workspace/${proj.id}?appendNote=${encodeURIComponent(trimmed)}&autoAnalyze=1`
                                 )
                               }
                               className="cursor-pointer text-[12px]"

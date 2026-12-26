@@ -34,6 +34,7 @@ import { TRIAL_RAW_FRAGMENT_SAMPLES } from "@/data/seed-projects";
 import {
   detectTextIntent,
   getShortProjectName,
+  inferTargetVersionId,
   matchProjectFromText,
   type DetectedTextIntent,
 } from "@/lib/project-intent-match";
@@ -129,6 +130,9 @@ export function WorkspaceBanner({
 
   // Assistant mode states
   const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>([]);
+  const [selectedTargetVersionId, setSelectedTargetVersionId] = useState<
+    string | null
+  >(null);
   const [activeSlashCmd, setActiveSlashCmd] =
     useState<SlashCommandOption | null>(null);
   const [manualSingleIntent, setManualSingleIntent] =
@@ -200,6 +204,29 @@ export function WorkspaceBanner({
     if (manualSingleIntent) return manualSingleIntent;
     return detectTextIntent(prompt);
   }, [activeSlashCmd, manualSingleIntent, prompt]);
+
+  const singleTargetKey =
+    selectedProjectIds.length === 1 ? selectedProjectIds[0] : "";
+  useEffect(() => {
+    setSelectedTargetVersionId(null);
+  }, [singleTargetKey]);
+
+  const inferredTargetVersionId = useMemo(() => {
+    if (selectedProjects.length !== 1) return "";
+    return inferTargetVersionId(selectedProjects[0], prompt);
+  }, [selectedProjects, prompt]);
+
+  const effectiveTargetVersionId = useMemo(() => {
+    if (selectedProjects.length !== 1) return "";
+    const target = selectedProjects[0];
+    if (
+      selectedTargetVersionId &&
+      target.versions.some((v) => v.id === selectedTargetVersionId)
+    ) {
+      return selectedTargetVersionId;
+    }
+    return inferredTargetVersionId;
+  }, [selectedProjects, selectedTargetVersionId, inferredTargetVersionId]);
 
   const { projects: menuProjects, slashOptions: menuSlashOptions } = useMemo(
     () =>
@@ -333,7 +360,7 @@ export function WorkspaceBanner({
       if (resolvedSingleIntent === "append") {
         if (trimmed) {
           router.push(
-            `/workspace/${target.id}?appendNote=${encodeURIComponent(trimmed)}`
+            `/workspace/${target.id}?appendNote=${encodeURIComponent(trimmed)}&autoAnalyze=1`
           );
         } else {
           router.push(`/workspace/${target.id}?openAppend=1`);
@@ -342,12 +369,15 @@ export function WorkspaceBanner({
       }
 
       if (resolvedSingleIntent === "edit") {
+        const versionQuery = effectiveTargetVersionId
+          ? `version=${encodeURIComponent(effectiveTargetVersionId)}&`
+          : "";
         if (trimmed) {
           router.push(
-            `/workspace/${target.id}?aiPrompt=${encodeURIComponent(trimmed)}`
+            `/workspace/${target.id}?${versionQuery}aiPrompt=${encodeURIComponent(trimmed)}`
           );
         } else {
-          router.push(`/workspace/${target.id}?openChat=1`);
+          router.push(`/workspace/${target.id}?${versionQuery}openChat=1`);
         }
         return;
       }
@@ -705,6 +735,45 @@ export function WorkspaceBanner({
                   已关联 {selectedProjects.length} 个项目 · 将联合分析对比
                 </span>
               ) : null}
+              {/* Single project target version selector when editing */}
+              {singleTarget &&
+              resolvedSingleIntent === "edit" &&
+              singleTarget.versions.length > 1 ? (
+                <div className="flex w-full flex-wrap items-center gap-1.5 border-t border-[#E2E8F0]/80 pt-1.5 text-[10.5px]">
+                  <span className="shrink-0 font-medium text-[#64748B]">
+                    改稿目标版本：
+                  </span>
+                  {singleTarget.versions.map((ver) => {
+                    const isSelected = ver.id === effectiveTargetVersionId;
+                    const isAutoMatched =
+                      !selectedTargetVersionId &&
+                      ver.id === inferredTargetVersionId &&
+                      Boolean(prompt.trim());
+                    return (
+                      <button
+                        key={ver.id}
+                        type="button"
+                        onClick={() => setSelectedTargetVersionId(ver.id)}
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-medium transition-colors",
+                          isSelected
+                            ? "border-[#2563EB] bg-[#2563EB] text-white shadow-2xs"
+                            : "border-[#E2E8F0] bg-white text-[#475569] hover:border-[#BFDBFE] hover:text-[#1D4ED8]"
+                        )}
+                      >
+                        <span className="max-w-[140px] truncate">
+                          {ver.name}
+                        </span>
+                        {isAutoMatched ? (
+                          <span className="rounded bg-white/25 px-1 text-[9.5px] font-normal">
+                            自动匹配
+                          </span>
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
             </div>
           ) : null}
 
@@ -794,7 +863,7 @@ export function WorkspaceBanner({
                   type="button"
                   onClick={() =>
                     router.push(
-                      `/workspace/${organizeMatch.project.id}?appendNote=${encodeURIComponent(prompt.trim())}`
+                      `/workspace/${organizeMatch.project.id}?appendNote=${encodeURIComponent(prompt.trim())}&autoAnalyze=1`
                     )
                   }
                   className="inline-flex items-center gap-1 rounded-lg bg-[#2563EB] px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-[#1D4ED8]"

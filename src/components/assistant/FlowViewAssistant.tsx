@@ -57,8 +57,16 @@ interface FlowViewAssistantProps {
   ) => void;
   onSelectVersion?: (versionId: string) => void;
   externalSourceTrigger?: { nonce: number; ref?: string } | null;
-  externalAppendTrigger?: { nonce: number; text: string } | null;
-  externalChatTrigger?: { nonce: number; prompt: string } | null;
+  externalAppendTrigger?: {
+    nonce: number;
+    text: string;
+    autoAnalyze?: boolean;
+  } | null;
+  externalChatTrigger?: {
+    nonce: number;
+    prompt: string;
+    versionId?: string;
+  } | null;
 }
 
 function nowTime(): string {
@@ -154,6 +162,10 @@ export function FlowViewAssistant({
   const [highlightRef, setHighlightRef] = useState<string | null>(null);
   const [appendOpen, setAppendOpen] = useState(false);
   const [appendInitText, setAppendInitText] = useState<string>("");
+  const [appendAutoAnalyze, setAppendAutoAnalyze] = useState(false);
+  const [appendAutoNonce, setAppendAutoNonce] = useState<number | undefined>(
+    undefined
+  );
   const [appendTargetGap, setAppendTargetGap] = useState<ProjectGap | null>(
     null
   );
@@ -208,6 +220,8 @@ export function FlowViewAssistant({
     if (!externalAppendTrigger) return;
     setAppendTargetGap(null);
     setAppendInitText(externalAppendTrigger.text);
+    setAppendAutoAnalyze(Boolean(externalAppendTrigger.autoAnalyze));
+    setAppendAutoNonce(externalAppendTrigger.nonce);
     setAppendOpen(true);
   }, [externalAppendTrigger]);
 
@@ -290,10 +304,16 @@ export function FlowViewAssistant({
 
   useEffect(() => {
     if (!externalChatTrigger || !externalChatTrigger.prompt.trim()) return;
+    if (
+      externalChatTrigger.versionId &&
+      version.id !== externalChatTrigger.versionId
+    ) {
+      return;
+    }
     if (handledChatNonceRef.current === externalChatTrigger.nonce) return;
     handledChatNonceRef.current = externalChatTrigger.nonce;
     void handleSendChat(externalChatTrigger.prompt);
-  }, [externalChatTrigger, handleSendChat]);
+  }, [externalChatTrigger, handleSendChat, version.id]);
 
   const handleRunAudit = async (overrideVersion?: ProjectVersion) => {
     const targetVersion = overrideVersion ?? version;
@@ -508,12 +528,16 @@ export function FlowViewAssistant({
           setAppendOpen(next);
           if (!next) {
             setAppendInitText("");
+            setAppendAutoAnalyze(false);
+            setAppendAutoNonce(undefined);
             setAppendTargetGap(null);
           }
         }}
         project={project}
         initialText={appendInitText}
         targetGap={appendTargetGap}
+        autoAnalyze={appendAutoAnalyze}
+        autoAnalyzeNonce={appendAutoNonce}
         onApplyRipple={(rawText, result) => {
           const material: SourceMaterial = {
             id: `mat-app-${Date.now().toString(36)}`,

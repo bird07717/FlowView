@@ -85,10 +85,12 @@ export default function WorkspacePage() {
   const [externalAppendTrigger, setExternalAppendTrigger] = useState<{
     nonce: number;
     text: string;
+    autoAnalyze?: boolean;
   } | null>(null);
   const [externalChatTrigger, setExternalChatTrigger] = useState<{
     nonce: number;
     prompt: string;
+    versionId?: string;
   } | null>(null);
   const [highlightedBlockId, setHighlightedBlockId] = useState<string | null>(
     null
@@ -213,6 +215,40 @@ export default function WorkspacePage() {
     }, 2400);
   }, []);
 
+  const runWithCrossGapSyncToast = useCallback(
+    (targetProjectId: string, fn: () => void) => {
+      const beforeOpenMap = new Map<string, number>();
+      const beforeProjects = useFlowViewStore.getState().projects;
+      for (const p of beforeProjects) {
+        if (p.id === targetProjectId) continue;
+        const count = p.gaps.filter(
+          (g) => !g.resolved && g.linkedProjectId === targetProjectId
+        ).length;
+        if (count > 0) beforeOpenMap.set(p.id, count);
+      }
+
+      fn();
+
+      if (beforeOpenMap.size === 0) return;
+      const afterProjects = useFlowViewStore.getState().projects;
+      const resolvedNames: string[] = [];
+      for (const p of afterProjects) {
+        const beforeCount = beforeOpenMap.get(p.id);
+        if (!beforeCount) continue;
+        const afterCount = p.gaps.filter(
+          (g) => !g.resolved && g.linkedProjectId === targetProjectId
+        ).length;
+        if (afterCount < beforeCount) {
+          resolvedNames.push(p.name);
+        }
+      }
+      if (resolvedNames.length > 0) {
+        toast.info(`已同步核销「${resolvedNames.join("、")}」的关联待办`);
+      }
+    },
+    []
+  );
+
   const urlHandledRef = useRef(false);
   // Support share links & cross-project jumps: /workspace/[id]?preview=1&version=...&locate=...&printCheck=1
   useEffect(() => {
@@ -223,6 +259,7 @@ export default function WorkspacePage() {
     const printCheckParam = sp.get("printCheck");
     const previewParam = sp.get("preview");
     const appendNoteParam = sp.get("appendNote");
+    const autoAnalyzeParam = sp.get("autoAnalyze") === "1";
     const openAppendParam = sp.get("openAppend");
     const openMaterialsParam = sp.get("openMaterials");
     const aiPromptParam = sp.get("aiPrompt");
@@ -243,8 +280,10 @@ export default function WorkspacePage() {
     }
     urlHandledRef.current = true;
 
-    if (vParam && project.versions.some((v) => v.id === vParam)) {
-      setActiveVersion(project.id, vParam);
+    const validVParam =
+      vParam && project.versions.some((v) => v.id === vParam) ? vParam : null;
+    if (validVParam) {
+      setActiveVersion(project.id, validVParam);
     }
     if (previewParam === "1") {
       // 物理隔离模式直接接管页面渲染，不混入内部编辑态弹窗
@@ -261,8 +300,13 @@ export default function WorkspacePage() {
       setExternalAppendTrigger({
         nonce: Date.now(),
         text: appendNoteParam.trim(),
+        autoAnalyze: autoAnalyzeParam,
       });
-      toast.info("已带入新进展内容，点击「生成各版本更新预览」即可同步分流");
+      toast.info(
+        autoAnalyzeParam
+          ? "已带入新进展，正在自动生成各版本更新预览..."
+          : "已带入新进展内容，点击「生成各版本更新预览」即可同步分流"
+      );
     } else if (openAppendParam === "1") {
       setAssistantTab("materials");
       setExternalAppendTrigger({
@@ -270,12 +314,20 @@ export default function WorkspacePage() {
         text: "",
       });
     } else if (aiPromptParam && aiPromptParam.trim()) {
+      const targetVerName = validVParam
+        ? project.versions.find((v) => v.id === validVParam)?.name
+        : undefined;
       setAssistantTab("chat");
       setExternalChatTrigger({
         nonce: Date.now(),
         prompt: aiPromptParam.trim(),
+        versionId: validVParam ?? undefined,
       });
-      toast.info("已从首页带入改稿指令，AI 助手正在执行处理");
+      toast.info(
+        targetVerName
+          ? `已切换至「${targetVerName}」并带入改稿指令`
+          : "已从首页带入改稿指令，AI 助手正在执行处理"
+      );
     } else if (openChatParam === "1") {
       setAssistantTab("chat");
     }
@@ -422,7 +474,7 @@ export default function WorkspacePage() {
         setAiFlashTrigger({ nonce: Date.now(), blockIds: changedIds });
       }
     }
-    updateVersion(pid, vid, patch);
+    runWithCrossGapSyncToast(pid, () => updateVersion(pid, vid, patch));
 
     const isIssuesOnly =
       Object.keys(patch).length === 1 && "issues" in patch;
@@ -462,12 +514,14 @@ export default function WorkspacePage() {
   const handleApplyIssueFix = (issue: AuditIssue) => {
     const restoreSnapshot = captureRestoreSnapshot(activeVersion);
     const patch = computeIssueFixPatch(activeVersion, issue);
-    updateVersion(project.id, activeVersion.id, {
-      ...patch,
-      issues: activeVersion.issues.map((i) =>
-        i.id === issue.id ? { ...i, resolved: true } : i
-      ),
-    });
+    runWithCrossGapSyncToast(project.id, () =>
+      updateVersion(project.id, activeVersion.id, {
+        ...patch,
+        issues: activeVersion.issues.map((i) =>
+          i.id === issue.id ? { ...i, resolved: true } : i
+        ),
+      })
+    );
 
     const fixedBlocks = detectChangedBlockIds(activeVersion, patch);
     if (fixedBlocks.length > 0) {
@@ -569,7 +623,9 @@ export default function WorkspacePage() {
     );
     const patch = computeAllFixesPatch(activeVersion);
     const fixedBlocks = detectChangedBlockIds(activeVersion, patch);
-    updateVersion(project.id, activeVersion.id, patch);
+    runWithCrossGapSyncToast(project.id, () =>
+      updateVersion(project.id, activeVersion.id, patch)
+    );
     if (fixedBlocks.length > 0) {
       setAiFlashTrigger({ nonce: Date.now(), blockIds: fixedBlocks });
     }

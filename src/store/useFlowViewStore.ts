@@ -8,6 +8,7 @@ import type {
   GuardrailRule,
   HiddenOpportunity,
   Project,
+  ProjectGap,
   ProjectVersion,
   SourceMaterial,
   StickyNote,
@@ -71,6 +72,15 @@ interface FlowViewState {
   ) => void;
   toggleGap: (projectId: string, gapId: string) => void;
   resolveGapsById: (projectId: string, gapIds: string[]) => void;
+  restoreProjectSnapshot: (
+    projectId: string,
+    snapshot: {
+      versions: ProjectVersion[];
+      activeVersionId?: string;
+      gaps?: ProjectGap[];
+      materials?: SourceMaterial[];
+    }
+  ) => void;
   updateOpportunityStatus: (
     projectId: string,
     versionId: string,
@@ -117,6 +127,54 @@ function updateProjectVersion(
       versions: p.versions.map((v) => (v.id === versionId ? updater(v) : v)),
     };
   });
+}
+
+/**
+ * 跨项目关联待办自动核销：
+ * 当某项目（如 ct-26110）的排版溢出或风险被修复后，自动将其他项目中指向该项目的关联待办标为已解决。
+ */
+function syncCrossProjectLinkedGaps(
+  projects: Project[],
+  changedProjectId: string
+): Project[] {
+  const targetProject = projects.find((p) => p.id === changedProjectId);
+  if (!targetProject) return projects;
+
+  const hasOpenLayoutIssue = targetProject.versions.some((v) =>
+    v.issues.some(
+      (i) =>
+        !i.resolved &&
+        (i.category === "layout_overflow" ||
+          i.suggestedFix === "SWITCH_LANDSCAPE")
+    )
+  );
+  const hasAnyOpenIssue = targetProject.versions.some((v) =>
+    v.issues.some((i) => !i.resolved)
+  );
+
+  let anyChanged = false;
+  const nextProjects = projects.map((p) => {
+    if (p.id === changedProjectId) return p;
+    let projectTouched = false;
+    const nextGaps = p.gaps.map((g) => {
+      if (g.resolved || g.linkedProjectId !== changedProjectId) return g;
+      const isPrintGap =
+        g.linkedTargetBlock === "inspectionRows" ||
+        /打印|右列|裁切|横向/.test(g.text);
+      const shouldResolve = isPrintGap
+        ? !hasOpenLayoutIssue
+        : !hasAnyOpenIssue;
+      if (!shouldResolve) return g;
+      projectTouched = true;
+      anyChanged = true;
+      return { ...g, resolved: true };
+    });
+    return projectTouched
+      ? { ...p, updatedAt: nowStamp(), gaps: nextGaps }
+      : p;
+  });
+
+  return anyChanged ? nextProjects : projects;
 }
 
 export const useFlowViewStore = create<FlowViewState>()(
@@ -211,18 +269,19 @@ export const useFlowViewStore = create<FlowViewState>()(
         })),
 
       updateVersion: (projectId, versionId, patch) =>
-        set((state) => ({
-          projects: updateProjectVersion(
+        set((state) => {
+          const updated = updateProjectVersion(
             state.projects,
             projectId,
             versionId,
             (v) => ({ ...v, ...patch })
-          ),
-        })),
+          );
+          return { projects: syncCrossProjectLinkedGaps(updated, projectId) };
+        }),
 
       resolveIssue: (projectId, versionId, issueId) =>
-        set((state) => ({
-          projects: updateProjectVersion(
+        set((state) => {
+          const updated = updateProjectVersion(
             state.projects,
             projectId,
             versionId,
@@ -232,8 +291,9 @@ export const useFlowViewStore = create<FlowViewState>()(
                 iss.id === issueId ? { ...iss, resolved: true } : iss
               ),
             })
-          ),
-        })),
+          );
+          return { projects: syncCrossProjectLinkedGaps(updated, projectId) };
+        }),
 
       toggleRule: (projectId, versionId, ruleId) =>
         set((state) => ({
@@ -290,8 +350,8 @@ export const useFlowViewStore = create<FlowViewState>()(
         })),
 
       applyCrossViewAppend: (projectId, material, ripple) =>
-        set((state) => ({
-          projects: state.projects.map((p) => {
+        set((state) => {
+          const updated = state.projects.map((p) => {
             if (p.id !== projectId) return p;
 
             const dispatchMap = new Map(
@@ -328,6 +388,28 @@ export const useFlowViewStore = create<FlowViewState>()(
               materials: [...p.materials, material],
               versions: nextVersions,
               gaps: [...updatedGaps, ...addedGaps],
+            };
+          });
+          return { projects: syncCrossProjectLinkedGaps(updated, projectId) };
+        }),
+
+      restoreProjectSnapshot: (projectId, snapshot) =>
+        set((state) => ({
+          projects: state.projects.map((p) => {
+            if (p.id !== projectId) return p;
+            return {
+              ...p,
+              updatedAt: nowStamp(),
+              versions: cloneData(snapshot.versions),
+              activeVersionId:
+                snapshot.activeVersionId &&
+                snapshot.versions.some((v) => v.id === snapshot.activeVersionId)
+                  ? snapshot.activeVersionId
+                  : p.activeVersionId,
+              gaps: snapshot.gaps ? cloneData(snapshot.gaps) : p.gaps,
+              materials: snapshot.materials
+                ? cloneData(snapshot.materials)
+                : p.materials,
             };
           }),
         })),

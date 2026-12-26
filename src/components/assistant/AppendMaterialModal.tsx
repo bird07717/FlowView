@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   CheckCircle2,
@@ -42,6 +42,8 @@ interface AppendMaterialModalProps {
   project: Project;
   initialText?: string;
   targetGap?: ProjectGap | null;
+  autoAnalyze?: boolean;
+  autoAnalyzeNonce?: number;
   onApplyRipple: (rawText: string, result: AppendRippleResult) => void;
 }
 
@@ -317,6 +319,8 @@ export function AppendMaterialModal({
   project,
   initialText,
   targetGap,
+  autoAnalyze = false,
+  autoAnalyzeNonce,
   onApplyRipple,
 }: AppendMaterialModalProps) {
   const [text, setText] = useState("");
@@ -328,81 +332,95 @@ export function AppendMaterialModal({
   const [expandedDiffIds, setExpandedDiffIds] = useState<
     Record<string, boolean>
   >({});
+  const autoTriggeredNonceRef = useRef<number | null>(null);
+
+  const examples = getQuickExamplesForProject(project);
+
+  const handleAnalyze = useCallback(
+    async (overrideText?: string) => {
+      const effectiveText = (overrideText ?? text).trim();
+      if (!effectiveText) {
+        toast.warning("请先输入或粘贴需要追加的补充内容");
+        return;
+      }
+      setLoading(true);
+      setResult(null);
+      const analysisInput = targetGap
+        ? `【回填核销待确认项：${targetGap.text}】\n${effectiveText}`
+        : effectiveText;
+
+      try {
+        const res = await fetch("/api/ai/parse", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            mode: "append",
+            appendedText: analysisInput,
+            project,
+          }),
+        });
+        const data = (await res.json()) as Partial<AppendRippleResult> & {
+          rateLimited?: boolean;
+          error?: string;
+        };
+        if (data.rateLimited && data.error) {
+          toast.warning(data.error);
+        }
+
+        const dispatches = Array.isArray(data.versionDispatches)
+          ? data.versionDispatches
+          : [];
+        const resolvedSet = new Set(
+          Array.isArray(data.resolvedGapIds) ? data.resolvedGapIds : []
+        );
+        if (targetGap) {
+          resolvedSet.add(targetGap.id);
+        }
+
+        const nextResult: AppendRippleResult = {
+          engine: data.engine ?? "local_fallback",
+          summary: data.summary ?? "已完成各版本同步更新方案规划。",
+          newGaps: Array.isArray(data.newGaps) ? data.newGaps : [],
+          resolvedGapIds: Array.from(resolvedSet),
+          versionDispatches: dispatches,
+        };
+        setResult(nextResult);
+
+        const initChecked: Record<string, boolean> = {};
+        const initExpanded: Record<string, boolean> = {};
+        dispatches.forEach((d) => {
+          initChecked[d.versionId] = d.impacted;
+          initExpanded[d.versionId] = d.impacted;
+        });
+        setSelectedVersions(initChecked);
+        setExpandedDiffIds(initExpanded);
+      } catch {
+        toast.error("新进展解析请求失败，请重试");
+      } finally {
+        setLoading(false);
+      }
+    },
+    [text, targetGap, project]
+  );
 
   useEffect(() => {
     if (!open) return;
-    if (initialText && initialText.trim()) {
-      setText(initialText.trim());
+    const trimmedInit = initialText?.trim() ?? "";
+    if (trimmedInit) {
+      setText(trimmedInit);
     } else if (targetGap) {
       setText("");
     }
     setResult(null);
-  }, [open, initialText, targetGap]);
 
-  const examples = getQuickExamplesForProject(project);
-
-  const handleAnalyze = async () => {
-    if (!text.trim()) {
-      toast.warning("请先输入或粘贴需要追加的补充内容");
-      return;
-    }
-    setLoading(true);
-    setResult(null);
-    const analysisInput = targetGap
-      ? `【回填核销待确认项：${targetGap.text}】\n${text.trim()}`
-      : text.trim();
-
-    try {
-      const res = await fetch("/api/ai/parse", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          mode: "append",
-          appendedText: analysisInput,
-          project,
-        }),
-      });
-      const data = (await res.json()) as Partial<AppendRippleResult> & {
-        rateLimited?: boolean;
-        error?: string;
-      };
-      if (data.rateLimited && data.error) {
-        toast.warning(data.error);
+    if (autoAnalyze && trimmedInit) {
+      const nonceKey = autoAnalyzeNonce ?? 0;
+      if (autoTriggeredNonceRef.current !== nonceKey) {
+        autoTriggeredNonceRef.current = nonceKey;
+        void handleAnalyze(trimmedInit);
       }
-
-      const dispatches = Array.isArray(data.versionDispatches)
-        ? data.versionDispatches
-        : [];
-      const resolvedSet = new Set(
-        Array.isArray(data.resolvedGapIds) ? data.resolvedGapIds : []
-      );
-      if (targetGap) {
-        resolvedSet.add(targetGap.id);
-      }
-
-      const nextResult: AppendRippleResult = {
-        engine: data.engine ?? "local_fallback",
-        summary: data.summary ?? "已完成各版本同步更新方案规划。",
-        newGaps: Array.isArray(data.newGaps) ? data.newGaps : [],
-        resolvedGapIds: Array.from(resolvedSet),
-        versionDispatches: dispatches,
-      };
-      setResult(nextResult);
-
-      const initChecked: Record<string, boolean> = {};
-      const initExpanded: Record<string, boolean> = {};
-      dispatches.forEach((d) => {
-        initChecked[d.versionId] = d.impacted;
-        initExpanded[d.versionId] = d.impacted;
-      });
-      setSelectedVersions(initChecked);
-      setExpandedDiffIds(initExpanded);
-    } catch {
-      toast.error("新进展解析请求失败，请重试");
-    } finally {
-      setLoading(false);
     }
-  };
+  }, [open, initialText, targetGap, autoAnalyze, autoAnalyzeNonce, handleAnalyze]);
 
   const handleConfirmDispatch = () => {
     if (!result) return;

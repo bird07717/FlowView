@@ -188,3 +188,62 @@ export function matchProjectFromText(
 
   return best;
 }
+
+/**
+ * 根据用户输入文本智能推断改稿目标版本 ID：
+ * 1. 优先命中版本名或收件人简称（如 "袁工"、"白标"、"报价"、"内部"）；
+ * 2. 其次按角色语义词兜底（报价/渠道 -> partner，内部/核价 -> internal，业主/客户 -> client）；
+ * 3. 最后回退到当前激活版本或首个版本。
+ */
+export function inferTargetVersionId(project: Project, text: string): string {
+  if (project.versions.length === 0) return "";
+  const t = text.trim().toLowerCase();
+
+  if (t) {
+    // 1. Direct match against version name or recipient part after "·"
+    let bestDirectId: string | null = null;
+    let bestDirectLen = 0;
+
+    for (const v of project.versions) {
+      const fullName = v.name.trim().toLowerCase();
+      if (fullName && t.includes(fullName) && fullName.length > bestDirectLen) {
+        bestDirectId = v.id;
+        bestDirectLen = fullName.length;
+      }
+
+      const parts = v.name
+        .split(/[·\-—\/()\s]+/)
+        .map((p) => p.trim())
+        .filter((p) => p.length >= 2);
+      for (const part of parts) {
+        const lower = part.toLowerCase();
+        if (t.includes(lower) && lower.length > bestDirectLen) {
+          bestDirectId = v.id;
+          bestDirectLen = lower.length;
+        }
+      }
+    }
+
+    if (bestDirectId) return bestDirectId;
+
+    // 2. Semantic role fallback
+    if (/(报价|渠道|合作方|代理|抬头|单价|配件|选配|分项)/.test(text)) {
+      const partner = project.versions.find((v) => v.role === "partner");
+      if (partner) return partner.id;
+    }
+    if (/(内部|核价|底价|商机|crm|利润|评估|推进)/i.test(text)) {
+      const internal = project.versions.find((v) => v.role === "internal");
+      if (internal) return internal.id;
+    }
+    if (/(业主|客户|白标|样页|甲方|脱敏|给.{1,4}看)/.test(text)) {
+      const client = project.versions.find((v) => v.role === "client");
+      if (client) return client.id;
+    }
+  }
+
+  // 3. Default to activeVersionId if valid, else first version
+  if (project.versions.some((v) => v.id === project.activeVersionId)) {
+    return project.activeVersionId;
+  }
+  return project.versions[0].id;
+}
