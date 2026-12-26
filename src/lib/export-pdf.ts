@@ -1,5 +1,9 @@
 import { domToPng } from "modern-screenshot";
 import { jsPDF } from "jspdf";
+import {
+  DEFAULT_VIDEO_INDEX_COLUMNS,
+  DEFAULT_VIDEO_INDEX_TITLE,
+} from "@/lib/video-index-defaults";
 import type { ProjectVersion } from "@/types/flowview";
 
 function escapeHtml(text: string): string {
@@ -54,15 +58,8 @@ function buildPrintableHtml(
   }
 
   if (version.inspectionRows && version.inspectionRows.length > 0) {
-    const header = [
-      "桥名",
-      "桥墩编号",
-      "朝向",
-      "拍摄时间",
-      "原始文件名",
-      "视频时间",
-      "异常摘要",
-    ];
+    const header = version.videoIndexColumns ?? DEFAULT_VIDEO_INDEX_COLUMNS;
+    const sectionTitle = version.videoIndexTitle ?? DEFAULT_VIDEO_INDEX_TITLE;
     const rowsHtml = version.inspectionRows
       .map(
         (r) => `<tr>
@@ -77,12 +74,16 @@ function buildPrintableHtml(
       )
       .join("");
     parts.push(
-      `<h2 style="font-size:14px;font-weight:600;color:#0F172A;margin:18px 0 8px 0;">水下巡查影像索引表</h2>
+      `<h2 style="font-size:14px;font-weight:600;color:#0F172A;margin:18px 0 8px 0;">${escapeHtml(
+        sectionTitle
+      )}</h2>
       <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:18px;table-layout:auto;">
         <thead><tr>${header
           .map(
             (h) =>
-              `<th style="background:#F1F5F9;padding:9px 10px;border:1px solid #CBD5E1;text-align:left;color:#0F172A;font-weight:600;white-space:nowrap;">${h}</th>`
+              `<th style="background:#F1F5F9;padding:9px 10px;border:1px solid #CBD5E1;text-align:left;color:#0F172A;font-weight:600;white-space:nowrap;">${escapeHtml(
+                h
+              )}</th>`
           )
           .join("")}</tr></thead>
         <tbody>${rowsHtml}</tbody>

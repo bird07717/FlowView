@@ -217,7 +217,12 @@ export function SharePreviewModal({
             </p>
 
             {version.inspectionRows && version.inspectionRows.length > 0 ? (
-              <InspectionVideoBlock rows={version.inspectionRows} readOnly />
+              <InspectionVideoBlock
+                rows={version.inspectionRows}
+                columns={version.videoIndexColumns}
+                enableUnderwaterSim={project.id === "ct-26110"}
+                readOnly
+              />
             ) : null}
 
             {version.genericTable ? (

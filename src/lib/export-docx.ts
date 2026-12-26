@@ -13,6 +13,10 @@ import {
   WidthType,
 } from "docx";
 import { saveAs } from "file-saver";
+import {
+  DEFAULT_VIDEO_INDEX_COLUMNS,
+  DEFAULT_VIDEO_INDEX_TITLE,
+} from "@/lib/video-index-defaults";
 import type { ProjectVersion } from "@/types/flowview";
 
 const FONT_ZH = "Microsoft YaHei";
@@ -154,11 +158,13 @@ export async function exportVersionToDocx(
   }
 
   if (version.inspectionRows && version.inspectionRows.length > 0) {
+    const header = version.videoIndexColumns ?? DEFAULT_VIDEO_INDEX_COLUMNS;
+    const sectionTitle = version.videoIndexTitle ?? DEFAULT_VIDEO_INDEX_TITLE;
     children.push(
       new Paragraph({
         spacing: { before: 120, after: 100 },
         children: [
-          makeTextRun("水下巡查影像索引表", {
+          makeTextRun(sectionTitle, {
             bold: true,
             size: 24,
             color: "0F172A",
@@ -168,7 +174,7 @@ export async function exportVersionToDocx(
     );
     children.push(
       buildDocxTable(
-        ["桥名", "桥墩编号", "朝向", "拍摄时间", "原始文件名", "视频时间", "异常摘要"],
+        [...header],
         version.inspectionRows.map((r) => [
           r.bridgeName,
           r.pierCode,

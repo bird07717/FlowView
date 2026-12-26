@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 import { getRoleMeta } from "@/lib/role-meta";
 import { exportVersionToPdf } from "@/lib/export-pdf";
 import { exportVersionToDocx } from "@/lib/export-docx";
+import { DEFAULT_VIDEO_INDEX_COLUMNS } from "@/lib/video-index-defaults";
 import type { ExportHistoryItem } from "@/types/flowview";
 
 interface HistoryPreviewModalProps {
@@ -183,11 +184,21 @@ export function HistoryPreviewModal({
                   <table className="w-full text-left text-[11px]">
                     <thead className="bg-[#F8FAFC] text-[#475569]">
                       <tr>
-                        <th className="px-2.5 py-2 font-semibold">桥名</th>
-                        <th className="px-2.5 py-2 font-semibold">墩号</th>
-                        <th className="px-2.5 py-2 font-semibold">朝向</th>
-                        <th className="px-2.5 py-2 font-semibold">视频时间</th>
-                        <th className="px-2.5 py-2 font-semibold">摘要</th>
+                        <th className="px-2.5 py-2 font-semibold">
+                          {(snap.videoIndexColumns ?? DEFAULT_VIDEO_INDEX_COLUMNS)[0]}
+                        </th>
+                        <th className="px-2.5 py-2 font-semibold">
+                          {(snap.videoIndexColumns ?? DEFAULT_VIDEO_INDEX_COLUMNS)[1]}
+                        </th>
+                        <th className="px-2.5 py-2 font-semibold">
+                          {(snap.videoIndexColumns ?? DEFAULT_VIDEO_INDEX_COLUMNS)[2]}
+                        </th>
+                        <th className="px-2.5 py-2 font-semibold">
+                          {(snap.videoIndexColumns ?? DEFAULT_VIDEO_INDEX_COLUMNS)[5]}
+                        </th>
+                        <th className="px-2.5 py-2 font-semibold">
+                          {(snap.videoIndexColumns ?? DEFAULT_VIDEO_INDEX_COLUMNS)[6]}
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#F1F5F9]">

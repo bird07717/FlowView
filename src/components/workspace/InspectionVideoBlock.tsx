@@ -1,21 +1,37 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
+  Clock,
+  Film,
   Pause,
   Play,
+  Plus,
+  RefreshCw,
+  Trash2,
+  Upload,
   Video,
   Waves,
 } from "lucide-react";
+import { toast } from "sonner";
+import {
+  DEFAULT_VIDEO_INDEX_COLUMNS,
+  formatSecondsToTimecode,
+  parseTimecodeToSeconds,
+  type VideoIndexColumns,
+} from "@/lib/video-index-defaults";
 import { cn } from "@/lib/utils";
 import type { InspectionRow } from "@/types/flowview";
 
 interface InspectionVideoBlockProps {
   rows: InspectionRow[];
+  columns?: VideoIndexColumns;
+  enableUnderwaterSim?: boolean;
   readOnly?: boolean;
   onChangeRows?: (rows: InspectionRow[]) => void;
+  onChangeColumns?: (columns: VideoIndexColumns) => void;
 }
 
 const DEFECT_COLORS: Record<
@@ -26,67 +42,156 @@ const DEFECT_COLORS: Record<
     stroke: "#EF4444",
     badgeBg: "bg-[#FEF2F2]",
     badgeText: "text-[#DC2626]",
-    label: "冲刷掏空",
+    label: "高优/异常",
   },
   微裂缝: {
     stroke: "#EF4444",
     badgeBg: "bg-[#FEF2F2]",
     badgeText: "text-[#DC2626]",
-    label: "微裂缝",
+    label: "重点核查",
   },
   剥落: {
     stroke: "#F59E0B",
     badgeBg: "bg-[#FFFBEB]",
     badgeText: "text-[#B45309]",
-    label: "表层剥落",
+    label: "待跟进",
   },
   正常: {
     stroke: "#10B981",
     badgeBg: "bg-[#ECFDF5]",
     badgeText: "text-[#059669]",
-    label: "结构正常",
+    label: "正常",
   },
 };
 
-const TOTAL_VIDEO_SECONDS = 780; // 13:00
-
-function formatSec(sec: number): string {
-  const safe = Math.max(0, Math.min(TOTAL_VIDEO_SECONDS, Math.floor(sec)));
-  const hh = String(Math.floor(safe / 3600)).padStart(2, "0");
-  const mm = String(Math.floor((safe % 3600) / 60)).padStart(2, "0");
-  const ss = String(safe % 60).padStart(2, "0");
-  return `${hh}:${mm}:${ss}`;
-}
+const SIM_TOTAL_VIDEO_SECONDS = 780; // 13:00 fallback timeline
 
 export function InspectionVideoBlock({
   rows,
+  columns = DEFAULT_VIDEO_INDEX_COLUMNS,
+  enableUnderwaterSim = false,
   readOnly = false,
   onChangeRows,
+  onChangeColumns,
 }: InspectionVideoBlockProps) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const activeObjectUrlRef = useRef<string | null>(null);
+
+  const [localVideoUrl, setLocalVideoUrl] = useState<string | null>(null);
+  const [localVideoName, setLocalVideoName] = useState<string | null>(null);
+  const [realDuration, setRealDuration] = useState<number>(0);
+
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentSeconds, setCurrentSeconds] = useState(
-    rows[0]?.videoSeconds ?? 258
+    rows[0]?.videoSeconds ?? 0
   );
+
+  // Clean up object URL on unmount to prevent memory leaks (never stored in localStorage)
+  useEffect(() => {
+    return () => {
+      if (activeObjectUrlRef.current) {
+        URL.revokeObjectURL(activeObjectUrlRef.current);
+        activeObjectUrlRef.current = null;
+      }
+    };
+  }, []);
 
   const safeIndex = Math.min(activeIndex, Math.max(0, rows.length - 1));
   const activeRow = rows[safeIndex];
+  const hasRealVideo = Boolean(localVideoUrl);
+  const maxAnchorSeconds = Math.max(0, ...rows.map((r) => r.videoSeconds));
+  const hasOutOfRangeAnchors =
+    hasRealVideo && realDuration > 0 && maxAnchorSeconds > realDuration;
 
+  const totalTimelineSeconds =
+    hasRealVideo && realDuration > 0
+      ? realDuration
+      : Math.max(SIM_TOTAL_VIDEO_SECONDS, maxAnchorSeconds + 30);
+
+  // Simulation playback timer (only when no real .mp4 is loaded)
   useEffect(() => {
-    if (!isPlaying) return;
+    if (hasRealVideo || !isPlaying) return;
     const timer = window.setInterval(() => {
       setCurrentSeconds((prev) =>
-        prev >= TOTAL_VIDEO_SECONDS ? 0 : prev + 1
+        prev >= totalTimelineSeconds ? 0 : prev + 1
       );
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [isPlaying]);
+  }, [hasRealVideo, isPlaying, totalTimelineSeconds]);
 
-  const jumpToRow = (index: number) => {
+  const handleSelectVideoFile = (file: File | null) => {
+    if (!file) return;
+    if (activeObjectUrlRef.current) {
+      URL.revokeObjectURL(activeObjectUrlRef.current);
+    }
+    const nextUrl = URL.createObjectURL(file);
+    activeObjectUrlRef.current = nextUrl;
+    setLocalVideoUrl(nextUrl);
+    setLocalVideoName(file.name);
+    setRealDuration(0);
+    setIsPlaying(false);
+    setCurrentSeconds(0);
+    toast.success(`已载入本地视频「${file.name}」（仅在当前浏览器内存播放）`);
+  };
+
+  const handleClearLocalVideo = () => {
+    if (activeObjectUrlRef.current) {
+      URL.revokeObjectURL(activeObjectUrlRef.current);
+      activeObjectUrlRef.current = null;
+    }
+    setLocalVideoUrl(null);
+    setLocalVideoName(null);
+    setRealDuration(0);
+    setIsPlaying(false);
+    setCurrentSeconds(activeRow?.videoSeconds ?? 0);
+  };
+
+  const jumpToRow = (index: number, autoPlay = false) => {
     const row = rows[index];
     if (!row) return;
     setActiveIndex(index);
+
+    if (hasRealVideo && videoRef.current) {
+      const targetSec =
+        realDuration > 0 && row.videoSeconds > realDuration
+          ? Math.max(
+              0,
+              Math.min(
+                realDuration - 0.5,
+                ((index + 0.5) / Math.max(1, rows.length)) * realDuration
+              )
+            )
+          : Math.max(0, row.videoSeconds);
+
+      videoRef.current.currentTime = targetSec;
+      setCurrentSeconds(targetSec);
+      if (autoPlay) {
+        void videoRef.current.play().catch(() => {});
+      }
+      return;
+    }
+
     setCurrentSeconds(row.videoSeconds);
+    if (autoPlay) setIsPlaying(true);
+  };
+
+  const handleRedistributeTimecodes = () => {
+    if (!onChangeRows || !hasRealVideo || realDuration <= 0 || rows.length === 0)
+      return;
+    const updated = rows.map((row, idx) => {
+      const ratio = (idx + 0.2) / (rows.length + 0.1);
+      const nextSec = Math.max(0, Math.floor(realDuration * Math.min(0.95, ratio)));
+      return {
+        ...row,
+        videoSeconds: nextSec,
+        videoTimecode: formatSecondsToTimecode(nextSec),
+        rawFileName: localVideoName || row.rawFileName,
+      };
+    });
+    onChangeRows(updated);
+    toast.success("已按当前视频实际时长重排全部时间码锚点");
   };
 
   const updateCell = (
@@ -96,54 +201,131 @@ export function InspectionVideoBlock({
   ) => {
     if (!onChangeRows) return;
     onChangeRows(
-      rows.map((r) => (r.id === rowId ? { ...r, [field]: value } : r))
+      rows.map((r) => {
+        if (r.id !== rowId) return r;
+        if (field === "videoTimecode") {
+          return {
+            ...r,
+            videoTimecode: value,
+            videoSeconds: parseTimecodeToSeconds(value),
+          };
+        }
+        return { ...r, [field]: value };
+      })
     );
+  };
+
+  const handleAddRow = () => {
+    if (!onChangeRows) return;
+    const capturedSec =
+      hasRealVideo && videoRef.current
+        ? Math.floor(videoRef.current.currentTime)
+        : Math.min(Math.floor(currentSeconds), Math.floor(totalTimelineSeconds));
+    const tc = formatSecondsToTimecode(capturedSec);
+    const d = new Date();
+    const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+
+    const nextRow: InspectionRow = {
+      id: `vid-row-${Date.now().toString(36)}`,
+      bridgeName: activeRow?.bridgeName || "新增对象",
+      pierCode: `P${String(rows.length + 1).padStart(2, "0")}`,
+      orientation: hasRealVideo ? "画面抓点" : "新增片段",
+      capturedAt: stamp,
+      rawFileName: localVideoName || activeRow?.rawFileName || "video_clip.mp4",
+      videoTimecode: tc,
+      videoSeconds: capturedSec,
+      summary: hasRealVideo
+        ? `捕获自本地视频 ${tc} 处的画面记录`
+        : "在此补充该时间点的关键说明",
+      defectTag: "正常",
+      waterDepth: "-",
+    };
+    const nextRows = [...rows, nextRow];
+    onChangeRows(nextRows);
+    setActiveIndex(nextRows.length - 1);
+    toast.success(
+      hasRealVideo ? `已捕获当前画面时间码 ${tc}` : `已新增时间码锚点行 ${tc}`
+    );
+  };
+
+  const handleRemoveRow = (rowId: string) => {
+    if (!onChangeRows || rows.length <= 1) {
+      toast.warning("至少保留 1 行时间码记录");
+      return;
+    }
+    const nextRows = rows.filter((r) => r.id !== rowId);
+    onChangeRows(nextRows);
+    setActiveIndex((prev) => Math.min(prev, nextRows.length - 1));
+  };
+
+  const handleHeaderChange = (colIndex: number, nextLabel: string) => {
+    if (!onChangeColumns) return;
+    const nextCols = [...columns] as VideoIndexColumns;
+    nextCols[colIndex] = nextLabel;
+    onChangeColumns(nextCols);
   };
 
   if (!activeRow) return null;
   const defectMeta = DEFECT_COLORS[activeRow.defectTag] ?? DEFECT_COLORS["正常"];
-  const progressPct = (currentSeconds / TOTAL_VIDEO_SECONDS) * 100;
+  const progressPct = Math.min(
+    100,
+    (currentSeconds / Math.max(1, totalTimelineSeconds)) * 100
+  );
 
   return (
     <div className="space-y-4">
-      {/* 7-column Inspection Index Table (matches Xu's Excel structure) */}
+      {/* Editable 7-column Generic Video Timecode Index Table */}
       <div className="overflow-x-auto rounded-xl border border-[#E2E8F0]">
         <table className="w-full min-w-[780px] border-collapse text-left text-[12px]">
           <thead className="bg-[#F8FAFC] text-[#475569]">
             <tr className="border-b border-[#E2E8F0]">
-              <th className="w-[70px] px-2.5 py-2.5 font-semibold whitespace-nowrap">
-                桥名
-              </th>
-              <th className="w-[72px] px-2.5 py-2.5 font-semibold whitespace-nowrap">
-                桥墩编号
-              </th>
-              <th className="w-[88px] px-2.5 py-2.5 font-semibold whitespace-nowrap">
-                朝向
-              </th>
-              <th className="w-[128px] px-2.5 py-2.5 font-semibold whitespace-nowrap">
-                拍摄时间
-              </th>
-              <th className="w-[122px] px-2.5 py-2.5 font-semibold whitespace-nowrap">
-                原始文件名
-              </th>
-              <th className="w-[86px] px-2.5 py-2.5 font-semibold whitespace-nowrap">
-                视频时间
-              </th>
-              <th className="min-w-[180px] px-2.5 py-2.5 font-semibold whitespace-nowrap">
-                异常摘要（第 7 列）
-              </th>
+              {columns.map((colLabel, colIdx) => (
+                <th
+                  key={colIdx}
+                  className={cn(
+                    "px-2.5 py-2 font-semibold whitespace-nowrap",
+                    colIdx === 0 && "w-[82px]",
+                    colIdx === 1 && "w-[76px]",
+                    colIdx === 2 && "w-[92px]",
+                    colIdx === 3 && "w-[126px]",
+                    colIdx === 4 && "w-[122px]",
+                    colIdx === 5 && "w-[92px]",
+                    colIdx === 6 && "min-w-[180px]"
+                  )}
+                >
+                  {readOnly || !onChangeColumns ? (
+                    colLabel
+                  ) : (
+                    <input
+                      value={colLabel}
+                      onChange={(e) => handleHeaderChange(colIdx, e.target.value)}
+                      title="点击自定义列头名称（导出 PDF/Word 同步生效）"
+                      className="w-full bg-transparent text-[12px] font-semibold text-[#475569] outline-none focus:rounded focus:bg-white focus:px-1 focus:ring-1 focus:ring-[#2563EB]/40"
+                    />
+                  )}
+                </th>
+              ))}
+              {!readOnly && onChangeRows ? (
+                <th className="w-[34px] px-1 py-2" aria-label="操作" />
+              ) : null}
             </tr>
           </thead>
           <tbody className="divide-y divide-[#F1F5F9]">
             {rows.map((row, idx) => {
               const isSelected = idx === safeIndex;
-              const tagStyle = DEFECT_COLORS[row.defectTag] ?? DEFECT_COLORS["正常"];
+              const tagStyle =
+                DEFECT_COLORS[row.defectTag] ?? DEFECT_COLORS["正常"];
+              const displayTc =
+                row.videoTimecode.length >= 8 && row.videoTimecode.startsWith("00:")
+                  ? row.videoTimecode.slice(3)
+                  : row.videoTimecode;
+
               return (
                 <tr
                   key={row.id}
-                  onClick={() => jumpToRow(idx)}
+                  onClick={() => jumpToRow(idx, false)}
                   className={cn(
-                    "cursor-pointer transition-colors",
+                    "group cursor-pointer transition-colors",
                     isSelected ? "bg-[#EFF6FF]/80" : "bg-white hover:bg-[#F8FAFC]"
                   )}
                 >
@@ -164,16 +346,27 @@ export function InspectionVideoBlock({
                     )}
                   </td>
                   <td className="px-2.5 py-2">
-                    <span
-                      className={cn(
-                        "font-mono-tabular inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-bold",
-                        row.pierCode === "P07"
-                          ? "bg-[#E0F2FE] text-[#0369A1]"
-                          : "bg-[#ECFDF5] text-[#047857]"
-                      )}
-                    >
-                      {row.pierCode}
-                    </span>
+                    {readOnly ? (
+                      <span
+                        className={cn(
+                          "font-mono-tabular inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-bold",
+                          idx % 2 === 0
+                            ? "bg-[#E0F2FE] text-[#0369A1]"
+                            : "bg-[#ECFDF5] text-[#047857]"
+                        )}
+                      >
+                        {row.pierCode}
+                      </span>
+                    ) : (
+                      <input
+                        value={row.pierCode}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={(e) =>
+                          updateCell(row.id, "pierCode", e.target.value)
+                        }
+                        className="font-mono-tabular w-full rounded bg-[#E0F2FE]/60 px-1.5 py-0.5 text-[11px] font-bold text-[#0369A1] outline-none focus:bg-white focus:ring-1 focus:ring-[#2563EB]/40"
+                      />
+                    )}
                   </td>
                   <td className="px-2.5 py-2">
                     {readOnly ? (
@@ -193,267 +386,446 @@ export function InspectionVideoBlock({
                     {row.capturedAt}
                   </td>
                   <td className="font-mono-tabular px-2.5 py-2 text-[11px] text-[#475569]">
-                    {row.rawFileName}
+                    {readOnly ? (
+                      row.rawFileName
+                    ) : (
+                      <input
+                        value={row.rawFileName}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={(e) =>
+                          updateCell(row.id, "rawFileName", e.target.value)
+                        }
+                        className="w-full bg-transparent text-[11px] text-[#475569] outline-none focus:rounded focus:bg-white focus:ring-1 focus:ring-[#2563EB]/40"
+                      />
+                    )}
                   </td>
                   <td className="px-2.5 py-2">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        jumpToRow(idx);
-                        setIsPlaying(true);
-                      }}
-                      className={cn(
-                        "font-mono-tabular inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors",
-                        isSelected
-                          ? "bg-[#2563EB] text-white"
-                          : "bg-[#E0F2FE] text-[#0284C7] hover:bg-[#BAE6FD]"
-                      )}
-                    >
-                      <Play className="h-2.5 w-2.5 fill-current" />
-                      {row.videoTimecode.slice(3)}
-                    </button>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        title="点击跳转视频至该时间点播放"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          jumpToRow(idx, true);
+                        }}
+                        className={cn(
+                          "font-mono-tabular inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors",
+                          isSelected
+                            ? "bg-[#2563EB] text-white"
+                            : "bg-[#E0F2FE] text-[#0284C7] hover:bg-[#BAE6FD]"
+                        )}
+                      >
+                        <Play className="h-2.5 w-2.5 fill-current" />
+                        {displayTc}
+                      </button>
+                    </div>
                   </td>
                   <td className="px-2.5 py-2">
                     <div className="flex items-start gap-1.5">
-                      <span
-                        className={cn(
-                          "mt-0.5 shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold",
-                          tagStyle.badgeBg,
-                          tagStyle.badgeText
-                        )}
-                      >
-                        {row.defectTag}
-                      </span>
+                      {enableUnderwaterSim ? (
+                        <span
+                          className={cn(
+                            "mt-0.5 shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold",
+                            tagStyle.badgeBg,
+                            tagStyle.badgeText
+                          )}
+                        >
+                          {row.defectTag}
+                        </span>
+                      ) : null}
                       {readOnly ? (
                         <span className="leading-snug text-[#334155]">
                           {row.summary}
                         </span>
                       ) : (
-                        <input
-                          value={row.summary}
-                          onClick={(e) => e.stopPropagation()}
-                          onChange={(e) =>
-                            updateCell(row.id, "summary", e.target.value)
-                          }
-                          className="min-w-[120px] flex-1 bg-transparent text-[12px] text-[#334155] outline-none focus:rounded focus:bg-white focus:ring-1 focus:ring-[#2563EB]/40"
-                        />
+                        <div className="flex flex-1 items-center gap-1.5">
+                          <input
+                            value={row.summary}
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={(e) =>
+                              updateCell(row.id, "summary", e.target.value)
+                            }
+                            className="min-w-[120px] flex-1 bg-transparent text-[12px] text-[#334155] outline-none focus:rounded focus:bg-white focus:ring-1 focus:ring-[#2563EB]/40"
+                          />
+                          <input
+                            value={row.videoTimecode}
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={(e) =>
+                              updateCell(row.id, "videoTimecode", e.target.value)
+                            }
+                            title="直接编辑时间码（如 00:01:20 或 00:15）"
+                            className="font-mono-tabular hidden w-[62px] shrink-0 rounded border border-transparent bg-transparent px-1 text-[10px] text-[#94A3B8] outline-none group-hover:block focus:block focus:border-[#93C5FD] focus:bg-white focus:text-[#0F172A]"
+                          />
+                        </div>
                       )}
                     </div>
                   </td>
+                  {!readOnly && onChangeRows ? (
+                    <td className="px-1 py-2 text-center">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleRemoveRow(row.id);
+                        }}
+                        aria-label="删除时间码行"
+                        className="rounded p-1 text-[#94A3B8] opacity-0 transition-opacity group-hover:opacity-100 hover:bg-[#FEF2F2] hover:text-[#DC2626]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </td>
+                  ) : null}
                 </tr>
               );
             })}
           </tbody>
         </table>
+
+        {!readOnly && onChangeRows ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-[11px]">
+            <button
+              type="button"
+              onClick={handleAddRow}
+              className="inline-flex items-center gap-1 rounded-md border border-[#CBD5E1] bg-white px-2.5 py-1 font-medium text-[#334155] transition-colors hover:border-[#2563EB] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
+            >
+              {hasRealVideo ? (
+                <>
+                  <Clock className="h-3 w-3 text-[#2563EB]" />+ 捕获当前画面时间码 (
+                  {formatSecondsToTimecode(currentSeconds)})
+                </>
+              ) : (
+                <>
+                  <Plus className="h-3 w-3" />
+                  新增时间码锚点行
+                </>
+              )}
+            </button>
+
+            <span className="text-[#64748B]">
+              表头名称可直接点击修改；导出 PDF / Word 时自动同步
+            </span>
+          </div>
+        ) : null}
       </div>
 
-      {/* Underwater Anchor Video Player */}
+      {/* Real Local MP4 Player / Generic or Underwater Simulated Viewport */}
       <div className="overflow-hidden rounded-xl border border-[#CBD5E1] bg-[#0F172A] shadow-sm">
         {/* Player Top Bar */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#0B1222] px-4 py-2 text-[11px] text-slate-200">
-          <div className="flex items-center gap-2">
-            <Video className="h-3.5 w-3.5 text-sky-400" />
-            <span className="font-semibold text-white">
-              水下影像锚点预览 · {activeRow.bridgeName} {activeRow.pierCode}{" "}
-              {activeRow.orientation}
+          <div className="flex min-w-0 items-center gap-2">
+            {hasRealVideo ? (
+              <Film className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+            ) : (
+              <Video className="h-3.5 w-3.5 shrink-0 text-sky-400" />
+            )}
+            <span className="truncate font-semibold text-white">
+              {hasRealVideo
+                ? `本地原片播放 · ${localVideoName}`
+                : `时间码锚点预览 · ${activeRow.bridgeName} ${activeRow.pierCode}`}
             </span>
-            <span className="font-mono-tabular rounded bg-sky-500/20 px-1.5 py-0.5 text-[10px] text-sky-300">
-              {formatSec(currentSeconds)}
+            <span className="font-mono-tabular shrink-0 rounded bg-sky-500/20 px-1.5 py-0.5 text-[10px] text-sky-300">
+              {formatSecondsToTimecode(currentSeconds)}
             </span>
           </div>
-          <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/30 bg-amber-500/15 px-2 py-0.5 text-[10px] font-medium text-amber-200">
-            <Waves className="h-3 w-3" />
-            演示仿真帧 · 接入原片后自动跳秒
-          </span>
-        </div>
 
-        {/* High-Fidelity Simulated Underwater Inspection SVG Viewport */}
-        <div className="relative aspect-[16/7] w-full overflow-hidden bg-gradient-to-b from-[#0C4A6E] via-[#082F49] to-[#020617]">
-          <svg
-            viewBox="0 0 800 350"
-            className="h-full w-full"
-            preserveAspectRatio="xMidYMid slice"
-          >
-            <defs>
-              <linearGradient id="waterBg" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#0E7490" stopOpacity="0.65" />
-                <stop offset="55%" stopColor="#0C4A6E" stopOpacity="0.85" />
-                <stop offset="100%" stopColor="#020617" stopOpacity="0.98" />
-              </linearGradient>
-              <linearGradient id="pierConcrete" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stopColor="#334155" />
-                <stop offset="45%" stopColor="#475569" />
-                <stop offset="100%" stopColor="#1E293B" />
-              </linearGradient>
-              <pattern
-                id="sonarGrid"
-                width="40"
-                height="40"
-                patternUnits="userSpaceOnUse"
-              >
-                <path
-                  d="M 40 0 L 0 0 0 40"
-                  fill="none"
-                  stroke="#38BDF8"
-                  strokeWidth="0.5"
-                  strokeOpacity="0.14"
-                />
-              </pattern>
-            </defs>
-
-            <rect width="800" height="350" fill="url(#waterBg)" />
-            <rect width="800" height="350" fill="url(#sonarGrid)" />
-
-            {/* Subtle light rays from surface */}
-            <polygon points="120,0 260,0 180,350 40,350" fill="#7DD3FC" opacity="0.05" />
-            <polygon points="480,0 640,0 720,350 520,350" fill="#7DD3FC" opacity="0.04" />
-
-            {/* Riverbed */}
-            <path
-              d="M0,295 Q160,275 320,292 T640,285 T800,296 L800,350 L0,350 Z"
-              fill="#0F172A"
-              opacity="0.85"
+          <div className="flex flex-wrap items-center gap-1.5">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="video/mp4,video/webm,video/quicktime"
+              className="hidden"
+              onChange={(e) => {
+                handleSelectVideoFile(e.target.files?.[0] ?? null);
+                e.target.value = "";
+              }}
             />
 
-            {/* Pier structure */}
-            <rect x="260" y="25" width="280" height="270" rx="6" fill="url(#pierConcrete)" />
-            <rect x="235" y="210" width="330" height="86" rx="4" fill="#1E293B" stroke="#334155" strokeWidth="1.5" />
-
-            {/* Underwater moss / texture bars */}
-            <rect x="260" y="25" width="280" height="16" fill="#0F766E" opacity="0.35" />
-            <line x1="260" y1="120" x2="540" y2="120" stroke="#64748B" strokeOpacity="0.3" strokeWidth="1" />
-            <line x1="260" y1="210" x2="540" y2="210" stroke="#94A3B8" strokeOpacity="0.35" strokeWidth="1.5" />
-
-            {/* Scenario-specific defect graphics */}
-            {activeRow.defectTag === "冲刷" ? (
-              <g>
-                <path
-                  d="M275,248 Q335,228 385,252 Q420,276 340,288 Q270,284 275,248 Z"
-                  fill="#090D16"
-                  opacity="0.92"
-                />
-                <rect
-                  x="266"
-                  y="224"
-                  width="154"
-                  height="70"
-                  rx="4"
-                  fill="none"
-                  stroke={defectMeta.stroke}
-                  strokeWidth="2.5"
-                  strokeDasharray="6 4"
-                />
-                <rect x="266" y="198" width="154" height="22" rx="3" fill="#DC2626" />
-                <text x="343" y="213" fill="#FFFFFF" fontSize="11" fontWeight="bold" textAnchor="middle">
-                  冲刷掏空区 · 深度 {activeRow.waterDepth}
-                </text>
-              </g>
-            ) : activeRow.defectTag === "微裂缝" ? (
-              <g>
-                <path
-                  d="M412,68 L406,104 L416,138 L409,174 L414,202"
-                  fill="none"
-                  stroke="#020617"
-                  strokeWidth="3.2"
-                  strokeLinecap="round"
-                />
-                <rect
-                  x="384"
-                  y="56"
-                  width="56"
-                  height="156"
-                  rx="4"
-                  fill="none"
-                  stroke={defectMeta.stroke}
-                  strokeWidth="2.5"
-                  strokeDasharray="6 4"
-                />
-                <rect x="448" y="96" width="142" height="24" rx="3" fill="#DC2626" />
-                <text x="519" y="112" fill="#FFFFFF" fontSize="11" fontWeight="bold" textAnchor="middle">
-                  竖向微裂缝 ≈18cm
-                </text>
-              </g>
-            ) : activeRow.defectTag === "剥落" ? (
-              <g>
-                <path
-                  d="M428,175 Q485,165 512,202 Q495,244 438,236 Q412,212 428,175 Z"
-                  fill="#0F172A"
-                  opacity="0.72"
-                  stroke="#CBD5E1"
-                  strokeWidth="1"
-                  strokeOpacity="0.4"
-                />
-                <rect
-                  x="408"
-                  y="158"
-                  width="116"
-                  height="90"
-                  rx="4"
-                  fill="none"
-                  stroke={defectMeta.stroke}
-                  strokeWidth="2.5"
-                  strokeDasharray="6 4"
-                />
-                <rect x="396" y="132" width="140" height="22" rx="3" fill="#D97706" />
-                <text x="466" y="147" fill="#FFFFFF" fontSize="11" fontWeight="bold" textAnchor="middle">
-                  表层轻微剥落 · {activeRow.waterDepth}
-                </text>
-              </g>
+            {hasRealVideo ? (
+              <>
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-200">
+                  真实 .mp4 已挂载
+                </span>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center gap-1 rounded-md border border-white/20 bg-white/10 px-2 py-0.5 text-[10.5px] font-medium text-white hover:bg-white/20"
+                >
+                  <Upload className="h-3 w-3" />
+                  换片
+                </button>
+                <button
+                  type="button"
+                  onClick={handleClearLocalVideo}
+                  className="inline-flex items-center gap-1 rounded-md border border-white/15 px-2 py-0.5 text-[10.5px] text-slate-300 hover:bg-white/10"
+                >
+                  切回预览帧
+                </button>
+              </>
             ) : (
-              <g>
-                <rect
-                  x="295"
-                  y="82"
-                  width="210"
-                  height="118"
-                  rx="6"
-                  fill="none"
-                  stroke="#10B981"
-                  strokeWidth="2.5"
-                  strokeDasharray="6 4"
-                />
-                <rect x="295" y="54" width="210" height="22" rx="3" fill="#059669" />
-                <text x="400" y="69" fill="#FFFFFF" fontSize="11" fontWeight="bold" textAnchor="middle">
-                  结构完整 · P08 对照水印核验
-                </text>
-                <text x="400" y="148" fill="#A7F3D0" fontSize="28" fontWeight="bold" textAnchor="middle" opacity="0.55">
-                  P08 · N
-                </text>
-              </g>
+              <>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center gap-1 rounded-md bg-sky-500 px-2.5 py-0.5 text-[10.5px] font-semibold text-white transition-colors hover:bg-sky-400"
+                >
+                  <Upload className="h-3 w-3" />
+                  导入本地 .mp4 原片
+                </button>
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/30 bg-amber-500/15 px-2 py-0.5 text-[10px] font-medium text-amber-200">
+                  <Waves className="h-3 w-3" />
+                  {enableUnderwaterSim
+                    ? "演示仿真帧 · 支持导入原片"
+                    : "未挂载原片 · 仅时间码预览"}
+                </span>
+              </>
             )}
-
-            {/* Optical center crosshair */}
-            <circle cx="400" cy="175" r="18" fill="none" stroke="#38BDF8" strokeOpacity="0.45" strokeWidth="1" />
-            <line x1="376" y1="175" x2="390" y2="175" stroke="#38BDF8" strokeOpacity="0.55" />
-            <line x1="410" y1="175" x2="424" y2="175" stroke="#38BDF8" strokeOpacity="0.55" />
-            <line x1="400" y1="151" x2="400" y2="165" stroke="#38BDF8" strokeOpacity="0.55" />
-            <line x1="400" y1="185" x2="400" y2="199" stroke="#38BDF8" strokeOpacity="0.55" />
-
-            {/* Top-left coordinate HUD */}
-            <g fontFamily="ui-monospace, monospace" fontSize="11" fill="#BAE6FD">
-              <text x="20" y="28">CAM: OPTICAL_RAW | {activeRow.rawFileName}</text>
-              <text x="20" y="46">DEPTH: {activeRow.waterDepth} | HEADING: {activeRow.orientation}</text>
-            </g>
-
-            {/* Top-right watermark distinguishing P07 vs P08 */}
-            <rect x="612" y="16" width="168" height="32" rx="6" fill="#0F172A" fillOpacity="0.72" stroke="#38BDF8" strokeOpacity="0.4" />
-            <text x="696" y="36" fill="#F8FAFC" fontSize="12" fontWeight="bold" textAnchor="middle">
-              {activeRow.bridgeName} · {activeRow.pierCode}
-            </text>
-
-            {/* Bottom caption */}
-            <rect x="16" y="308" width="768" height="28" rx="4" fill="#020617" fillOpacity="0.72" />
-            <text x="28" y="326" fill="#E2E8F0" fontSize="12">
-              [{activeRow.videoTimecode}] {activeRow.summary}
-            </text>
-            <text x="772" y="326" fill="#94A3B8" fontSize="10" textAnchor="end">
-              SIMULATED FRAME · 仿真演示
-            </text>
-          </svg>
+          </div>
         </div>
 
-        {/* Timeline Controls */}
+        {/* Helpful notice when real test video is shorter than preset row timestamps */}
+        {hasOutOfRangeAnchors && !readOnly && onChangeRows ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-400/30 bg-amber-500/15 px-4 py-1.5 text-[11px] text-amber-100">
+            <span>
+              检测到部分表格时间码超出当前视频时长（
+              {formatSecondsToTimecode(realDuration)}），点击跳转已自动安全映射。
+            </span>
+            <button
+              type="button"
+              onClick={handleRedistributeTimecodes}
+              className="inline-flex items-center gap-1 rounded-md bg-amber-400 px-2 py-0.5 text-[10.5px] font-semibold text-[#0F172A] hover:bg-amber-300"
+            >
+              <RefreshCw className="h-3 w-3" />
+              按当前视频时长均匀重排时间码
+            </button>
+          </div>
+        ) : null}
+
+        {/* Viewport: REAL <video> when uploaded, else Underwater Sim (CT-26110) or Clean Generic Anchor Card */}
+        {hasRealVideo && localVideoUrl ? (
+          <div className="bg-black">
+            <video
+              ref={videoRef}
+              src={localVideoUrl}
+              controls
+              playsInline
+              className="max-h-[420px] w-full bg-black object-contain"
+              onLoadedMetadata={(e) => {
+                const dur = e.currentTarget.duration;
+                if (Number.isFinite(dur) && dur > 0) {
+                  setRealDuration(dur);
+                }
+              }}
+              onTimeUpdate={(e) => {
+                setCurrentSeconds(e.currentTarget.currentTime);
+              }}
+              onPlay={() => setIsPlaying(true)}
+              onPause={() => setIsPlaying(false)}
+            />
+          </div>
+        ) : enableUnderwaterSim ? (
+          <div className="relative aspect-[16/7] w-full overflow-hidden bg-gradient-to-b from-[#0C4A6E] via-[#082F49] to-[#020617]">
+            <svg
+              viewBox="0 0 800 350"
+              className="h-full w-full"
+              preserveAspectRatio="xMidYMid slice"
+            >
+              <defs>
+                <linearGradient id="waterBg" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#0E7490" stopOpacity="0.65" />
+                  <stop offset="55%" stopColor="#0C4A6E" stopOpacity="0.85" />
+                  <stop offset="100%" stopColor="#020617" stopOpacity="0.98" />
+                </linearGradient>
+                <linearGradient id="pierConcrete" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stopColor="#334155" />
+                  <stop offset="45%" stopColor="#475569" />
+                  <stop offset="100%" stopColor="#1E293B" />
+                </linearGradient>
+                <pattern
+                  id="sonarGrid"
+                  width="40"
+                  height="40"
+                  patternUnits="userSpaceOnUse"
+                >
+                  <path
+                    d="M 40 0 L 0 0 0 40"
+                    fill="none"
+                    stroke="#38BDF8"
+                    strokeWidth="0.5"
+                    strokeOpacity="0.14"
+                  />
+                </pattern>
+              </defs>
+
+              <rect width="800" height="350" fill="url(#waterBg)" />
+              <rect width="800" height="350" fill="url(#sonarGrid)" />
+
+              <polygon points="120,0 260,0 180,350 40,350" fill="#7DD3FC" opacity="0.05" />
+              <polygon points="480,0 640,0 720,350 520,350" fill="#7DD3FC" opacity="0.04" />
+
+              <path
+                d="M0,295 Q160,275 320,292 T640,285 T800,296 L800,350 L0,350 Z"
+                fill="#0F172A"
+                opacity="0.85"
+              />
+
+              <rect x="260" y="25" width="280" height="270" rx="6" fill="url(#pierConcrete)" />
+              <rect x="235" y="210" width="330" height="86" rx="4" fill="#1E293B" stroke="#334155" strokeWidth="1.5" />
+              <rect x="260" y="25" width="280" height="16" fill="#0F766E" opacity="0.35" />
+              <line x1="260" y1="120" x2="540" y2="120" stroke="#64748B" strokeOpacity="0.3" strokeWidth="1" />
+              <line x1="260" y1="210" x2="540" y2="210" stroke="#94A3B8" strokeOpacity="0.35" strokeWidth="1.5" />
+
+              {activeRow.defectTag === "冲刷" ? (
+                <g>
+                  <path
+                    d="M275,248 Q335,228 385,252 Q420,276 340,288 Q270,284 275,248 Z"
+                    fill="#090D16"
+                    opacity="0.92"
+                  />
+                  <rect
+                    x="266"
+                    y="224"
+                    width="154"
+                    height="70"
+                    rx="4"
+                    fill="none"
+                    stroke={defectMeta.stroke}
+                    strokeWidth="2.5"
+                    strokeDasharray="6 4"
+                  />
+                  <rect x="266" y="198" width="154" height="22" rx="3" fill="#DC2626" />
+                  <text x="343" y="213" fill="#FFFFFF" fontSize="11" fontWeight="bold" textAnchor="middle">
+                    冲刷掏空区 · 深度 {activeRow.waterDepth}
+                  </text>
+                </g>
+              ) : activeRow.defectTag === "微裂缝" ? (
+                <g>
+                  <path
+                    d="M412,68 L406,104 L416,138 L409,174 L414,202"
+                    fill="none"
+                    stroke="#020617"
+                    strokeWidth="3.2"
+                    strokeLinecap="round"
+                  />
+                  <rect
+                    x="384"
+                    y="56"
+                    width="56"
+                    height="156"
+                    rx="4"
+                    fill="none"
+                    stroke={defectMeta.stroke}
+                    strokeWidth="2.5"
+                    strokeDasharray="6 4"
+                  />
+                  <rect x="448" y="96" width="142" height="24" rx="3" fill="#DC2626" />
+                  <text x="519" y="112" fill="#FFFFFF" fontSize="11" fontWeight="bold" textAnchor="middle">
+                    竖向微裂缝 ≈18cm
+                  </text>
+                </g>
+              ) : activeRow.defectTag === "剥落" ? (
+                <g>
+                  <path
+                    d="M428,175 Q485,165 512,202 Q495,244 438,236 Q412,212 428,175 Z"
+                    fill="#0F172A"
+                    opacity="0.72"
+                    stroke="#CBD5E1"
+                    strokeWidth="1"
+                    strokeOpacity="0.4"
+                  />
+                  <rect
+                    x="408"
+                    y="158"
+                    width="116"
+                    height="90"
+                    rx="4"
+                    fill="none"
+                    stroke={defectMeta.stroke}
+                    strokeWidth="2.5"
+                    strokeDasharray="6 4"
+                  />
+                  <rect x="396" y="132" width="140" height="22" rx="3" fill="#D97706" />
+                  <text x="466" y="147" fill="#FFFFFF" fontSize="11" fontWeight="bold" textAnchor="middle">
+                    表层轻微剥落 · {activeRow.waterDepth}
+                  </text>
+                </g>
+              ) : (
+                <g>
+                  <rect
+                    x="295"
+                    y="82"
+                    width="210"
+                    height="118"
+                    rx="6"
+                    fill="none"
+                    stroke="#10B981"
+                    strokeWidth="2.5"
+                    strokeDasharray="6 4"
+                  />
+                  <rect x="295" y="54" width="210" height="22" rx="3" fill="#059669" />
+                  <text x="400" y="69" fill="#FFFFFF" fontSize="11" fontWeight="bold" textAnchor="middle">
+                    结构完整 · P08 对照水印核验
+                  </text>
+                  <text x="400" y="148" fill="#A7F3D0" fontSize="28" fontWeight="bold" textAnchor="middle" opacity="0.55">
+                    P08 · N
+                  </text>
+                </g>
+              )}
+
+              <circle cx="400" cy="175" r="18" fill="none" stroke="#38BDF8" strokeOpacity="0.45" strokeWidth="1" />
+              <line x1="376" y1="175" x2="390" y2="175" stroke="#38BDF8" strokeOpacity="0.55" />
+              <line x1="410" y1="175" x2="424" y2="175" stroke="#38BDF8" strokeOpacity="0.55" />
+              <line x1="400" y1="151" x2="400" y2="165" stroke="#38BDF8" strokeOpacity="0.55" />
+              <line x1="400" y1="185" x2="400" y2="199" stroke="#38BDF8" strokeOpacity="0.55" />
+
+              <g fontFamily="ui-monospace, monospace" fontSize="11" fill="#BAE6FD">
+                <text x="20" y="28">CAM: OPTICAL_RAW | {activeRow.rawFileName}</text>
+                <text x="20" y="46">DEPTH: {activeRow.waterDepth} | HEADING: {activeRow.orientation}</text>
+              </g>
+
+              <rect x="612" y="16" width="168" height="32" rx="6" fill="#0F172A" fillOpacity="0.72" stroke="#38BDF8" strokeOpacity="0.4" />
+              <text x="696" y="36" fill="#F8FAFC" fontSize="12" fontWeight="bold" textAnchor="middle">
+                {activeRow.bridgeName} · {activeRow.pierCode}
+              </text>
+
+              <rect x="16" y="308" width="768" height="28" rx="4" fill="#020617" fillOpacity="0.72" />
+              <text x="28" y="326" fill="#E2E8F0" fontSize="12">
+                [{activeRow.videoTimecode}] {activeRow.summary}
+              </text>
+              <text x="772" y="326" fill="#94A3B8" fontSize="10" textAnchor="end">
+                SIMULATED FRAME · 仿真演示
+              </text>
+            </svg>
+          </div>
+        ) : (
+          /* Clean Generic Video Anchor Viewport for ANY Industry */
+          <div className="flex min-h-[200px] flex-col items-center justify-center bg-gradient-to-b from-[#1E293B] to-[#0F172A] px-6 py-8 text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-500/15 text-sky-400 ring-1 ring-sky-400/30">
+              <Film className="h-6 w-6" />
+            </div>
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-[13px] font-semibold text-white">
+              <span>{activeRow.bridgeName}</span>
+              <span className="font-mono-tabular rounded bg-sky-500/20 px-2 py-0.5 text-[11px] text-sky-300">
+                {activeRow.pierCode} · {activeRow.videoTimecode}
+              </span>
+            </div>
+            <p className="mt-1.5 max-w-md text-[12px] leading-relaxed text-slate-300">
+              {activeRow.summary}
+            </p>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-sky-500 px-4 py-1.5 text-[12px] font-semibold text-white shadow-sm transition-colors hover:bg-sky-400"
+            >
+              <Upload className="h-3.5 w-3.5" />
+              上传本地 .mp4 / .webm 原片，点击表格即可精准跳秒
+            </button>
+            <p className="mt-2 text-[10.5px] text-slate-400">
+              视频仅在本地浏览器内存中读取播放，不上传服务器、不占用 localStorage
+            </p>
+          </div>
+        )}
+
+        {/* Anchor Timeline Controls */}
         <div className="space-y-2.5 bg-[#0B1222] px-4 py-3 text-slate-200">
           <div className="relative flex h-5 items-center">
             <div
@@ -464,7 +836,11 @@ export function InspectionVideoBlock({
                   0,
                   Math.min(1, (e.clientX - rect.left) / rect.width)
                 );
-                setCurrentSeconds(Math.round(ratio * TOTAL_VIDEO_SECONDS));
+                const nextSec = ratio * totalTimelineSeconds;
+                setCurrentSeconds(nextSec);
+                if (hasRealVideo && videoRef.current) {
+                  videoRef.current.currentTime = nextSec;
+                }
               }}
             >
               <div
@@ -473,16 +849,21 @@ export function InspectionVideoBlock({
               />
             </div>
 
-            {/* Anchor dots */}
             {rows.map((row, idx) => {
-              const leftPct = (row.videoSeconds / TOTAL_VIDEO_SECONDS) * 100;
+              const leftPct = Math.min(
+                98,
+                Math.max(
+                  2,
+                  (row.videoSeconds / Math.max(1, totalTimelineSeconds)) * 100
+                )
+              );
               const active = idx === safeIndex;
               return (
                 <button
                   key={row.id}
                   type="button"
                   title={`跳至 ${row.pierCode} ${row.orientation} (${row.videoTimecode})`}
-                  onClick={() => jumpToRow(idx)}
+                  onClick={() => jumpToRow(idx, true)}
                   style={{ left: `${leftPct}%` }}
                   className={cn(
                     "absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#0B1222] transition-transform hover:scale-125",
@@ -503,7 +884,17 @@ export function InspectionVideoBlock({
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setIsPlaying((p) => !p)}
+                onClick={() => {
+                  if (hasRealVideo && videoRef.current) {
+                    if (videoRef.current.paused) {
+                      void videoRef.current.play().catch(() => {});
+                    } else {
+                      videoRef.current.pause();
+                    }
+                    return;
+                  }
+                  setIsPlaying((p) => !p);
+                }}
                 className="inline-flex h-7 items-center gap-1 rounded-md bg-sky-500 px-2.5 font-medium text-white transition-colors hover:bg-sky-400"
               >
                 {isPlaying ? (
@@ -512,12 +903,14 @@ export function InspectionVideoBlock({
                   </>
                 ) : (
                   <>
-                    <Play className="h-3 w-3 fill-current" /> 模拟播放
+                    <Play className="h-3 w-3 fill-current" />{" "}
+                    {hasRealVideo ? "播放原片" : "模拟播放"}
                   </>
                 )}
               </button>
               <span className="font-mono-tabular text-slate-400">
-                {formatSec(currentSeconds)} / {formatSec(TOTAL_VIDEO_SECONDS)}
+                {formatSecondsToTimecode(currentSeconds)} /{" "}
+                {formatSecondsToTimecode(totalTimelineSeconds)}
               </span>
             </div>
 
@@ -525,7 +918,7 @@ export function InspectionVideoBlock({
               <button
                 type="button"
                 disabled={safeIndex <= 0}
-                onClick={() => jumpToRow(safeIndex - 1)}
+                onClick={() => jumpToRow(safeIndex - 1, hasRealVideo)}
                 className="inline-flex h-7 items-center gap-0.5 rounded-md border border-white/15 px-2 text-slate-300 hover:bg-white/10 disabled:opacity-40"
               >
                 <ChevronLeft className="h-3.5 w-3.5" /> 上一点位
@@ -533,7 +926,7 @@ export function InspectionVideoBlock({
               <button
                 type="button"
                 disabled={safeIndex >= rows.length - 1}
-                onClick={() => jumpToRow(safeIndex + 1)}
+                onClick={() => jumpToRow(safeIndex + 1, hasRealVideo)}
                 className="inline-flex h-7 items-center gap-0.5 rounded-md border border-white/15 px-2 text-slate-300 hover:bg-white/10 disabled:opacity-40"
               >
                 下一点位 <ChevronRight className="h-3.5 w-3.5" />

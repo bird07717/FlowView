@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ChevronUp,
   Edit3,
+  Film,
   Layers,
   MapPin,
   Plus,
@@ -22,6 +23,11 @@ import { GenericTableBlock } from "@/components/workspace/GenericTableBlock";
 import { QuoteSheetBlock } from "@/components/workspace/QuoteSheetBlock";
 import { InternalDealBlock } from "@/components/workspace/InternalDealBlock";
 import { MultiViewMatrix } from "@/components/workspace/MultiViewMatrix";
+import {
+  createStarterVideoIndexRows,
+  DEFAULT_VIDEO_INDEX_COLUMNS,
+  DEFAULT_VIDEO_INDEX_TITLE,
+} from "@/lib/video-index-defaults";
 import { cn } from "@/lib/utils";
 import type {
   AuditIssue,
@@ -389,22 +395,36 @@ export function DeliverableCanvas({
                   />
                 </div>
 
-                {/* Scenario B Inspection Index + Video Anchor Player */}
+                {/* Generic / Underwater Video Timecode Index + Real MP4 Player */}
                 {version.inspectionRows && version.inspectionRows.length > 0 ? (
                   <div
                     data-block-id="inspectionRows"
                     className={blockClass("inspectionRows")}
                   >
                     {renderBlockAccent("inspectionRows")}
-                    <div className="mb-2 flex items-center justify-between">
-                      <h2 className="text-[13px] font-semibold text-[#0F172A]">
-                        水下巡查影像索引与视频时间轴联动（点击任意行跳秒预览）
-                      </h2>
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <input
+                        value={
+                          version.videoIndexTitle ?? DEFAULT_VIDEO_INDEX_TITLE
+                        }
+                        onChange={(e) =>
+                          onPatchVersion({ videoIndexTitle: e.target.value })
+                        }
+                        aria-label="视频索引表标题"
+                        className="flex-1 bg-transparent text-[13px] font-semibold text-[#0F172A] outline-none focus:rounded focus:bg-[#F8FAFC] focus:px-1"
+                      />
                     </div>
                     <InspectionVideoBlock
                       rows={version.inspectionRows}
+                      columns={
+                        version.videoIndexColumns ?? DEFAULT_VIDEO_INDEX_COLUMNS
+                      }
+                      enableUnderwaterSim={project.id === "ct-26110"}
                       onChangeRows={(rows) =>
                         onPatchVersion({ inspectionRows: rows })
+                      }
+                      onChangeColumns={(videoIndexColumns) =>
+                        onPatchVersion({ videoIndexColumns })
                       }
                     />
                   </div>
@@ -525,14 +545,44 @@ export function DeliverableCanvas({
                     </div>
                   ))}
 
-                  <button
-                    type="button"
-                    onClick={handleAddSection}
-                    className="inline-flex items-center gap-1 rounded-lg border border-dashed border-[#CBD5E1] bg-transparent px-3 py-1.5 text-[11px] font-medium text-[#64748B] hover:border-[#2563EB] hover:bg-[#EFF6FF] hover:text-[#2563EB]"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    添加正文段落
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleAddSection}
+                      className="inline-flex items-center gap-1 rounded-lg border border-dashed border-[#CBD5E1] bg-transparent px-3 py-1.5 text-[11px] font-medium text-[#64748B] hover:border-[#2563EB] hover:bg-[#EFF6FF] hover:text-[#2563EB]"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      添加正文段落
+                    </button>
+
+                    {!(version.inspectionRows && version.inspectionRows.length > 0) ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onPatchVersion({
+                            videoIndexTitle: DEFAULT_VIDEO_INDEX_TITLE,
+                            videoIndexColumns: [...DEFAULT_VIDEO_INDEX_COLUMNS] as [
+                              string,
+                              string,
+                              string,
+                              string,
+                              string,
+                              string,
+                              string,
+                            ],
+                            inspectionRows: createStarterVideoIndexRows(),
+                          });
+                          toast.success(
+                            "已插入通用视频时间码索引，可直接导入本地 .mp4 原片跳秒"
+                          );
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-dashed border-[#CBD5E1] bg-transparent px-3 py-1.5 text-[11px] font-medium text-[#64748B] hover:border-[#2563EB] hover:bg-[#EFF6FF] hover:text-[#2563EB]"
+                      >
+                        <Film className="h-3.5 w-3.5" />
+                        插入视频时间码索引
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
 
                 {/* Footer Note */}
