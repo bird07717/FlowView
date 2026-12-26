@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { GlassSlidingTabs } from "@/components/ui/glass-sliding-tabs";
 import { HighlightedTextField } from "@/components/workspace/HighlightedTextField";
+import { InlineBlockPolishBar } from "@/components/workspace/InlineBlockPolishBar";
 import {
   InspectionVideoBlock,
   type SharedLocalVideo,
@@ -60,6 +61,7 @@ interface DeliverableCanvasProps {
   onFixAllVersion: (versionId: string) => void;
   highlightedBlockId: string | null;
   highlightedLabel?: string | null;
+  aiFlashTrigger?: { nonce: number; blockIds: string[] } | null;
   forcePrintCheckNonce?: number;
   localVideo?: SharedLocalVideo | null;
   onMountLocalVideo?: (file: File) => void;
@@ -87,6 +89,7 @@ export function DeliverableCanvas({
   onFixAllVersion,
   highlightedBlockId,
   highlightedLabel,
+  aiFlashTrigger,
   forcePrintCheckNonce,
   localVideo,
   onMountLocalVideo,
@@ -98,11 +101,46 @@ export function DeliverableCanvas({
   onOpenMaterials,
 }: DeliverableCanvasProps) {
   const [printCheckMode, setPrintCheckMode] = useState(false);
+  const [aiFlashedBlocks, setAiFlashedBlocks] = useState<Record<string, boolean>>(
+    {}
+  );
+  const [blockUndoMap, setBlockUndoMap] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (!forcePrintCheckNonce) return;
     setPrintCheckMode(true);
   }, [forcePrintCheckNonce]);
+
+  const triggerAiFlash = (blockIds: string[]) => {
+    if (blockIds.length === 0) return;
+    setAiFlashedBlocks((prev) => {
+      const next = { ...prev };
+      blockIds.forEach((id) => {
+        next[id] = true;
+      });
+      return next;
+    });
+    window.setTimeout(() => {
+      setAiFlashedBlocks((prev) => {
+        const next = { ...prev };
+        blockIds.forEach((id) => {
+          delete next[id];
+        });
+        return next;
+      });
+    }, 1650);
+  };
+
+  useEffect(() => {
+    if (!aiFlashTrigger || aiFlashTrigger.blockIds.length === 0) return;
+    triggerAiFlash(aiFlashTrigger.blockIds);
+  }, [aiFlashTrigger]);
+
+  const undoKeyFor = (blockId: string) => `${version.id}:${blockId}`;
+  const materialsSummary = project.materials
+    .slice(0, 4)
+    .map((m) => `${m.title}：${m.content.slice(0, 220)}`)
+    .join("\n");
 
   const hasWideTable = Boolean(
     hasWideVideoIndex(version) ||
@@ -118,11 +156,14 @@ export function DeliverableCanvas({
 
   const blockClass = (blockId: string) => {
     const isTarget = highlightedBlockId === blockId;
+    const isAiFlashing = Boolean(aiFlashedBlocks[blockId]);
     return cn(
-      "relative rounded-xl border p-2.5 pl-4 transition-all duration-300",
+      "group/block relative rounded-xl border p-2.5 pl-4 transition-all duration-300",
       isTarget
         ? "flowview-locate-spotlight z-10 border-[#3B82F6]"
-        : "border-transparent hover:border-[#E2E8F0] hover:bg-[#F8FAFC]/60",
+        : isAiFlashing
+          ? "flowview-ai-flash"
+          : "border-transparent hover:border-[#E2E8F0] hover:bg-[#F8FAFC]/60",
       isSpotlighting && !isTarget && "opacity-55"
     );
   };
@@ -407,8 +448,38 @@ export function DeliverableCanvas({
                   className={blockClass("introText")}
                 >
                   {renderBlockAccent("introText")}
-                  <div className="mb-1 text-[10px] font-medium text-[#94A3B8]">
-                    导语说明
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-medium text-[#94A3B8]">
+                      导语说明
+                    </span>
+                    <InlineBlockPolishBar
+                      blockId="introText"
+                      blockLabel="导语说明"
+                      text={version.introText}
+                      version={version}
+                      materialsSummary={materialsSummary}
+                      canUndo={typeof blockUndoMap[undoKeyFor("introText")] === "string"}
+                      onApplyText={(nextText) => {
+                        setBlockUndoMap((prev) => ({
+                          ...prev,
+                          [undoKeyFor("introText")]: version.introText,
+                        }));
+                        onPatchVersion({ introText: nextText });
+                        triggerAiFlash(["introText"]);
+                      }}
+                      onUndo={() => {
+                        const key = undoKeyFor("introText");
+                        const prevText = blockUndoMap[key];
+                        if (typeof prevText !== "string") return;
+                        onPatchVersion({ introText: prevText });
+                        setBlockUndoMap((prev) => {
+                          const next = { ...prev };
+                          delete next[key];
+                          return next;
+                        });
+                        toast.info("已撤回「导语说明」的 AI 改写");
+                      }}
+                    />
                   </div>
                   <HighlightedTextField
                     value={version.introText}
@@ -625,22 +696,62 @@ export function DeliverableCanvas({
                               ),
                             })
                           }
-                          className="flex-1 bg-transparent text-[14px] font-semibold text-[#0F172A] outline-none"
+                          className="min-w-0 flex-1 bg-transparent text-[14px] font-semibold text-[#0F172A] outline-none"
                         />
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onPatchVersion({
-                              sections: version.sections.filter(
-                                (s) => s.id !== sec.id
-                              ),
-                            })
-                          }
-                          aria-label="删除段落"
-                          className="rounded p-1 text-[#94A3B8] opacity-0 transition-opacity group-hover:opacity-100 hover:bg-[#FEF2F2] hover:text-[#DC2626]"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                        <div className="flex shrink-0 items-center gap-1">
+                          <InlineBlockPolishBar
+                            blockId={sec.id}
+                            blockLabel={sec.heading || "正文段落"}
+                            text={sec.body}
+                            version={version}
+                            materialsSummary={materialsSummary}
+                            canUndo={
+                              typeof blockUndoMap[undoKeyFor(sec.id)] === "string"
+                            }
+                            onApplyText={(nextText) => {
+                              setBlockUndoMap((prev) => ({
+                                ...prev,
+                                [undoKeyFor(sec.id)]: sec.body,
+                              }));
+                              onPatchVersion({
+                                sections: version.sections.map((s) =>
+                                  s.id === sec.id ? { ...s, body: nextText } : s
+                                ),
+                              });
+                              triggerAiFlash([sec.id]);
+                            }}
+                            onUndo={() => {
+                              const key = undoKeyFor(sec.id);
+                              const prevText = blockUndoMap[key];
+                              if (typeof prevText !== "string") return;
+                              onPatchVersion({
+                                sections: version.sections.map((s) =>
+                                  s.id === sec.id ? { ...s, body: prevText } : s
+                                ),
+                              });
+                              setBlockUndoMap((prev) => {
+                                const next = { ...prev };
+                                delete next[key];
+                                return next;
+                              });
+                              toast.info(`已撤回「${sec.heading || "段落"}」的 AI 改写`);
+                            }}
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onPatchVersion({
+                                sections: version.sections.filter(
+                                  (s) => s.id !== sec.id
+                                ),
+                              })
+                            }
+                            aria-label="删除段落"
+                            className="rounded p-1 text-[#94A3B8] opacity-0 transition-opacity group-hover:opacity-100 hover:bg-[#FEF2F2] hover:text-[#DC2626]"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       </div>
                       <HighlightedTextField
                         value={sec.body}
@@ -830,8 +941,41 @@ export function DeliverableCanvas({
                 >
                   {renderBlockAccent("footerNote")}
                   <div className="border-t border-[#E2E8F0] pt-3">
-                    <div className="mb-1 text-[10px] font-medium text-[#94A3B8]">
-                      页脚备注
+                    <div className="mb-1 flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-medium text-[#94A3B8]">
+                        页脚备注
+                      </span>
+                      <InlineBlockPolishBar
+                        blockId="footerNote"
+                        blockLabel="页脚备注"
+                        text={version.footerNote}
+                        version={version}
+                        materialsSummary={materialsSummary}
+                        popoverSide="top"
+                        canUndo={
+                          typeof blockUndoMap[undoKeyFor("footerNote")] === "string"
+                        }
+                        onApplyText={(nextText) => {
+                          setBlockUndoMap((prev) => ({
+                            ...prev,
+                            [undoKeyFor("footerNote")]: version.footerNote,
+                          }));
+                          onPatchVersion({ footerNote: nextText });
+                          triggerAiFlash(["footerNote"]);
+                        }}
+                        onUndo={() => {
+                          const key = undoKeyFor("footerNote");
+                          const prevText = blockUndoMap[key];
+                          if (typeof prevText !== "string") return;
+                          onPatchVersion({ footerNote: prevText });
+                          setBlockUndoMap((prev) => {
+                            const next = { ...prev };
+                            delete next[key];
+                            return next;
+                          });
+                          toast.info("已撤回「页脚备注」的 AI 改写");
+                        }}
+                      />
                     </div>
                     <HighlightedTextField
                       value={version.footerNote}
