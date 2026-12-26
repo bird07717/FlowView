@@ -259,7 +259,7 @@ export function MaterialsGapsTab({
             <button
               key={mat.id}
               type="button"
-              onClick={() => onOpenSource(mat.title)}
+              onClick={() => onOpenSource(mat.id)}
               className="flex w-full items-center gap-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-2 text-left transition-colors hover:border-[#BFDBFE] hover:bg-[#EFF6FF]/60"
             >
               {getMaterialIcon(mat.type)}

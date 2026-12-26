@@ -22,7 +22,6 @@ import {
 } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -86,9 +85,9 @@ export function AllProjectsDrawer({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="flex w-full flex-col gap-0 p-0 sm:max-w-[460px]"
+        className="flex h-full w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-[460px]"
       >
-        <SheetHeader className="border-b border-[#E2E8F0] px-5 pt-5 pb-4">
+        <SheetHeader className="shrink-0 border-b border-[#E2E8F0] px-5 pt-5 pb-4">
           <SheetTitle className="flex items-center gap-2 text-[16px] font-semibold text-[#0F172A]">
             <FolderSearch className="h-4.5 w-4.5 text-[#2563EB]" />
             全部跟进项目
@@ -121,7 +120,7 @@ export function AllProjectsDrawer({
           </div>
         </SheetHeader>
 
-        <ScrollArea className="flex-1 px-4 py-3">
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
           <div className="space-y-2.5 pb-4">
             {filtered.length === 0 ? (
               <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-4 py-12 text-center">
@@ -253,9 +252,9 @@ export function AllProjectsDrawer({
               })
             )}
           </div>
-        </ScrollArea>
+        </div>
 
-        <div className="border-t border-[#E2E8F0] bg-[#F8FAFC] p-4">
+        <div className="shrink-0 border-t border-[#E2E8F0] bg-[#F8FAFC] p-4">
           <Button
             onClick={() => {
               onOpenChange(false);

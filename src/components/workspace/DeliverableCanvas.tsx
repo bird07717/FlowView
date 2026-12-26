@@ -4,6 +4,8 @@ import { useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Edit3,
   Layers,
   MapPin,
@@ -303,24 +305,34 @@ export function DeliverableCanvas({
                     <button
                       type="button"
                       onClick={() => setPrintCheckMode((prev) => !prev)}
-                      title="点击检查 A4 打印边界并切换纵/横向排版"
+                      aria-expanded={printCheckMode}
+                      title="点击展开 A4 打印边界检查与纵/横向排版切换"
                       className={cn(
-                        "tabular-nums-sans inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10.5px] font-medium transition-colors",
-                        isOverflowing
-                          ? "border-[#FECACA] bg-[#FEF2F2] text-[#DC2626] hover:bg-[#FEE2E2]"
-                          : printCheckMode
-                            ? "border-[#93C5FD] bg-[#EFF6FF] text-[#1D4ED8]"
+                        "tabular-nums-sans inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-medium shadow-2xs transition-all hover:shadow-xs active:scale-[0.99]",
+                        printCheckMode
+                          ? "border-[#93C5FD] bg-[#EFF6FF] text-[#1D4ED8] hover:bg-[#DBEAFE]"
+                          : isOverflowing
+                            ? "border-[#FECACA] bg-[#FEF2F2] text-[#DC2626] hover:border-[#FCA5A5] hover:bg-[#FEE2E2]"
                             : version.printOrientation === "landscape"
-                              ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857] hover:bg-[#D1FAE5]"
-                              : "border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B] hover:border-[#CBD5E1] hover:text-[#0F172A]"
+                              ? "border-[#A7F3D0] bg-white text-[#047857] hover:bg-[#ECFDF5]"
+                              : "border-[#CBD5E1] bg-white text-[#334155] hover:border-[#93C5FD] hover:bg-[#F8FAFC] hover:text-[#1D4ED8]"
                       )}
                     >
-                      <Printer className="h-3 w-3" />
-                      {version.printOrientation === "landscape"
-                        ? "A4 横向"
-                        : isOverflowing
-                          ? "A4 竖版 · 宽表溢边"
-                          : "A4 纵向"}
+                      <Printer className="h-3.5 w-3.5" />
+                      <span>
+                        {printCheckMode
+                          ? "收起 A4 检查"
+                          : isOverflowing
+                            ? "A4 竖版 · 宽表溢边（点击切换）"
+                            : version.printOrientation === "landscape"
+                              ? "A4 横向 · 切换/检查"
+                              : "A4 纵向 · 切换/检查"}
+                      </span>
+                      {printCheckMode ? (
+                        <ChevronUp className="h-3 w-3 opacity-80" />
+                      ) : (
+                        <ChevronDown className="h-3 w-3 opacity-75" />
+                      )}
                     </button>
                   </div>
                 </div>

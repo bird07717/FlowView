@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   FileSpreadsheet,
   FileText,
@@ -16,7 +16,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import type { SourceMaterial } from "@/types/flowview";
 
@@ -57,42 +56,145 @@ const MATERIAL_META: Record<
   },
 };
 
+function shortDirectoryLabel(mat: SourceMaterial): string {
+  const base = MATERIAL_META[mat.type]?.label ?? "资料";
+  const parts = mat.title.split("·");
+  if (parts.length >= 2) {
+    const tail = parts[1].trim().replace(/（.*?）|\(.*?\)/g, "");
+    if (tail.length > 0 && tail.length <= 6) {
+      return `${base}·${tail}`;
+    }
+  }
+  return base;
+}
+
+/**
+ * 精准匹配最相关的唯一一份原始物料 ID，避免按首词模糊匹配导致多卡误高亮与 ref 覆盖。
+ */
+function findBestMatchedMaterialId(
+  materials: SourceMaterial[],
+  highlightRef: string | null
+): string | null {
+  if (!highlightRef || materials.length === 0) return null;
+  const ref = highlightRef.trim();
+  if (!ref) return null;
+
+  // 1. 精确命中 ID 或标题
+  const exactId = materials.find((m) => m.id === ref);
+  if (exactId) return exactId.id;
+
+  const exactTitle = materials.find((m) => m.title === ref);
+  if (exactTitle) return exactTitle.id;
+
+  // 2. 标题包含关系
+  const titleInclude = materials.find(
+    (m) => m.title.includes(ref) || ref.includes(m.title)
+  );
+  if (titleInclude) return titleInclude.id;
+
+  // 3. 综合评分（时间戳 + 引文 + 关键片段）
+  const timeMatches = ref.match(/\b\d{1,2}:\d{2}\b/g) ?? [];
+  const [, quotePart] = ref.split(/[：:]/);
+  const cleanQuote = quotePart?.trim();
+  const tokens = ref
+    .split(/[：:，,。；;\s·|]+/)
+    .map((t) => t.trim())
+    .filter((t) => t.length >= 2);
+
+  let bestId: string | null = null;
+  let bestScore = 0;
+
+  for (const mat of materials) {
+    let score = 0;
+
+    if (cleanQuote && cleanQuote.length >= 4) {
+      if (mat.content.includes(cleanQuote)) score += 10;
+      else if (mat.content.includes(cleanQuote.slice(0, 6))) score += 5;
+    }
+
+    for (const tm of timeMatches) {
+      if (mat.content.includes(tm)) score += 6;
+      if (mat.timestamp.includes(tm)) score += 4;
+    }
+
+    for (const tok of tokens) {
+      if (mat.title.includes(tok)) score += 3;
+      else if (mat.content.includes(tok)) score += 2;
+    }
+
+    if (score > bestScore) {
+      bestScore = score;
+      bestId = mat.id;
+    }
+  }
+
+  return bestScore > 0 ? bestId : null;
+}
+
 export function SourceMaterialsDrawer({
   open,
   onOpenChange,
   materials,
   highlightRef,
 }: SourceMaterialsDrawerProps) {
-  const highlightedRefEl = useRef<HTMLDivElement | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const itemRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const [activeMaterialId, setActiveMaterialId] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (open && highlightRef && highlightedRefEl.current) {
-      highlightedRefEl.current.scrollIntoView({
-        behavior: "smooth",
-        block: "center",
+  const scrollToMaterial = useCallback(
+    (materialId: string, behavior: ScrollBehavior = "smooth") => {
+      const container = scrollContainerRef.current;
+      const target = itemRefs.current[materialId];
+      if (!container || !target) return;
+
+      const containerRect = container.getBoundingClientRect();
+      const targetRect = target.getBoundingClientRect();
+      const nextTop =
+        container.scrollTop + (targetRect.top - containerRect.top) - 12;
+
+      container.scrollTo({
+        top: Math.max(0, nextTop),
+        behavior,
       });
-    }
-  }, [open, highlightRef]);
+    },
+    []
+  );
 
-  const isHit = (mat: SourceMaterial) => {
-    if (!highlightRef) return false;
-    const ref = highlightRef.trim();
-    if (!ref) return false;
-    const keyword = ref.split(/[：:\s]/)[0] || ref;
-    return (
-      mat.title.includes(keyword) ||
-      mat.content.includes(keyword) ||
-      ref.includes(mat.title.slice(0, 6))
-    );
-  };
+  // 每次打开抽屉或外部引用变化时，同步精准匹配目标物料
+  useEffect(() => {
+    if (!open) return;
+    const matchedId = findBestMatchedMaterialId(materials, highlightRef);
+    setActiveMaterialId(matchedId);
+  }, [open, highlightRef, materials]);
+
+  // 等待 Radix Portal 挂载与抽屉滑入布局稳定后执行滚动定位
+  useEffect(() => {
+    if (!open || !activeMaterialId) return;
+
+    let innerRaf = 0;
+    let timer = 0;
+    const outerRaf = window.requestAnimationFrame(() => {
+      innerRaf = window.requestAnimationFrame(() => {
+        timer = window.setTimeout(() => {
+          scrollToMaterial(activeMaterialId, "smooth");
+        }, 120);
+      });
+    });
+
+    return () => {
+      window.cancelAnimationFrame(outerRaf);
+      window.cancelAnimationFrame(innerRaf);
+      window.clearTimeout(timer);
+    };
+  }, [open, activeMaterialId, materials, scrollToMaterial]);
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="flex w-full flex-col gap-0 p-0 sm:max-w-[500px]"
+        className="flex h-full w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-[520px]"
       >
-        <SheetHeader className="border-b border-[#E2E8F0] px-5 pt-5 pb-4">
+        <SheetHeader className="shrink-0 border-b border-[#E2E8F0] px-5 pt-5 pb-3.5">
           <SheetTitle className="flex items-center gap-2 text-[16px] font-semibold text-[#0F172A]">
             <Paperclip className="h-4 w-4 text-[#2563EB]" />
             原始物料溯源库 ({materials.length})
@@ -102,17 +204,55 @@ export function SourceMaterialsDrawer({
           </SheetDescription>
         </SheetHeader>
 
-        <ScrollArea className="flex-1 px-4 py-4">
-          <div className="space-y-3 pb-6">
+        {/* Quick Jump Directory Bar */}
+        {materials.length > 0 ? (
+          <div className="shrink-0 border-b border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="mr-0.5 text-[10.5px] font-medium text-[#64748B]">
+                快速跳转：
+              </span>
+              {materials.map((mat) => {
+                const isSelected = activeMaterialId === mat.id;
+                return (
+                  <button
+                    key={mat.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveMaterialId(mat.id);
+                      scrollToMaterial(mat.id, "smooth");
+                    }}
+                    className={cn(
+                      "cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors",
+                      isSelected
+                        ? "border-[#2563EB] bg-[#2563EB] text-white shadow-2xs"
+                        : "border-[#E2E8F0] bg-white text-[#475569] hover:border-[#93C5FD] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
+                    )}
+                  >
+                    {shortDirectoryLabel(mat)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+
+        {/* Native Scroll Container (min-h-0 flex-1 prevents Radix ScrollArea flex overflow lock) */}
+        <div
+          ref={scrollContainerRef}
+          className="min-h-0 flex-1 overflow-y-auto px-4 py-4"
+        >
+          <div className="space-y-3 pb-8">
             {materials.map((mat) => {
               const meta = MATERIAL_META[mat.type] ?? MATERIAL_META.note;
-              const matched = isHit(mat);
+              const matched = activeMaterialId === mat.id;
               return (
                 <div
                   key={mat.id}
-                  ref={matched ? highlightedRefEl : undefined}
+                  ref={(el) => {
+                    itemRefs.current[mat.id] = el;
+                  }}
                   className={cn(
-                    "rounded-xl border p-4 transition-all",
+                    "scroll-mt-3 rounded-xl border p-4 transition-all",
                     matched
                       ? "border-[#2563EB] bg-[#EFF6FF]/60 ring-2 ring-[#BFDBFE]"
                       : "border-[#E2E8F0] bg-white"
@@ -126,6 +266,11 @@ export function SourceMaterialsDrawer({
                       </span>
                     </div>
                     <div className="flex items-center gap-1.5">
+                      {matched ? (
+                        <span className="rounded-full bg-[#2563EB] px-2 py-0.5 text-[10px] font-semibold text-white">
+                          已定位
+                        </span>
+                      ) : null}
                       {mat.isMock ? (
                         <span className="rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-semibold text-[#B45309]">
                           示例素材
@@ -143,7 +288,7 @@ export function SourceMaterialsDrawer({
               );
             })}
           </div>
-        </ScrollArea>
+        </div>
       </SheetContent>
     </Sheet>
   );
