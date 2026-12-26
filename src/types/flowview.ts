@@ -92,6 +92,7 @@ export interface ProjectVersion {
   genericTable?: GenericTableData;
   footerNote: string;
   printOrientation: "portrait" | "landscape";
+  showSampleStamp?: boolean; // 开启后在画布、预览页与导出 PDF/DOCX 加盖「样例 · 仅供版式确认」工程章
 
   // 场景化增强交互块（按需挂载，有则渲染专项高光交互）
   inspectionRows?: InspectionRow[]; // 挂载时激活「通用视频时间码索引表 + 原片/仿真跳秒播放器」
@@ -203,6 +204,7 @@ export interface ExportHistoryItem {
   projectName: string;
   versionId: string;
   versionName: string;
+  fileName?: string; // 真实外发去敏文件名（供展示与重下复用）
   role: AudienceRole;
   format: "pdf" | "docx" | "wechat";
   exportedAt: string;

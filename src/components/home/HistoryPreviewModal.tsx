@@ -22,6 +22,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { getRoleMeta } from "@/lib/role-meta";
+import { SampleEngineeringStamp } from "@/components/workspace/SampleEngineeringStamp";
+import {
+  estimateA4PageCount,
+  formatEngineeringHeaderMeta,
+} from "@/lib/export-naming";
 import { exportVersionToPdf } from "@/lib/export-pdf";
 import { exportVersionToDocx } from "@/lib/export-docx";
 import { DEFAULT_VIDEO_INDEX_COLUMNS } from "@/lib/video-index-defaults";
@@ -42,6 +47,8 @@ export function HistoryPreviewModal({
 
   const roleMeta = getRoleMeta(item.role);
   const snap = item.versionSnapshot;
+  const headerMeta = formatEngineeringHeaderMeta(snap);
+  const pageCount = estimateA4PageCount(snap);
 
   const handleCopy = async () => {
     try {
@@ -55,11 +62,19 @@ export function HistoryPreviewModal({
   const handleRedownload = async () => {
     try {
       if (item.format === "pdf") {
-        await exportVersionToPdf(item.projectName, item.versionSnapshot);
-        toast.success(`已基于快照重新生成 PDF：${item.projectName}`);
+        const saved = await exportVersionToPdf(
+          item.projectName,
+          item.versionSnapshot,
+          { customFileName: item.fileName }
+        );
+        toast.success(`已基于快照重新生成 PDF：${saved}`);
       } else if (item.format === "docx") {
-        await exportVersionToDocx(item.projectName, item.versionSnapshot);
-        toast.success(`已基于快照重新生成 Word：${item.projectName}`);
+        const saved = await exportVersionToDocx(
+          item.projectName,
+          item.versionSnapshot,
+          { customFileName: item.fileName }
+        );
+        toast.success(`已基于快照重新生成 Word：${saved}`);
       }
     } catch (error) {
       toast.error(
@@ -102,6 +117,11 @@ export function HistoryPreviewModal({
             <span className="tabular-nums-sans rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[#475569]">
               {item.format.toUpperCase()} · {item.exportedAt}
             </span>
+            {item.fileName ? (
+              <span className="max-w-[260px] truncate rounded-full bg-[#EFF6FF] px-2 py-0.5 font-mono text-[10.5px] text-[#1D4ED8]">
+                {item.fileName}
+              </span>
+            ) : null}
             {item.compliancePassed ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] px-2 py-0.5 font-medium text-[#059669]">
                 <CheckCircle2 className="h-3 w-3" /> 合规已脱敏
@@ -152,19 +172,23 @@ export function HistoryPreviewModal({
               {item.snapshotText}
             </pre>
           ) : (
-            <div className="flowview-paper-shadow space-y-4 rounded-xl border border-[#E2E8F0] bg-white p-5">
+            <div className="flowview-paper-shadow relative space-y-4 rounded-xl border border-[#E2E8F0] bg-white p-5">
+              {headerMeta.sampleEnabled ? (
+                <SampleEngineeringStamp
+                  compact
+                  className="absolute top-10 right-4 z-10"
+                />
+              ) : null}
               <div className="flex items-center justify-between border-b border-[#F1F5F9] pb-2 text-[11px] text-[#64748B]">
                 <span className="font-medium text-[#334155]">
                   {snap.docHeaderBrand}
                 </span>
                 <span className="tabular-nums-sans">
-                  {snap.printOrientation === "landscape"
-                    ? "A4 横向排版"
-                    : "A4 纵向排版"}
+                  {headerMeta.docStatusLabel} · 第 1 页 / 共 {pageCount} 页
                 </span>
               </div>
 
-              <div>
+              <div className={cn(headerMeta.sampleEnabled && "pr-28")}>
                 <h3 className="text-[17px] font-bold text-[#0F172A]">
                   {snap.docTitle}
                 </h3>

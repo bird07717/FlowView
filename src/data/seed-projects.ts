@@ -1029,12 +1029,13 @@ export const SEED_EXPORT_HISTORY: ExportHistoryItem[] = [
     projectName: "北洄河跨河桥梁水下巡查",
     versionId: "ver-b-client",
     versionName: "业主白标版 · 袁工",
+    fileName: "望桐桥7号墩水下巡查影像索引_样例_20261218.pdf",
     role: "client",
     format: "pdf",
     exportedAt: "今天 14:20",
     compliancePassed: true,
     snapshotText:
-      "【望桐桥 7 号墩水下巡查影像索引（样例）】\n页眉：北洄河桥梁水下巡查项目组（样页）\n说明：现场采用带缆水下观察设备完成定点影像采集，已剥离所有原厂信息与报价。\n记录数：4 条（P07 北/南/东 + P08 对照点） · A4 横向防截断版",
+      "【望桐桥 7 号墩水下巡查影像索引（样例）】\n页眉：北洄河桥梁水下巡查项目组（样页）\n说明：现场采用带缆水下观察设备完成定点影像采集，已剥离所有原厂信息与报价。\n记录数：4 条（P07 北/南/东 + P08 对照点） · A4 横向 1 页样例",
     versionSnapshot: {
       ...SEED_PROJECTS[0].versions[0],
       docHeaderBrand: "北洄河桥梁水下巡查项目组（样页）",
@@ -1043,6 +1044,7 @@ export const SEED_EXPORT_HISTORY: ExportHistoryItem[] = [
       footerNote:
         "注：本页为望桐桥水下巡查影像索引格式样例，具体作业范围以双方最终确认方案为准。",
       printOrientation: "landscape",
+      showSampleStamp: true,
       issues: [],
     },
   },
@@ -1052,6 +1054,7 @@ export const SEED_EXPORT_HISTORY: ExportHistoryItem[] = [
     projectName: "湾屿理工近岸水下观测移动实验平台",
     versionId: "ver-a-client",
     versionName: "课题组汇报与分项报价版 · 周岚",
+    fileName: "近岸水下观测移动实验平台_分项配置与对接建议_20261216.docx",
     role: "client",
     format: "docx",
     exportedAt: "昨天 16:45",

@@ -1,10 +1,21 @@
 import { domToPng } from "modern-screenshot";
 import { jsPDF } from "jspdf";
 import {
+  buildSafeExportFileName,
+  estimateA4PageCount,
+  formatEngineeringHeaderMeta,
+  sanitizeFileBaseName,
+} from "@/lib/export-naming";
+import {
   DEFAULT_VIDEO_INDEX_COLUMNS,
   DEFAULT_VIDEO_INDEX_TITLE,
 } from "@/lib/video-index-defaults";
 import type { ProjectVersion } from "@/types/flowview";
+
+export interface ExportDocumentOptions {
+  customFileName?: string;
+  updatedAt?: string;
+}
 
 function escapeHtml(text: string): string {
   return text
@@ -17,20 +28,34 @@ function escapeHtml(text: string): string {
 function buildPrintableHtml(
   projectName: string,
   version: ProjectVersion,
-  isLandscape: boolean
+  isLandscape: boolean,
+  updatedAt?: string
 ): string {
   const widthPx = isLandscape ? 1100 : 740;
   const parts: string[] = [];
+  const headerMeta = formatEngineeringHeaderMeta(version, updatedAt);
+  const estPages = estimateA4PageCount(version);
+
+  if (headerMeta.sampleEnabled) {
+    parts.push(
+      `<div style="position:absolute;top:52px;right:48px;transform:rotate(-7deg);border:2px solid #DC2626;background:#FEF2F2;border-radius:6px;padding:4px 10px;text-align:center;">
+        <div style="border:1px dashed #EF4444;border-radius:3px;padding:3px 9px;">
+          <div style="font-size:12px;font-weight:700;letter-spacing:3px;color:#B91C1C;line-height:1.2;">样 例 · SAMPLE</div>
+          <div style="font-size:9px;font-weight:600;letter-spacing:1.5px;color:#DC2626;margin-top:2px;">仅供版式确认</div>
+        </div>
+      </div>`
+    );
+  }
 
   parts.push(
-    `<div style="font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;padding-bottom:10px;margin-bottom:18px;display:flex;justify-content:space-between;">
-      <span>${escapeHtml(version.docHeaderBrand || "")}</span>
-      <span>${isLandscape ? "A4 横向防截断排版" : "A4 纵向排版"}</span>
+    `<div style="font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;padding-bottom:10px;margin-bottom:18px;display:flex;justify-content:space-between;align-items:center;">
+      <span style="font-weight:600;color:#334155;">${escapeHtml(version.docHeaderBrand || "")}</span>
+      <span>${escapeHtml(headerMeta.docStatusLabel)} · ${escapeHtml(headerMeta.dateText)} · 第 1 页 / 共 ${estPages} 页</span>
     </div>`
   );
 
   parts.push(
-    `<h1 style="font-size:24px;font-weight:700;color:#0F172A;margin:0 0 6px 0;line-height:1.3;">${escapeHtml(
+    `<h1 style="font-size:24px;font-weight:700;color:#0F172A;margin:0 0 6px 0;line-height:1.3;${headerMeta.sampleEnabled ? "padding-right:150px;" : ""}">${escapeHtml(
       version.docTitle || projectName
     )}</h1>`
   );
@@ -200,7 +225,7 @@ function buildPrintableHtml(
     );
   }
 
-  return `<div style="width:${widthPx}px;background:#FFFFFF;color:#0F172A;padding:44px 48px;font-family:'PingFang SC','Microsoft YaHei',Inter,sans-serif;box-sizing:border-box;">${parts.join(
+  return `<div style="position:relative;width:${widthPx}px;background:#FFFFFF;color:#0F172A;padding:44px 48px;font-family:'PingFang SC','Microsoft YaHei',Inter,sans-serif;box-sizing:border-box;">${parts.join(
     ""
   )}</div>`;
 }
@@ -208,11 +233,13 @@ function buildPrintableHtml(
 /**
  * 使用 modern-screenshot + jsPDF 导出高清中文防截断 A4 PDF：
  * 独立离屏纯 HEX 容器确保 100% 规避 Tailwind v4 oklch() 解析崩溃问题。
+ * 返回最终保存的文件名（含 .pdf）。
  */
 export async function exportVersionToPdf(
   projectName: string,
-  version: ProjectVersion
-): Promise<void> {
+  version: ProjectVersion,
+  options?: ExportDocumentOptions
+): Promise<string> {
   const isLandscape = version.printOrientation === "landscape";
   const host = document.createElement("div");
   host.style.position = "fixed";
@@ -220,7 +247,12 @@ export async function exportVersionToPdf(
   host.style.top = "0";
   host.style.zIndex = "-1";
   host.style.background = "#FFFFFF";
-  host.innerHTML = buildPrintableHtml(projectName, version, isLandscape);
+  host.innerHTML = buildPrintableHtml(
+    projectName,
+    version,
+    isLandscape,
+    options?.updatedAt
+  );
   document.body.appendChild(host);
 
   try {
@@ -263,10 +295,34 @@ export async function exportVersionToPdf(
       heightLeft -= usableH;
     }
 
-    const safeName = `${projectName}-${version.name}`
-      .replace(/[\\/:*?"<>|]/g, "_")
-      .slice(0, 80);
-    pdf.save(`${safeName}.pdf`);
+    const totalPages = pdf.getNumberOfPages();
+    const { dateText } = formatEngineeringHeaderMeta(
+      version,
+      options?.updatedAt
+    );
+    for (let p = 1; p <= totalPages; p++) {
+      pdf.setPage(p);
+      pdf.setFontSize(8);
+      pdf.setTextColor(148, 163, 184);
+      pdf.text(
+        `${dateText}   |   Page ${p} / ${totalPages}`,
+        pageW - margin,
+        pageH - 3.2,
+        { align: "right" }
+      );
+    }
+
+    const { defaultBaseName } = buildSafeExportFileName(
+      projectName,
+      version,
+      options?.updatedAt
+    );
+    const baseName = options?.customFileName
+      ? sanitizeFileBaseName(options.customFileName, defaultBaseName)
+      : defaultBaseName;
+    const finalFileName = `${baseName}.pdf`;
+    pdf.save(finalFileName);
+    return finalFileName;
   } finally {
     host.remove();
   }

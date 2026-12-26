@@ -3,6 +3,7 @@
 import {
   Check,
   Copy,
+  ExternalLink,
   FileText,
   FileType2,
   Link2,
@@ -27,8 +28,14 @@ import {
 import { GenericTableBlock } from "@/components/workspace/GenericTableBlock";
 import { QuoteSheetBlock } from "@/components/workspace/QuoteSheetBlock";
 import { MessageCraftToolbar } from "@/components/workspace/MessageCraftToolbar";
+import { SampleEngineeringStamp } from "@/components/workspace/SampleEngineeringStamp";
+import {
+  estimateA4PageCount,
+  formatEngineeringHeaderMeta,
+} from "@/lib/export-naming";
 import { buildOutboundCompanionNote } from "@/lib/sales-collab-kit";
 import { DEFAULT_VIDEO_INDEX_TITLE } from "@/lib/video-index-defaults";
+import { cn } from "@/lib/utils";
 import type { Project, ProjectVersion } from "@/types/flowview";
 
 interface SharePreviewModalProps {
@@ -76,12 +83,21 @@ export function SharePreviewModal({
     try {
       await navigator.clipboard.writeText(url);
       setCopiedLink(true);
-      toast.success("已复制纯净客户预览链接");
+      toast.success("已复制物理隔离客户链接（对方打开仅可见当前单版本）");
       window.setTimeout(() => setCopiedLink(false), 1800);
     } catch {
       toast.error("链接复制失败");
     }
   };
+
+  const handleOpenIsolatedTab = () => {
+    if (typeof window === "undefined") return;
+    const url = `${window.location.origin}/workspace/${project.id}?preview=1&version=${encodeURIComponent(version.id)}`;
+    window.open(url, "_blank", "noopener,noreferrer");
+  };
+
+  const headerMeta = formatEngineeringHeaderMeta(version, project.updatedAt);
+  const pageCount = estimateA4PageCount(version);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -101,6 +117,17 @@ export function SharePreviewModal({
               type="button"
               variant="outline"
               size="xs"
+              onClick={handleOpenIsolatedTab}
+              title="在新标签页打开物理隔离的客户真实访问专页（不含任何内部栏与其他版本）"
+              className="gap-1 border-[#A7F3D0] bg-[#ECFDF5]/60 text-[11px] font-medium text-[#047857] hover:bg-[#ECFDF5]"
+            >
+              <ExternalLink className="h-3 w-3" />
+              新窗口打开隔离页
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
               onClick={() => void handleCopyShareLink()}
               className="gap-1 bg-white text-[11px]"
             >
@@ -109,7 +136,7 @@ export function SharePreviewModal({
               ) : (
                 <Link2 className="h-3 w-3" />
               )}
-              {copiedLink ? "已复制链接" : "复制分享链接"}
+              {copiedLink ? "已复制链接" : "复制隔离链接"}
             </Button>
             <Button
               type="button"
@@ -204,17 +231,21 @@ export function SharePreviewModal({
             />
           </div>
 
-          <div className="flowview-paper-shadow mx-auto max-w-[900px] space-y-5 rounded-2xl border border-[#E2E8F0] bg-white p-6 sm:p-10">
-            <div className="flex items-center justify-between border-b border-[#F1F5F9] pb-3 text-[12px] text-[#64748B]">
+          <div className="flowview-paper-shadow relative mx-auto max-w-[900px] space-y-5 rounded-2xl border border-[#E2E8F0] bg-white p-6 sm:p-10">
+            {headerMeta.sampleEnabled ? (
+              <SampleEngineeringStamp className="absolute top-12 right-6 z-10 sm:top-14 sm:right-10" />
+            ) : null}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F1F5F9] pb-3 text-[12px] text-[#64748B]">
               <span className="font-medium text-[#334155]">
                 {version.docHeaderBrand}
               </span>
               <span className="tabular-nums-sans text-[11px]">
-                只读交付件 · {version.printOrientation === "landscape" ? "A4 横向" : "A4 纵向"}
+                {headerMeta.docStatusLabel} · {headerMeta.dateText} · 第 1 页 / 共 {pageCount} 页
               </span>
             </div>
 
-            <div>
+            <div className={cn(headerMeta.sampleEnabled && "sm:pr-36")}>
               <h1 className="text-[24px] font-bold tracking-tight text-[#0F172A]">
                 {version.docTitle}
               </h1>

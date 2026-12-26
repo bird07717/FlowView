@@ -414,8 +414,11 @@ export function ExportHistorySidebar({
 
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
-                          <p className="truncate text-[12.5px] font-semibold text-[#0F172A] transition-colors group-hover:text-[#2563EB]">
-                            {item.projectName}
+                          <p
+                            title={item.fileName || item.projectName}
+                            className="truncate text-[12.5px] font-semibold text-[#0F172A] transition-colors group-hover:text-[#2563EB]"
+                          >
+                            {item.fileName || item.projectName}
                           </p>
                           <span className="tabular-nums-sans shrink-0 text-[10px] text-[#94A3B8]">
                             {item.exportedAt.replace("今天 ", "")}

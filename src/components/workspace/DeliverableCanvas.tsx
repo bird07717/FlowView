@@ -14,6 +14,7 @@ import {
   Printer,
   Receipt,
   Sparkles,
+  Stamp,
   Table2,
   Trash2,
 } from "lucide-react";
@@ -37,6 +38,12 @@ import { GenericTableBlock } from "@/components/workspace/GenericTableBlock";
 import { QuoteSheetBlock } from "@/components/workspace/QuoteSheetBlock";
 import { InternalDealBlock } from "@/components/workspace/InternalDealBlock";
 import { MultiViewMatrix } from "@/components/workspace/MultiViewMatrix";
+import { SampleEngineeringStamp } from "@/components/workspace/SampleEngineeringStamp";
+import {
+  estimateA4PageCount,
+  formatEngineeringHeaderMeta,
+  isSampleStampEnabled,
+} from "@/lib/export-naming";
 import {
   createCompactVideoStarterRows,
   DEFAULT_VIDEO_INDEX_COLUMNS,
@@ -148,6 +155,19 @@ export function DeliverableCanvas({
   );
   const isOverflowing =
     hasWideTable && version.printOrientation === "portrait";
+  const sampleStampOn = isSampleStampEnabled(version);
+  const headerMeta = formatEngineeringHeaderMeta(version, project.updatedAt);
+  const estimatedPages = estimateA4PageCount(version);
+
+  const toggleSampleStamp = () => {
+    const next = !sampleStampOn;
+    onPatchVersion({ showSampleStamp: next }, { skipDirty: true });
+    toast.success(
+      next
+        ? "已加盖「样例 · 仅供版式确认」工程章（导出与分享同步生效）"
+        : "已切换为正式稿（移除样例工程章）"
+    );
+  };
 
   const issuesFor = (blockId: string) =>
     version.issues.filter((i) => !i.resolved && i.targetBlockId === blockId);
@@ -360,8 +380,13 @@ export function DeliverableCanvas({
                 </div>
               ) : null}
 
+              {/* 克制的斜角工程确认章：[样 例 · 仅供版式确认] */}
+              {sampleStampOn ? (
+                <SampleEngineeringStamp className="absolute top-16 right-6 z-10 sm:top-20 sm:right-9" />
+              ) : null}
+
               <div className="space-y-4">
-                {/* Header Brand Block + Compact A4 Status Pill */}
+                {/* Header Brand Block + Sample Stamp Switch + Compact A4 Status Pill */}
                 <div
                   data-block-id="docHeaderBrand"
                   className={blockClass("docHeaderBrand")}
@@ -369,8 +394,11 @@ export function DeliverableCanvas({
                   {renderBlockAccent("docHeaderBrand")}
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F1F5F9] pb-2">
                     <div className="min-w-[200px] flex-1">
-                      <div className="mb-0.5 text-[10px] font-medium tracking-wider text-[#94A3B8]">
-                        页眉来源标识
+                      <div className="mb-0.5 flex flex-wrap items-center gap-2 text-[10px] font-medium tracking-wider text-[#94A3B8]">
+                        <span>页眉来源标识</span>
+                        <span className="tabular-nums-sans text-[#64748B]">
+                          · {headerMeta.docStatusLabel} · {headerMeta.dateText} · 预计 {estimatedPages} 页
+                        </span>
                       </div>
                       <HighlightedTextField
                         value={version.docHeaderBrand}
@@ -385,43 +413,66 @@ export function DeliverableCanvas({
                       />
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => setPrintCheckMode((prev) => !prev)}
-                      aria-expanded={printCheckMode}
-                      title="点击展开 A4 打印边界检查与纵/横向排版切换"
-                      className={cn(
-                        "tabular-nums-sans inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-medium shadow-2xs transition-all hover:shadow-xs active:scale-[0.99]",
-                        printCheckMode
-                          ? "border-[#93C5FD] bg-[#EFF6FF] text-[#1D4ED8] hover:bg-[#DBEAFE]"
-                          : isOverflowing
-                            ? "border-[#FECACA] bg-[#FEF2F2] text-[#DC2626] hover:border-[#FCA5A5] hover:bg-[#FEE2E2]"
-                            : version.printOrientation === "landscape"
-                              ? "border-[#A7F3D0] bg-white text-[#047857] hover:bg-[#ECFDF5]"
-                              : "border-[#CBD5E1] bg-white text-[#334155] hover:border-[#93C5FD] hover:bg-[#F8FAFC] hover:text-[#1D4ED8]"
-                      )}
-                    >
-                      <Printer className="h-3.5 w-3.5" />
-                      <span>
-                        {printCheckMode
-                          ? "收起 A4 检查"
-                          : isOverflowing
-                            ? "A4 竖版 · 宽表溢边（点击切换）"
-                            : version.printOrientation === "landscape"
-                              ? "A4 横向 · 切换/检查"
-                              : "A4 纵向 · 切换/检查"}
-                      </span>
-                      {printCheckMode ? (
-                        <ChevronUp className="h-3 w-3 opacity-80" />
-                      ) : (
-                        <ChevronDown className="h-3 w-3 opacity-75" />
-                      )}
-                    </button>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={toggleSampleStamp}
+                        title="切换纸张右上角「样例 · 仅供版式确认」工程印章（导出 PDF/Word 与客户预览同步生效）"
+                        className={cn(
+                          "inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium shadow-2xs transition-all hover:shadow-xs active:scale-[0.99]",
+                          sampleStampOn
+                            ? "border-[#FCA5A5] bg-[#FEF2F2] text-[#B91C1C] hover:bg-[#FEE2E2]"
+                            : "border-[#CBD5E1] bg-white text-[#64748B] hover:border-[#94A3B8] hover:bg-[#F8FAFC] hover:text-[#0F172A]"
+                        )}
+                      >
+                        <Stamp className="h-3.5 w-3.5" />
+                        <span>{sampleStampOn ? "印章：样例" : "印章：正式稿"}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setPrintCheckMode((prev) => !prev)}
+                        aria-expanded={printCheckMode}
+                        title="点击展开 A4 打印边界检查与纵/横向排版切换"
+                        className={cn(
+                          "tabular-nums-sans inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-medium shadow-2xs transition-all hover:shadow-xs active:scale-[0.99]",
+                          printCheckMode
+                            ? "border-[#93C5FD] bg-[#EFF6FF] text-[#1D4ED8] hover:bg-[#DBEAFE]"
+                            : isOverflowing
+                              ? "border-[#FECACA] bg-[#FEF2F2] text-[#DC2626] hover:border-[#FCA5A5] hover:bg-[#FEE2E2]"
+                              : version.printOrientation === "landscape"
+                                ? "border-[#A7F3D0] bg-white text-[#047857] hover:bg-[#ECFDF5]"
+                                : "border-[#CBD5E1] bg-white text-[#334155] hover:border-[#93C5FD] hover:bg-[#F8FAFC] hover:text-[#1D4ED8]"
+                        )}
+                      >
+                        <Printer className="h-3.5 w-3.5" />
+                        <span>
+                          {printCheckMode
+                            ? "收起纸张检查"
+                            : isOverflowing
+                              ? "A4 竖版 · 右列超界"
+                              : version.printOrientation === "landscape"
+                                ? "A4 横向 · 1页容纳"
+                                : "A4 纵向 · 纸张检查"}
+                        </span>
+                        {printCheckMode ? (
+                          <ChevronUp className="h-3 w-3 opacity-80" />
+                        ) : (
+                          <ChevronDown className="h-3 w-3 opacity-75" />
+                        )}
+                      </button>
+                    </div>
                   </div>
                 </div>
 
                 {/* Title & Subtitle Block */}
-                <div data-block-id="docTitle" className={blockClass("docTitle")}>
+                <div
+                  data-block-id="docTitle"
+                  className={cn(
+                    blockClass("docTitle"),
+                    sampleStampOn && "sm:pr-40"
+                  )}
+                >
                   {renderBlockAccent("docTitle")}
                   <HighlightedTextField
                     value={version.docTitle}

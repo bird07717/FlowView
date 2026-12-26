@@ -1,8 +1,11 @@
 import {
+  AlignmentType,
   BorderStyle,
   Document,
+  Footer,
   HeadingLevel,
   Packer,
+  PageNumber,
   PageOrientation,
   Paragraph,
   ShadingType,
@@ -13,6 +16,12 @@ import {
   WidthType,
 } from "docx";
 import { saveAs } from "file-saver";
+import {
+  buildSafeExportFileName,
+  formatEngineeringHeaderMeta,
+  sanitizeFileBaseName,
+} from "@/lib/export-naming";
+import type { ExportDocumentOptions } from "@/lib/export-pdf";
 import {
   DEFAULT_VIDEO_INDEX_COLUMNS,
   DEFAULT_VIDEO_INDEX_TITLE,
@@ -87,27 +96,47 @@ function buildDocxTable(headers: string[], rows: string[][]): Table {
 
 export async function exportVersionToDocx(
   projectName: string,
-  version: ProjectVersion
-): Promise<void> {
+  version: ProjectVersion,
+  options?: ExportDocumentOptions
+): Promise<string> {
   const hasWideTable = Boolean(
     hasWideVideoIndex(version) ||
       (version.genericTable && version.genericTable.columns.length >= 6)
   );
   const useLandscape =
     version.printOrientation === "landscape" || hasWideTable;
+  const headerMeta = formatEngineeringHeaderMeta(version, options?.updatedAt);
 
   const children: Array<Paragraph | Table> = [];
 
-  if (version.docHeaderBrand) {
-    children.push(
-      new Paragraph({
-        spacing: { after: 120 },
-        children: [
-          makeTextRun(version.docHeaderBrand, { size: 18, color: "64748B" }),
-        ],
-      })
-    );
-  }
+  children.push(
+    new Paragraph({
+      spacing: { after: 120 },
+      border: {
+        bottom: { style: BorderStyle.SINGLE, size: 4, color: "E2E8F0" },
+      },
+      children: [
+        makeTextRun(version.docHeaderBrand || projectName, {
+          bold: true,
+          size: 18,
+          color: "475569",
+        }),
+        makeTextRun(
+          `    |    ${headerMeta.docStatusLabel} · ${headerMeta.dateText}`,
+          { size: 17, color: "64748B" }
+        ),
+        ...(headerMeta.sampleEnabled
+          ? [
+              makeTextRun("    [样 例 · 仅供版式确认]", {
+                bold: true,
+                size: 18,
+                color: "B91C1C",
+              }),
+            ]
+          : []),
+      ],
+    })
+  );
 
   children.push(
     new Paragraph({
@@ -294,14 +323,50 @@ export async function exportVersionToDocx(
             },
           },
         },
+        footers: {
+          default: new Footer({
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.RIGHT,
+                children: [
+                  makeTextRun(`${headerMeta.dateText}  ·  第 `, {
+                    size: 17,
+                    color: "94A3B8",
+                  }),
+                  new TextRun({
+                    children: [PageNumber.CURRENT],
+                    font: FONT_ZH,
+                    size: 17,
+                    color: "64748B",
+                  }),
+                  makeTextRun(" 页 / 共 ", { size: 17, color: "94A3B8" }),
+                  new TextRun({
+                    children: [PageNumber.TOTAL_PAGES],
+                    font: FONT_ZH,
+                    size: 17,
+                    color: "64748B",
+                  }),
+                  makeTextRun(" 页", { size: 17, color: "94A3B8" }),
+                ],
+              }),
+            ],
+          }),
+        },
         children,
       },
     ],
   });
 
   const blob = await Packer.toBlob(doc);
-  const safeName = `${projectName}-${version.name}`
-    .replace(/[\\/:*?"<>|]/g, "_")
-    .slice(0, 80);
-  saveAs(blob, `${safeName}.docx`);
+  const { defaultBaseName } = buildSafeExportFileName(
+    projectName,
+    version,
+    options?.updatedAt
+  );
+  const baseName = options?.customFileName
+    ? sanitizeFileBaseName(options.customFileName, defaultBaseName)
+    : defaultBaseName;
+  const finalFileName = `${baseName}.docx`;
+  saveAs(blob, finalFileName);
+  return finalFileName;
 }

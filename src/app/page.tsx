@@ -120,11 +120,19 @@ export default function HomePage() {
   const handleRedownloadHistory = async (item: ExportHistoryItem) => {
     try {
       if (item.format === "pdf") {
-        await exportVersionToPdf(item.projectName, item.versionSnapshot);
-        toast.success(`已重新下载 PDF：${item.projectName}`);
+        const saved = await exportVersionToPdf(
+          item.projectName,
+          item.versionSnapshot,
+          { customFileName: item.fileName }
+        );
+        toast.success(`已重新下载 PDF：${saved}`);
       } else if (item.format === "docx") {
-        await exportVersionToDocx(item.projectName, item.versionSnapshot);
-        toast.success(`已重新下载 DOCX：${item.projectName}`);
+        const saved = await exportVersionToDocx(
+          item.projectName,
+          item.versionSnapshot,
+          { customFileName: item.fileName }
+        );
+        toast.success(`已重新下载 DOCX：${saved}`);
       }
     } catch {
       toast.error("重新生成文件失败，请打开快照预览重试");

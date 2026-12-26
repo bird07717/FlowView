@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { WorkspaceHeader } from "@/components/workspace/WorkspaceHeader";
 import { DeliverableCanvas } from "@/components/workspace/DeliverableCanvas";
 import { ExportConfirmModal } from "@/components/workspace/ExportConfirmModal";
+import { IsolatedClientPreviewPage } from "@/components/workspace/IsolatedClientPreviewPage";
 import { PostExportCompanionModal } from "@/components/workspace/PostExportCompanionModal";
 import { SharePreviewModal } from "@/components/workspace/SharePreviewModal";
 import { HistoryPreviewModal } from "@/components/home/HistoryPreviewModal";
@@ -243,7 +244,8 @@ export default function WorkspacePage() {
       setActiveVersion(project.id, vParam);
     }
     if (previewParam === "1") {
-      setSharePreviewOpen(true);
+      // 物理隔离模式直接接管页面渲染，不混入内部编辑态弹窗
+      return;
     }
     if (printCheckParam === "1") {
       setForcePrintCheckNonce((n) => n + 1);
@@ -333,11 +335,32 @@ export default function WorkspacePage() {
     );
   }
 
+  const spNow =
+    typeof window !== "undefined"
+      ? new URLSearchParams(window.location.search)
+      : null;
+  const isIsolatedClientLink = spNow?.get("preview") === "1";
+  const requestedPreviewVersionId = spNow?.get("version");
+
   const activeVersion =
     project.versions.find((v) => v.id === project.activeVersionId) ??
     project.versions[0];
 
   if (!activeVersion) return null;
+
+  if (isIsolatedClientLink) {
+    const isolatedVersion =
+      (requestedPreviewVersionId
+        ? project.versions.find((v) => v.id === requestedPreviewVersionId)
+        : null) ?? activeVersion;
+    return (
+      <IsolatedClientPreviewPage
+        project={project}
+        version={isolatedVersion}
+        localVideo={localVideosByVersion[isolatedVersion.id] ?? null}
+      />
+    );
+  }
 
   const detectChangedBlockIds = (
     prevVer: ProjectVersion,
@@ -576,20 +599,38 @@ export default function WorkspacePage() {
   const executeExport = async (
     format: "pdf" | "docx" | "wechat",
     versionToExport: ProjectVersion,
-    compliancePassed: boolean
+    compliancePassed: boolean,
+    customFileName?: string
   ) => {
     const snapshotText = buildWechatText(project.name, versionToExport);
+    let exportedFileName: string | undefined;
     try {
       if (format === "pdf") {
-        toast.loading("正在生成防截断高清 PDF...", { id: "export-task" });
-        await exportVersionToPdf(project.name, versionToExport);
-        toast.success("PDF 已下载完成", { id: "export-task" });
+        toast.loading("正在生成高清 PDF...", { id: "export-task" });
+        exportedFileName = await exportVersionToPdf(
+          project.name,
+          versionToExport,
+          {
+            customFileName,
+            updatedAt: project.updatedAt,
+          }
+        );
+        toast.success(`PDF 已下载：${exportedFileName}`, { id: "export-task" });
       } else if (format === "docx") {
         toast.loading("正在生成自适应中文 Word (.docx)...", {
           id: "export-task",
         });
-        await exportVersionToDocx(project.name, versionToExport);
-        toast.success("Word (.docx) 已下载完成", { id: "export-task" });
+        exportedFileName = await exportVersionToDocx(
+          project.name,
+          versionToExport,
+          {
+            customFileName,
+            updatedAt: project.updatedAt,
+          }
+        );
+        toast.success(`Word 已下载：${exportedFileName}`, {
+          id: "export-task",
+        });
       } else {
         await copyVersionToWechat(project.name, versionToExport);
         toast.success("微信排版纯文本已复制至剪贴板");
@@ -601,6 +642,7 @@ export default function WorkspacePage() {
         projectName: project.name,
         versionId: versionToExport.id,
         versionName: versionToExport.name,
+        fileName: exportedFileName,
         role: versionToExport.role,
         format,
         exportedAt: exportTimeLabel(),
@@ -632,6 +674,11 @@ export default function WorkspacePage() {
     );
 
   const handleRequestExport = (format: "pdf" | "docx" | "wechat") => {
+    if (format === "pdf" || format === "docx") {
+      // 文件导出始终弹出外发文件名核对框（自动剥离敏感版本词，支持编辑文件名，若有风险同窗呈现）
+      setPendingExportFormat(format);
+      return;
+    }
     const blockers = blockingIssues(format);
     if (blockers.length > 0) {
       setPendingExportFormat(format);
@@ -838,33 +885,44 @@ export default function WorkspacePage() {
         </aside>
       </main>
 
-      {/* Soft-block export confirmation dialog */}
+      {/* Unified export filename edit & risk-check dialog */}
       <ExportConfirmModal
         open={Boolean(pendingExportFormat)}
         onOpenChange={(open) => {
           if (!open) setPendingExportFormat(null);
         }}
-        versionName={activeVersion.name}
+        projectName={project.name}
+        updatedAt={project.updatedAt}
+        version={activeVersion}
         format={pendingExportFormat ?? "pdf"}
         issues={pendingExportFormat ? blockingIssues(pendingExportFormat) : []}
+        onToggleSampleStamp={(next) =>
+          handlePatchVersion({ showSampleStamp: next }, { skipDirty: true })
+        }
+        onConfirmCleanExport={(customFileName) => {
+          const fmt = pendingExportFormat;
+          if (!fmt) return;
+          setPendingExportFormat(null);
+          void executeExport(fmt, activeVersion, true, customFileName);
+        }}
         onGoToAudit={() => {
           setPendingExportFormat(null);
           setAssistantTab("audit");
         }}
-        onFixAndExport={() => {
+        onFixAndExport={(customFileName) => {
           const fmt = pendingExportFormat;
           if (!fmt) return;
           const patch = computeAllFixesPatch(activeVersion);
           const fixedVersion: ProjectVersion = { ...activeVersion, ...patch };
           updateVersion(project.id, activeVersion.id, patch);
           setPendingExportFormat(null);
-          void executeExport(fmt, fixedVersion, true);
+          void executeExport(fmt, fixedVersion, true, customFileName);
         }}
-        onForceExport={() => {
+        onForceExport={(customFileName) => {
           const fmt = pendingExportFormat;
           if (!fmt) return;
           setPendingExportFormat(null);
-          void executeExport(fmt, activeVersion, false);
+          void executeExport(fmt, activeVersion, false, customFileName);
         }}
       />
 
