@@ -2,6 +2,8 @@
 
 import { Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
+import { AutoResizeTextarea } from "@/components/workspace/AutoResizeTextarea";
+import { cn } from "@/lib/utils";
 import type { GenericTableData } from "@/types/flowview";
 
 interface GenericTableBlockProps {
@@ -122,13 +124,18 @@ export function GenericTableBlock({
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-[#E2E8F0]">
-        <table className="w-full min-w-[560px] border-collapse text-left text-[12px]">
+        <table
+          className={cn(
+            "w-full table-auto border-collapse text-left text-[12px]",
+            table.columns.length >= 6 && "min-w-[740px]"
+          )}
+        >
           <thead className="bg-[#F8FAFC] text-[#475569]">
             <tr className="border-b border-[#E2E8F0]">
               {table.columns.map((col, idx) => (
                 <th
                   key={idx}
-                  className="group/col px-3 py-2 font-semibold whitespace-nowrap"
+                  className="group/col px-2.5 py-2 font-semibold whitespace-normal"
                 >
                   {readOnly ? (
                     col
@@ -138,7 +145,7 @@ export function GenericTableBlock({
                         value={col}
                         onChange={(e) => updateColumnHeader(idx, e.target.value)}
                         title="点击修改列头名称"
-                        className="min-w-[64px] flex-1 bg-transparent text-[12px] font-semibold text-[#475569] outline-none focus:rounded focus:bg-white focus:px-1 focus:ring-1 focus:ring-[#2563EB]/40"
+                        className="min-w-[56px] flex-1 bg-transparent text-[12px] font-semibold text-[#475569] outline-none focus:rounded focus:bg-white focus:px-1 focus:ring-1 focus:ring-[#2563EB]/40"
                       />
                       <button
                         type="button"
@@ -153,27 +160,30 @@ export function GenericTableBlock({
                   )}
                 </th>
               ))}
-              {!readOnly ? <th className="w-10 px-2 py-2.5" /> : null}
+              {!readOnly ? <th className="w-8 px-1.5 py-2" /> : null}
             </tr>
           </thead>
           <tbody className="divide-y divide-[#F1F5F9]">
             {table.rows.map((row, rIdx) => (
               <tr key={rIdx} className="group bg-white hover:bg-[#F8FAFC]">
                 {table.columns.map((_, cIdx) => (
-                  <td key={cIdx} className="px-3 py-2">
+                  <td key={cIdx} className="px-2.5 py-2 align-top">
                     {readOnly ? (
-                      <span className="text-[#334155]">{row[cIdx] ?? ""}</span>
+                      <span className="block leading-snug whitespace-pre-wrap text-[#334155]">
+                        {row[cIdx] ?? ""}
+                      </span>
                     ) : (
-                      <input
+                      <AutoResizeTextarea
                         value={row[cIdx] ?? ""}
-                        onChange={(e) => updateCell(rIdx, cIdx, e.target.value)}
-                        className="w-full bg-transparent text-[12px] text-[#334155] outline-none focus:rounded focus:bg-white focus:ring-1 focus:ring-[#2563EB]/40"
+                        onChange={(val) => updateCell(rIdx, cIdx, val)}
+                        minRows={1}
+                        className="min-w-[72px] text-[12px] leading-snug text-[#334155] focus:rounded focus:bg-white focus:px-1 focus:ring-1 focus:ring-[#2563EB]/40"
                       />
                     )}
                   </td>
                 ))}
                 {!readOnly ? (
-                  <td className="px-2 py-2 text-right">
+                  <td className="px-1.5 py-2 text-right align-top">
                     <button
                       type="button"
                       onClick={() => removeRow(rIdx)}

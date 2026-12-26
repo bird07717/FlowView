@@ -361,32 +361,35 @@ export function WorkspaceHeader({
 
   return (
     <>
-      <header className="flowview-glass-header sticky top-0 z-30 flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 sm:px-5">
+      <header className="flowview-glass-header sticky top-0 z-30 flex flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-4 xl:flex-nowrap">
         {/* Left: Back + Project Title + Quick Edit */}
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 shrink items-center gap-1.5">
           <Button
             asChild
             variant="ghost"
             size="sm"
-            className="h-8 gap-1 rounded-lg px-2 text-[12px] text-[#475569] hover:bg-[#F1F5F9]"
+            className="h-8 shrink-0 gap-1 rounded-lg px-1.5 text-[12px] text-[#475569] hover:bg-[#F1F5F9]"
           >
             <Link href="/">
               <ArrowLeft className="h-3.5 w-3.5" />
-              返回首页
+              <span className="hidden sm:inline">返回首页</span>
             </Link>
           </Button>
           <span
             title="已自动保存至本地浏览器"
-            className="hidden h-6 w-6 items-center justify-center rounded-md text-[#059669] hover:bg-[#ECFDF5] sm:inline-flex"
+            className="hidden h-6 w-6 shrink-0 items-center justify-center rounded-md text-[#059669] hover:bg-[#ECFDF5] 2xl:inline-flex"
           >
             <CloudCheck className="h-3.5 w-3.5" />
           </span>
-          <div className="hidden h-4 w-px bg-[#E2E8F0] sm:block" />
-          <div className="flex min-w-0 items-center gap-1.5">
-            <h1 className="max-w-[190px] truncate text-[14px] font-semibold text-[#0F172A] sm:max-w-[240px]">
+          <div className="hidden h-4 w-px shrink-0 bg-[#E2E8F0] sm:block" />
+          <div className="flex min-w-0 items-center gap-1">
+            <h1
+              title={project.name}
+              className="max-w-[145px] truncate text-[14px] font-semibold text-[#0F172A] sm:max-w-[180px] xl:max-w-[195px]"
+            >
               {project.name}
             </h1>
-            <span className="font-mono-tabular hidden rounded bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-medium text-[#64748B] md:inline">
+            <span className="font-mono-tabular hidden shrink-0 rounded bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-medium text-[#64748B] 2xl:inline">
               {project.code}
             </span>
             {onUpdateProjectMeta ? (
@@ -417,14 +420,14 @@ export function WorkspaceHeader({
                 )}
               >
                 <CheckCircle2 className="h-3 w-3" />
-                {project.status === "completed" ? "已完结" : "标记完成"}
+                {project.status === "completed" ? "已完结" : "完成"}
               </button>
             ) : null}
           </div>
         </div>
 
         {/* Middle: Version Switcher + Active Version Manage Menu */}
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex min-w-0 flex-1 items-center justify-center gap-1 overflow-x-auto py-0.5 [scrollbar-width:none]">
           {project.versions.map((ver) => {
             const meta = getRoleMeta(ver.role);
             const isActive = ver.id === activeVersion.id;
@@ -437,7 +440,7 @@ export function WorkspaceHeader({
                 <div
                   key={ver.id}
                   className={cn(
-                    "inline-flex items-center rounded-full border shadow-xs transition-all",
+                    "inline-flex shrink-0 items-center rounded-full border shadow-xs transition-all",
                     meta.bgColor,
                     meta.textColor,
                     meta.borderColor
@@ -446,19 +449,20 @@ export function WorkspaceHeader({
                   <button
                     type="button"
                     onClick={() => onSelectVersion(ver.id)}
+                    title={ver.name}
                     className="inline-flex items-center gap-1.5 py-1 pr-1.5 pl-2.5 text-[12px] font-medium"
                   >
                     <span
-                      className={cn("h-1.5 w-1.5 rounded-full", meta.dotColor)}
+                      className={cn("h-1.5 w-1.5 shrink-0 rounded-full", meta.dotColor)}
                     />
-                    <span className="max-w-[130px] truncate">{ver.name}</span>
+                    <span className="max-w-[104px] truncate 2xl:max-w-[132px]">{ver.name}</span>
                     {recentlyUpdatedVersionIds.includes(ver.id) ? (
-                      <span className="inline-flex items-center rounded-full bg-[#059669] px-1.5 py-0.2 text-[9.5px] font-semibold text-white">
+                      <span className="inline-flex shrink-0 items-center rounded-full bg-[#059669] px-1.5 py-0.2 text-[9.5px] font-semibold text-white">
                         已联动
                       </span>
                     ) : null}
                     {verHigh > 0 ? (
-                      <span className="font-mono-tabular inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#DC2626] px-1 text-[10px] font-bold text-white">
+                      <span className="font-mono-tabular inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-[#DC2626] px-1 text-[10px] font-bold text-white">
                         {verHigh}
                       </span>
                     ) : null}
@@ -470,7 +474,7 @@ export function WorkspaceHeader({
                         type="button"
                         aria-label={`管理版本 ${ver.name}`}
                         title="重命名或删除此版本"
-                        className="mr-1 inline-flex h-5 w-5 items-center justify-center rounded-full opacity-75 transition-colors hover:bg-black/10 hover:opacity-100"
+                        className="mr-1 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full opacity-75 transition-colors hover:bg-black/10 hover:opacity-100"
                       >
                         <MoreHorizontal className="h-3 w-3" />
                       </button>
@@ -510,17 +514,18 @@ export function WorkspaceHeader({
                 key={ver.id}
                 type="button"
                 onClick={() => onSelectVersion(ver.id)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/80 bg-white/75 px-2.5 py-1 text-[12px] font-medium text-[#64748B] backdrop-blur-sm transition-all hover:border-[#CBD5E1] hover:bg-white hover:text-[#0F172A]"
+                title={ver.name}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/80 bg-white/75 px-2.5 py-1 text-[12px] font-medium text-[#64748B] backdrop-blur-sm transition-all hover:border-[#CBD5E1] hover:bg-white hover:text-[#0F172A]"
               >
-                <span className={cn("h-1.5 w-1.5 rounded-full", meta.dotColor)} />
-                <span className="max-w-[130px] truncate">{ver.name}</span>
+                <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", meta.dotColor)} />
+                <span className="max-w-[104px] truncate 2xl:max-w-[132px]">{ver.name}</span>
                 {recentlyUpdatedVersionIds.includes(ver.id) ? (
-                  <span className="inline-flex items-center rounded-full bg-[#059669] px-1.5 py-0.2 text-[9.5px] font-semibold text-white">
+                  <span className="inline-flex shrink-0 items-center rounded-full bg-[#059669] px-1.5 py-0.2 text-[9.5px] font-semibold text-white">
                     已联动
                   </span>
                 ) : null}
                 {verHigh > 0 ? (
-                  <span className="font-mono-tabular inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#DC2626] px-1 text-[10px] font-bold text-white">
+                  <span className="font-mono-tabular inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-[#DC2626] px-1 text-[10px] font-bold text-white">
                     {verHigh}
                   </span>
                 ) : null}
@@ -532,14 +537,14 @@ export function WorkspaceHeader({
             type="button"
             onClick={() => setAddOpen(true)}
             title="新增受众版本"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-dashed border-[#CBD5E1] bg-white text-[#64748B] transition-colors hover:border-[#2563EB] hover:bg-[#EFF6FF] hover:text-[#2563EB]"
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-dashed border-[#CBD5E1] bg-white text-[#64748B] transition-colors hover:border-[#2563EB] hover:bg-[#EFF6FF] hover:text-[#2563EB]"
           >
             <Plus className="h-3.5 w-3.5" />
           </button>
         </div>
 
         {/* Right: Outbound History + Share Preview + Export */}
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button

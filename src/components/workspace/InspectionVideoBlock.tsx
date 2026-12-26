@@ -20,6 +20,7 @@ import {
   Waves,
 } from "lucide-react";
 import { toast } from "sonner";
+import { AutoResizeTextarea } from "@/components/workspace/AutoResizeTextarea";
 import {
   DEFAULT_VIDEO_INDEX_COLUMNS,
   formatSecondsToTimecode,
@@ -389,21 +390,21 @@ export function InspectionVideoBlock({
                     ) : null}
                   </div>
                 </td>
-                <td className="px-3 py-2 align-middle">
+                <td className="px-3 py-2 align-top">
                   {readOnly || !onChangeRows ? (
-                    <span className="leading-snug text-[#334155]">
+                    <span className="block leading-snug whitespace-pre-wrap text-[#334155]">
                       {row.summary}
                     </span>
                   ) : (
-                    <input
-                      value={row.summary}
-                      onClick={(e) => e.stopPropagation()}
-                      onChange={(e) =>
-                        updateCell(row.id, "summary", e.target.value)
-                      }
-                      placeholder="一句话记下该时间点的关键画面或结论"
-                      className="w-full bg-transparent text-[12px] text-[#334155] outline-none focus:rounded focus:bg-white focus:px-1 focus:ring-1 focus:ring-[#2563EB]/40"
-                    />
+                    <div onClick={(e) => e.stopPropagation()}>
+                      <AutoResizeTextarea
+                        value={row.summary}
+                        onChange={(val) => updateCell(row.id, "summary", val)}
+                        minRows={1}
+                        placeholder="一句话记下该时间点的关键画面或结论"
+                        className="text-[12px] leading-snug text-[#334155] focus:rounded focus:bg-white focus:px-1 focus:ring-1 focus:ring-[#2563EB]/40"
+                      />
+                    </div>
                   )}
                 </td>
                 {!readOnly && onChangeRows ? (
@@ -636,27 +637,29 @@ export function InspectionVideoBlock({
                         </span>
                       ) : null}
                       {readOnly ? (
-                        <span className="leading-snug text-[#334155]">
+                        <span className="block leading-snug whitespace-pre-wrap text-[#334155]">
                           {row.summary}
                         </span>
                       ) : (
-                        <div className="flex flex-1 items-center gap-1.5">
-                          <input
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          className="flex min-w-[140px] flex-1 flex-col gap-1"
+                        >
+                          <AutoResizeTextarea
                             value={row.summary}
-                            onClick={(e) => e.stopPropagation()}
-                            onChange={(e) =>
-                              updateCell(row.id, "summary", e.target.value)
+                            onChange={(val) =>
+                              updateCell(row.id, "summary", val)
                             }
-                            className="min-w-[120px] flex-1 bg-transparent text-[12px] text-[#334155] outline-none focus:rounded focus:bg-white focus:ring-1 focus:ring-[#2563EB]/40"
+                            minRows={1}
+                            className="text-[12px] leading-snug text-[#334155] focus:rounded focus:bg-white focus:px-1 focus:ring-1 focus:ring-[#2563EB]/40"
                           />
                           <input
                             value={row.videoTimecode}
-                            onClick={(e) => e.stopPropagation()}
                             onChange={(e) =>
                               updateCell(row.id, "videoTimecode", e.target.value)
                             }
                             title="直接编辑时间码（如 00:01:20 或 00:15）"
-                            className="font-mono-tabular hidden w-[62px] shrink-0 rounded border border-transparent bg-transparent px-1 text-[10px] text-[#94A3B8] outline-none group-hover:block focus:block focus:border-[#93C5FD] focus:bg-white focus:text-[#0F172A]"
+                            className="font-mono-tabular hidden w-[64px] shrink-0 rounded border border-transparent bg-transparent px-1 text-[10px] text-[#94A3B8] outline-none group-hover:block focus:block focus:border-[#93C5FD] focus:bg-white focus:text-[#0F172A]"
                           />
                         </div>
                       )}
