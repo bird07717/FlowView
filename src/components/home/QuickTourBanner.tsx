@@ -31,13 +31,13 @@ export function QuickTourBanner({ onDismiss }: QuickTourBannerProps) {
               <span className="mr-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-[#2563EB] text-[10px] font-bold text-white">
                 1
               </span>
-              点进「<strong>北洄河跨河桥梁水下巡查</strong>」，顶部一键切换「<strong>多视角隔离对照</strong>」矩阵，体验行内波浪线高亮 + 红绿 Diff 脱敏撤回、视频跳秒联动及对外伴随发送话术包。
+              点进「<strong>北洄河跨河桥梁水下巡查</strong>」，顶部一键切换「<strong>对比全部版本</strong>」，体验行内波浪线高亮、右侧红绿 Diff 改写撤回、视频跳秒联动及对外伴随发送话术包。
             </p>
             <p>
               <span className="mr-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-[#2563EB] text-[10px] font-bold text-white">
                 2
               </span>
-              在工作台右侧点击「<strong>追加内容</strong>」输入补充信息，查看<strong>跨视角联动分发路线图</strong>并一键更新多版本；或在首页点击「<strong>填入碎片原料试跑</strong>」➔「<strong>开始编排</strong>」进入表单核对建项。
+              在工作台右侧「<strong>资料与待办</strong>」点击「<strong>补充新进展</strong>」输入新消息，查看分发路线图并一键同步更新各版本；或在首页点击「<strong>填入碎片原料试跑</strong>」➔「<strong>开始整理</strong>」进入表单核对建项。
             </p>
           </div>
         </div>

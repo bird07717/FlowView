@@ -100,7 +100,7 @@ export function ExportHistorySidebar({
             FlowView
           </div>
           <div className="text-[11px] font-medium text-[#64748B]">
-            多视角交付台
+            AI 项目工作台
           </div>
         </div>
       </div>

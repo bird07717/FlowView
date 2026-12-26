@@ -301,7 +301,7 @@ export function CreateProjectModal({
           }))
         );
         setPrefilledBannerNote(
-          "已根据首页试跑碎片原料为您预填项目基本信息与多视角版本草稿，请核对配置后点击「开始 AI 解析」。"
+          "已根据首页试跑碎片原料为您预填项目基本信息与各收件人版本草稿，请核对配置后点击「开始 AI 解析」。"
         );
       } else {
         const isShortTitle = !trimmed.includes("\n") && trimmed.length <= 32;
@@ -324,7 +324,7 @@ export function CreateProjectModal({
           const guessedName = (
             explicitProjectLine?.[1]?.trim() ||
             meaningfulLine?.replace(/^[•\-*\d.\s]+/, "").slice(0, 26) ||
-            "新建多视角交付项目"
+            "新建跟进项目"
           ).trim();
 
           setName(guessedName);
@@ -455,7 +455,7 @@ export function CreateProjectModal({
         <DialogHeader className="border-b border-[#E2E8F0] px-6 pt-5 pb-4">
           <DialogTitle className="flex items-center gap-2 text-[17px] font-semibold text-[#0F172A]">
             <Sparkles className="h-4.5 w-4.5 text-[#2563EB]" />
-            新建项目并配置多视角版本
+            新建项目并配置收件人版本
           </DialogTitle>
           <DialogDescription className="text-[12px] text-[#64748B]">
             设定受众版本与注意事项（直接转化为 AI 审校红线），再粘贴聊天记录或拖入 Excel 表格自动建项。

@@ -78,12 +78,12 @@ export function WorkspaceBanner({
         {/* Subtle brand pill */}
         <div className="inline-flex items-center gap-1.5 rounded-full border border-[#DBEAFE] bg-white/80 px-3.5 py-1 text-[11.5px] font-medium text-[#3B5BDB] shadow-[0_1px_2px_rgba(37,99,235,0.06)] backdrop-blur-sm">
           <Sparkles className="h-3 w-3 text-[#6366F1]" />
-          <span>FlowView · 多视角交付与防串台工作台</span>
+          <span>FlowView · AI 项目工作台</span>
         </div>
 
         {/* Crisp centered heading */}
         <h1 className="mt-4 text-[26px] leading-[1.25] font-bold tracking-tight text-[#0F172A] sm:text-[32px]">
-          今天想编排哪份多视角交付件？
+          今天想处理哪个项目？
         </h1>
 
         {/* Live floating Command Bar (always opens configuration form on submit) */}
@@ -124,7 +124,7 @@ export function WorkspaceBanner({
               if (trialIndex !== null) setTrialIndex(null);
             }}
             rows={prompt.includes("\n") ? 5 : 2}
-            placeholder="粘贴杂乱沟通记录、手机随记，或点击下方「填入碎片原料试跑」，再点「开始编排」核对多视角表单..."
+            placeholder="粘贴沟通记录、手机随记或输入项目名，AI 帮你分对象出稿与发前检查..."
             className="min-h-[52px] w-full resize-none border-0 bg-transparent px-1.5 py-1 text-[13.5px] leading-relaxed text-[#0F172A] outline-none placeholder:text-[#94A3B8]"
           />
 
@@ -193,7 +193,7 @@ export function WorkspaceBanner({
               )}
             >
               <Sparkles className="h-3.5 w-3.5" />
-              开始编排
+              开始整理
             </button>
           </div>
         </div>

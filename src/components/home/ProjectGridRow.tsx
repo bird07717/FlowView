@@ -66,7 +66,7 @@ export function ProjectGridRow({
             工作台暂时没有项目
           </p>
           <p className="mt-1 text-[12px] text-[#64748B]">
-            点击下方按钮导入微信聊天、随记或 Excel 表格，快速创建多视角交付项目
+            点击下方按钮导入微信聊天、随记或 Excel 表格，快速创建并整理项目
           </p>
           <Button
             onClick={onCreateProject}

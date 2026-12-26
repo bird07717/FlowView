@@ -52,8 +52,8 @@ export function ProjectCard({ project, onDelete }: ProjectCardProps) {
         icon: <ShieldAlert className="h-3.5 w-3.5 shrink-0" />,
         text:
           unresolvedLayout > 0
-            ? `${unresolvedHigh}项串台风险待审 · 宽表待修复`
-            : `${unresolvedHigh}项串台风险待审`,
+            ? `${unresolvedHigh}处发前风险待改 · 宽表待修复`
+            : `${unresolvedHigh}处发前风险待改`,
       };
     }
     if (project.statusHighlight) {
