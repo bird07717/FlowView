@@ -18,6 +18,25 @@ import type {
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 
+function sanitizeInternalIds(text: string, project: Project): string {
+  let out = text;
+  for (const gap of project.gaps) {
+    if (!gap.id || !out.includes(gap.id)) continue;
+    const shortLabel =
+      gap.text.length > 14 ? `${gap.text.slice(0, 14)}…` : gap.text;
+    const escaped = gap.id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    out = out.replace(new RegExp(`\\s*[（(]\\s*${escaped}\\s*[）)]`, "g"), "");
+    out = out.replace(new RegExp(escaped, "g"), `「${shortLabel}」`);
+  }
+  for (const ver of project.versions) {
+    if (!ver.id || !out.includes(ver.id)) continue;
+    const escaped = ver.id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    out = out.replace(new RegExp(escaped, "g"), `「${ver.name}」`);
+  }
+  out = out.replace(/\s*[（(]\s*(?:gap|ver)-[a-z0-9-]+\s*[）)]/gi, "");
+  return out.replace(/\b(?:gap|ver)-[a-z0-9-]+\b/gi, "对应事项").trim();
+}
+
 const APPEND_SYSTEM_PROMPT = `你是 FlowView 的跨视角增量物料分发引擎。用户为已有项目录入了一段新的补充信息/客户反馈/内部确认结果。
 该项目下同时存在多个不同受众视角版本（如 client 业主白标版、partner 渠道报价版、internal 内部推进版）。
 请严格遵守各版本的角色与信息隔离边界（例如：渠道报价/内部底价/成本绝不能写入 client 客户对外版；客户的禁提词红线应挂到对外版；待定报价补齐应写入 partner 版本的 quoteItems；内部底价或商机进展应写入 internal 版本的 internalDealBoard 或 sections），为每个版本规划联动分发动作（versionDispatches）。
@@ -25,6 +44,7 @@ const APPEND_SYSTEM_PROMPT = `你是 FlowView 的跨视角增量物料分发引�
 同时提取：
 - resolvedGapIds：existingGaps 中被本次新信息明确解决的缺口 id 列表；
 - newGaps：新出现的未决疑问缺口（如有）。
+**可读性硬要求**：summary 与 changeSummary 均直接面向一线销售展示，严禁出现 gap-b-1、ver-b-client 等内部系统 ID，必须用自然中文名称描述对应事项或版本。
 
 必须仅返回合法 JSON 对象：
 {
@@ -517,11 +537,13 @@ export async function POST(req: Request) {
             actionBadge:
               matched.actionBadge ||
               (impacted ? "同步联动更新" : "保持隔离不变"),
-            changeSummary:
+            changeSummary: sanitizeInternalIds(
               matched.changeSummary ||
-              (impacted
-                ? "已按该受众角色边界生成更新项。"
-                : "经权限边界评估，无需修改此受众视角。"),
+                (impacted
+                  ? "已按该受众角色边界生成更新项。"
+                  : "经权限边界评估，无需修改此受众视角。"),
+              project
+            ),
             newRules,
             patch: Object.keys(cleanPatch).length > 0 ? cleanPatch : undefined,
           };
@@ -546,7 +568,10 @@ export async function POST(req: Request) {
         engine: "deepseek",
         model: DEEPSEEK_MODEL,
         rateLimit,
-        summary: raw.summary || localBaseline.summary,
+        summary: sanitizeInternalIds(
+          raw.summary || localBaseline.summary,
+          project
+        ),
         newGaps,
         resolvedGapIds,
         versionDispatches,

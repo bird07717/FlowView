@@ -182,6 +182,8 @@ export async function POST(req: Request) {
         userPrompt: promptConfig.userPrompt,
         maxTokens: promptConfig.maxTokens,
         temperature: promptConfig.temperature,
+        timeoutMs: 13_000,
+        maxRetries: 0,
       });
 
       const localBackup = computeLocalFallback() as HubQueryResult;

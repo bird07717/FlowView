@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import {
   AlertTriangle,
   ArrowRight,
@@ -320,6 +321,19 @@ export function HomeHubAnswerCard({
   onAction,
   onClose,
 }: HomeHubAnswerCardProps) {
+  const [slowHint, setSlowHint] = useState(false);
+
+  useEffect(() => {
+    if (!loading) {
+      setSlowHint(false);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setSlowHint(true);
+    }, 5000);
+    return () => window.clearTimeout(timer);
+  }, [loading]);
+
   if (!loading && !result) return null;
 
   return (
@@ -363,7 +377,11 @@ export function HomeHubAnswerCard({
       {loading ? (
         <div className="flex items-center gap-2.5 py-5 text-[12.5px] text-[#475569]">
           <Loader2 className="h-4 w-4 animate-spin text-[#2563EB]" />
-          <span>正在串联所选项目资料、时间线死线与随手记备忘录…</span>
+          <span>
+            {slowHint
+              ? "正在深度综合检索，如上游响应较慢将自动切换本地极速检索…"
+              : "正在串联所选项目资料、时间线死线与随手记备忘录…"}
+          </span>
         </div>
       ) : result ? (
         <div className="mt-2.5 space-y-3">

@@ -1016,21 +1016,23 @@ export function WorkspaceBanner({
           />
         </div>
 
-        {/* Inline Hub Answer Card directly under switcher when querying */}
-        <HomeHubAnswerCard
-          loading={hubLoading}
-          queryLabel={hubQueryLabel}
-          engine={hubEngine}
-          result={hubResult}
-          onAction={handleHubAction}
-          onClose={() => {
-            setHubResult(null);
-            setHubLoading(false);
-          }}
-        />
+        {/* Inline Hub Answer Card directly under switcher (only in assistant mode) */}
+        {inputMode === "assistant" ? (
+          <HomeHubAnswerCard
+            loading={hubLoading}
+            queryLabel={hubQueryLabel}
+            engine={hubEngine}
+            result={hubResult}
+            onAction={handleHubAction}
+            onClose={() => {
+              setHubResult(null);
+              setHubLoading(false);
+            }}
+          />
+        ) : null}
 
-        {/* 3 delicate starter chips below command bar when answer card is closed */}
-        {!hubLoading && !hubResult ? (
+        {/* 3 delicate starter chips below command bar when no answer card is visible */}
+        {inputMode === "organize" || (!hubLoading && !hubResult) ? (
           <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2">
             {featuredProjectId ? (
               <Link

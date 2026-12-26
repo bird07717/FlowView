@@ -12,14 +12,14 @@ export function hasServerDeepSeekKey(): boolean {
 /**
  * 仅使用服务端托管的 DEEPSEEK_API_KEY，不接受前端透传 Key。
  */
-function getClient(): OpenAI | null {
+function getClient(timeoutMs = 45_000, maxRetries = 1): OpenAI | null {
   const apiKey = process.env.DEEPSEEK_API_KEY?.trim();
   if (!apiKey) return null;
   return new OpenAI({
     apiKey,
     baseURL: DEEPSEEK_BASE_URL,
-    timeout: 45_000,
-    maxRetries: 1,
+    timeout: timeoutMs,
+    maxRetries,
   });
 }
 
@@ -52,6 +52,8 @@ export interface DeepSeekJsonCallOptions {
   userPrompt: string;
   maxTokens?: number;
   temperature?: number;
+  timeoutMs?: number;
+  maxRetries?: number;
 }
 
 export async function callDeepSeekJson<T>({
@@ -59,8 +61,10 @@ export async function callDeepSeekJson<T>({
   userPrompt,
   maxTokens = 4096,
   temperature = 0.2,
+  timeoutMs = 45_000,
+  maxRetries = 1,
 }: DeepSeekJsonCallOptions): Promise<T> {
-  const client = getClient();
+  const client = getClient(timeoutMs, maxRetries);
   if (!client) {
     throw new Error("SERVER_KEY_MISSING");
   }

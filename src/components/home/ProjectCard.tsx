@@ -211,6 +211,10 @@ export function ProjectCard({
           <div className="mt-3 flex flex-wrap items-center gap-1.5">
             {project.versions.map((ver) => {
               const meta = getRoleMeta(ver.role);
+              const suffix =
+                ver.name.split("·")[1]?.trim() ||
+                ver.name.replace(/版.*$/, "").trim();
+              const showSuffix = Boolean(suffix && suffix !== meta.shortLabel);
               return (
                 <span
                   key={ver.id}
@@ -223,9 +227,11 @@ export function ProjectCard({
                 >
                   <span className={cn("h-1.5 w-1.5 rounded-full", meta.dotColor)} />
                   {meta.shortLabel}
-                  <span className="max-w-[82px] truncate opacity-80">
-                    {ver.name.split("·")[1]?.trim() || ver.name.replace(/版.*$/, "")}
-                  </span>
+                  {showSuffix ? (
+                    <span className="max-w-[82px] truncate opacity-80">
+                      {suffix}
+                    </span>
+                  ) : null}
                 </span>
               );
             })}
