@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  ChevronDown,
+  ChevronUp,
   FileSpreadsheet,
   FileText,
   Loader2,
@@ -21,6 +23,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -60,26 +68,25 @@ const VERSION_PRESETS: Record<
   client: {
     name: "客户 / 业主对外版",
     role: "client",
-    tags: ["白标脱敏", "禁越界承诺", "禁底价"],
-    notes:
-      "严禁泄露敏感品牌身份、内部底价或客户拒绝的宣传介绍；凡未核实的技术指标、兼容范围与交付排期不得写死绝对承诺。",
+    tags: ["白标脱敏", "禁报价", "防越界承诺"],
+    notes: "隐藏敏感身份与报价，未核实的参数与排期不写死。",
   },
   partner: {
     name: "渠道 / 合作方报价版",
     role: "partner",
-    tags: ["锁定抬头", "渠道专供"],
-    notes: "抬头须锁定为合作单位名称，待确认选配项显式留空挂起，不与最终客户版本混发。",
+    tags: ["锁定抬头", "合作专供"],
+    notes: "锁定合作方抬头，待确认选配项留空挂起。",
   },
   internal: {
     name: "内部推进与评估版",
     role: "internal",
-    tags: ["核价Diff", "商机拆分", "内部可见"],
-    notes: "仅限内部使用，重点汇总预期/核价差异、待研发核实缺口与潜在延伸商机。",
+    tags: ["内部可见", "核价对比"],
+    notes: "保留内部核价对比、待核实缺口与潜在延伸商机。",
   },
   custom: {
     name: "自定义版本",
     role: "client",
-    tags: ["定制受众"],
+    tags: ["定制版本"],
     notes: "",
   },
 };
@@ -117,6 +124,8 @@ export function CreateProjectModal({
     createVersionDraft("partner"),
   ]);
   const [tagInputs, setTagInputs] = useState<Record<string, string>>({});
+  const [showExtraFields, setShowExtraFields] = useState(false);
+  const [expandedVersionIds, setExpandedVersionIds] = useState<string[]>([]);
   const [uploadedFiles, setUploadedFiles] = useState<ParsedImportedFile[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const [isParsingFile, setIsParsingFile] = useState(false);
@@ -133,14 +142,26 @@ export function CreateProjectModal({
     setRawText("");
     setVersions([createVersionDraft("client"), createVersionDraft("partner")]);
     setTagInputs({});
+    setShowExtraFields(false);
+    setExpandedVersionIds([]);
     setUploadedFiles([]);
     setIsSubmitting(false);
     setParseStage("");
     setPrefilledBannerNote(null);
   };
 
+  const toggleVersionExpanded = (id: string) => {
+    setExpandedVersionIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
   const handleAddPreset = (preset: AudienceRole | "custom") => {
-    setVersions((prev) => [...prev, createVersionDraft(preset)]);
+    const next = createVersionDraft(preset);
+    setVersions((prev) => [...prev, next]);
+    if (preset === "custom") {
+      setExpandedVersionIds((prev) => [...prev, next.id]);
+    }
   };
 
   const handleUpdateVersion = (
@@ -188,24 +209,21 @@ export function CreateProjectModal({
     setSceneTag(SAMPLE_CREATE_PROJECT_INPUT.sceneTag);
     setDeadline(SAMPLE_CREATE_PROJECT_INPUT.deadline);
     setRawText(SAMPLE_CREATE_PROJECT_INPUT.rawText);
-    setVersions([
-      {
-        id: `ver-sample-client-${Date.now().toString(36)}`,
-        name: "业主复核白标版 · 赵主任",
-        role: "client",
-        tags: ["白标脱敏", "禁报价", "需标样例"],
-        notes:
-          "发给澄浦港务赵主任：严禁出现沧汀公司名与 9.5 万服务打包价；标题须标注“复检样例”；注意宽表横向 A4 打印避免裁切最右列。",
-      },
-      {
-        id: `ver-sample-partner-${Date.now().toString(36)}`,
-        name: "渠道设备报价版 · 王工",
-        role: "partner",
-        tags: ["锁定抬头", "渠道专供"],
-        notes: "抬头锁定为“远航港工服务有限公司”，单独呈现 S2 标准包渠道价，强流悬停与 3B 桩水深待确认项勿瞎编。",
-      },
-    ]);
-    toast.success("已填入测试样例物料，可直接点击「开始 AI 解析」");
+    setVersions(
+      SAMPLE_CREATE_PROJECT_INPUT.versions.map((v, idx) => ({
+        id: `ver-sample-${idx}-${Date.now().toString(36)}`,
+        name: v.name,
+        role: v.role,
+        tags: [...v.tags],
+        notes: v.notes,
+      }))
+    );
+    setShowExtraFields(true);
+    setExpandedVersionIds([]);
+    setPrefilledBannerNote(
+      "已填入测试样例，核对后即可直接生成草稿。"
+    );
+    toast.success("已填入测试样例，可直接点击「生成项目草稿」");
   };
 
   const processFiles = useCallback(async (fileList: FileList | File[] | null) => {
@@ -266,8 +284,10 @@ export function CreateProjectModal({
           notes: v.notes,
         }))
       );
+      setShowExtraFields(true);
+      setExpandedVersionIds([]);
       setPrefilledBannerNote(
-        "已填入测试样例物料与受众配置，请核对或按需调整下方表单后点击「开始 AI 解析」。"
+        "已预填基本信息与受众版本，核对后即可直接生成草稿。"
       );
       return;
     }
@@ -301,8 +321,10 @@ export function CreateProjectModal({
             notes: v.notes,
           }))
         );
+        setShowExtraFields(true);
+        setExpandedVersionIds([]);
         setPrefilledBannerNote(
-          "已根据首页试跑碎片原料为您预填项目基本信息与各收件人版本草稿，请核对配置后点击「开始 AI 解析」。"
+          "已预填基本信息与受众版本，核对后即可直接生成草稿。"
         );
       } else {
         const isShortTitle = !trimmed.includes("\n") && trimmed.length <= 32;
@@ -336,6 +358,7 @@ export function CreateProjectModal({
           );
           if (deadlineMatch?.[1]) {
             setDeadline(deadlineMatch[1]);
+            setShowExtraFields(true);
           }
 
           const hasPartner = /代理|渠道|抬头开|单独发我|单独报/.test(trimmed);
@@ -349,7 +372,7 @@ export function CreateProjectModal({
               : [createVersionDraft("client"), createVersionDraft("internal")]
           );
           setPrefilledBannerNote(
-            "已将首页输入的原始物料带入表单并初步预填版本结构，请核对或补充注意事项后点击「开始 AI 解析」。"
+            "已预填基本信息与受众版本，核对后即可直接生成草稿。"
           );
         }
       }
@@ -452,253 +475,329 @@ export function CreateProjectModal({
         if (!isSubmitting) onOpenChange(nextOpen);
       }}
     >
-      <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-[740px]">
-        <DialogHeader className="border-b border-[#E2E8F0] px-5 pt-4 pb-3">
+      <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden bg-white p-0 sm:max-w-[640px]">
+        <DialogHeader className="flex flex-row items-center justify-between gap-3 border-b border-[#F1F5F9] px-6 pt-5 pb-3.5 pr-12">
           <DialogTitle className="flex items-center gap-2 text-[16px] font-semibold text-[#0F172A]">
             <Sparkles className="h-4 w-4 text-[#2563EB]" />
-            新建项目并配置收件人版本
+            新建项目
           </DialogTitle>
-          <DialogDescription className="text-[11.5px] text-[#64748B]">
-            先核对各收件人版本与注意事项（自动转化为发前检查规则），再粘贴聊天记录或拖入表格即可生成草稿。
+          <DialogDescription className="sr-only">
+            填写项目名称、配置收件人版本并导入原始素材，生成多版本交付草稿。
           </DialogDescription>
+          <button
+            type="button"
+            onClick={handleFillSample}
+            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#DBEAFE] bg-[#EFF6FF] px-3 py-1 text-[11.5px] font-medium text-[#1D4ED8] transition-colors hover:bg-[#DBEAFE]"
+          >
+            <Sparkles className="h-3 w-3" />
+            填入测试样例
+          </button>
         </DialogHeader>
 
-        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+        <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
           {prefilledBannerNote ? (
-            <div className="rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] px-3 py-2 text-[11.5px] leading-relaxed text-[#1E40AF]">
-              ✨ {prefilledBannerNote}
+            <div className="rounded-xl border border-[#DBEAFE] bg-[#EFF6FF]/80 px-3.5 py-2 text-[12px] text-[#1E40AF]">
+              {prefilledBannerNote}
             </div>
           ) : null}
 
-          {/* Step 1: Basic Info */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <h3 className="text-[12.5px] font-semibold text-[#0F172A]">
-                1. 项目基本信息
-              </h3>
-              <span className="text-[10.5px] text-[#64748B]">带 * 为必填</span>
-            </div>
+          {/* Block 1: Project Name + Progressive Extra Fields */}
+          <div className="space-y-2.5">
+            <label className="block text-[13px] font-semibold text-[#0F172A]">
+              项目名称 <span className="text-[#DC2626]">*</span>
+            </label>
+            <Input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="输入项目名称"
+              className="h-10 rounded-xl border-[#CBD5E1] bg-white px-3.5 text-[14px] text-[#0F172A] placeholder:text-[#94A3B8] md:text-[14px]"
+            />
 
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
-              <div className="sm:col-span-6">
-                <label className="mb-1 block text-[11.5px] font-medium text-[#334155]">
-                  项目名称 <span className="text-[#DC2626]">*</span>
-                </label>
-                <Input
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="例如：星河制造产线 AI 质检部署"
-                  className="h-8 text-[12.5px]"
-                />
+            {!showExtraFields ? (
+              <button
+                type="button"
+                onClick={() => setShowExtraFields(true)}
+                className="inline-flex items-center gap-1 text-[12px] font-medium text-[#64748B] transition-colors hover:text-[#2563EB]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                补充场景标签、交付截止时间
+              </button>
+            ) : (
+              <div className="space-y-2 pt-1">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-[12px] font-medium text-[#475569]">
+                      场景标签
+                    </label>
+                    <Input
+                      value={sceneTag}
+                      onChange={(e) => setSceneTag(e.target.value)}
+                      placeholder="如：软件交付 / 设备渠道"
+                      className="h-9 rounded-lg border-[#CBD5E1] bg-white px-3 text-[13px] text-[#0F172A] placeholder:text-[#94A3B8] md:text-[13px]"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[12px] font-medium text-[#475569]">
+                      交付截止
+                    </label>
+                    <Input
+                      value={deadline}
+                      onChange={(e) => setDeadline(e.target.value)}
+                      placeholder="如：周五 18:00 前"
+                      className="h-9 rounded-lg border-[#CBD5E1] bg-white px-3 text-[13px] text-[#0F172A] placeholder:text-[#94A3B8] md:text-[13px]"
+                    />
+                  </div>
+                </div>
+                {!sceneTag.trim() && !deadline.trim() ? (
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setShowExtraFields(false)}
+                      className="text-[11.5px] text-[#64748B] hover:text-[#0F172A]"
+                    >
+                      收起
+                    </button>
+                  </div>
+                ) : null}
               </div>
-
-              <div className="sm:col-span-3">
-                <label className="mb-1 block text-[11.5px] font-medium text-[#334155]">
-                  业务场景标签
-                </label>
-                <Input
-                  value={sceneTag}
-                  onChange={(e) => setSceneTag(e.target.value)}
-                  placeholder="例如：工业软件 · 直客"
-                  className="h-8 text-[12px]"
-                />
-              </div>
-
-              <div className="sm:col-span-3">
-                <label className="mb-1 block text-[11.5px] font-medium text-[#334155]">
-                  交付死线提醒
-                </label>
-                <Input
-                  value={deadline}
-                  onChange={(e) => setDeadline(e.target.value)}
-                  placeholder="例如：下周三 18:00 前"
-                  className="h-8 text-[12px]"
-                />
-              </div>
-            </div>
+            )}
           </div>
 
-          {/* Step 2: Versions & Rules */}
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-[12.5px] font-semibold text-[#0F172A]">
-                2. 收件人版本与注意事项 ({versions.length})
-              </h3>
-              <div className="flex flex-wrap items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => handleAddPreset("client")}
-                  className="inline-flex items-center gap-0.5 rounded-full border border-[#BAE6FD] bg-[#E0F2FE] px-2 py-0.5 text-[10.5px] font-medium text-[#0284C7] hover:bg-[#BAE6FD]/60"
-                >
-                  <Plus className="h-2.5 w-2.5" /> 客户对外版
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleAddPreset("partner")}
-                  className="inline-flex items-center gap-0.5 rounded-full border border-[#FDE68A] bg-[#FEF3C7] px-2 py-0.5 text-[10.5px] font-medium text-[#B45309] hover:bg-[#FDE68A]/60"
-                >
-                  <Plus className="h-2.5 w-2.5" /> 合作报价版
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleAddPreset("internal")}
-                  className="inline-flex items-center gap-0.5 rounded-full border border-[#DDD6FE] bg-[#EDE9FE] px-2 py-0.5 text-[10.5px] font-medium text-[#7C3AED] hover:bg-[#DDD6FE]/60"
-                >
-                  <Plus className="h-2.5 w-2.5" /> 内部推进版
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleAddPreset("custom")}
-                  className="inline-flex items-center gap-0.5 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 text-[10.5px] font-medium text-[#475569] hover:bg-[#E2E8F0]"
-                >
-                  <Plus className="h-2.5 w-2.5" /> 自定义
-                </button>
+          {/* Block 2: Audience Versions (Compact Single-Row Cards with Expandable Rules) */}
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <h3 className="text-[13px] font-semibold text-[#0F172A]">
+                  准备发给谁
+                </h3>
+                <span className="tabular-nums-sans inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#F1F5F9] px-1.5 text-[11px] font-semibold text-[#475569]">
+                  {versions.length}
+                </span>
               </div>
+
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1 text-[12px] font-medium text-[#334155] transition-colors hover:border-[#93C5FD] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    添加版本
+                    <ChevronDown className="h-3 w-3 opacity-70" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  className="w-[210px] border-[#E2E8F0] bg-white p-1 shadow-lg"
+                >
+                  <DropdownMenuItem
+                    onClick={() => handleAddPreset("client")}
+                    className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-[12.5px] text-[#0F172A]"
+                  >
+                    <span className="h-2 w-2 rounded-full bg-[#0284C7]" />
+                    客户 / 业主对外版
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => handleAddPreset("partner")}
+                    className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-[12.5px] text-[#0F172A]"
+                  >
+                    <span className="h-2 w-2 rounded-full bg-[#D97706]" />
+                    渠道 / 合作方报价版
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => handleAddPreset("internal")}
+                    className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-[12.5px] text-[#0F172A]"
+                  >
+                    <span className="h-2 w-2 rounded-full bg-[#7C3AED]" />
+                    内部推进与评估版
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => handleAddPreset("custom")}
+                    className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-[12.5px] text-[#0F172A]"
+                  >
+                    <Plus className="h-3.5 w-3.5 text-[#64748B]" />
+                    自定义版本
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
 
             <div className="space-y-2">
-              {versions.map((ver, index) => {
+              {versions.map((ver) => {
                 const meta = getRoleMeta(ver.role);
+                const isExpanded = expandedVersionIds.includes(ver.id);
+                const tagSummary = ver.tags.slice(0, 2).join(" · ");
+
                 return (
                   <div
                     key={ver.id}
-                    className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-2.5"
+                    className={cn(
+                      "overflow-hidden rounded-xl border bg-white transition-colors",
+                      isExpanded ? "border-[#BFDBFE]" : "border-[#E2E8F0]"
+                    )}
                   >
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="flex items-center gap-2.5 px-3.5 py-2.5">
                       <span
                         className={cn(
-                          "inline-flex h-5 shrink-0 items-center gap-1 rounded px-1.5 text-[10.5px] font-semibold",
-                          meta.bgColor,
-                          meta.textColor
+                          "h-2.5 w-2.5 shrink-0 rounded-full",
+                          meta.dotColor
                         )}
-                      >
-                        <span
-                          className={cn("h-1.5 w-1.5 rounded-full", meta.dotColor)}
-                        />
-                        #{index + 1}
-                      </span>
-                      <Input
+                      />
+                      <input
                         value={ver.name}
                         onChange={(e) =>
                           handleUpdateVersion(ver.id, { name: e.target.value })
                         }
-                        placeholder="版本名称"
-                        className="h-7 min-w-[160px] flex-1 bg-white text-[12.5px] font-medium"
+                        placeholder="输入版本名称"
+                        aria-label="版本名称"
+                        className="min-w-0 flex-1 bg-transparent text-[13.5px] font-medium text-[#0F172A] outline-none placeholder:text-[#94A3B8] focus:rounded focus:bg-[#F8FAFC] focus:px-1.5"
                       />
-                      <Select
-                        value={ver.role}
-                        onValueChange={(value) =>
-                          handleUpdateVersion(ver.id, {
-                            role: value as AudienceRole,
-                          })
-                        }
+                      <span
+                        className={cn(
+                          "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium",
+                          meta.bgColor,
+                          meta.textColor
+                        )}
                       >
-                        <SelectTrigger className="h-7 w-[112px] bg-white text-[11.5px]">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="client">客户对外</SelectItem>
-                          <SelectItem value="partner">合作报价</SelectItem>
-                          <SelectItem value="internal">内部推进</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <Button
+                        {meta.shortLabel}
+                      </span>
+                      {tagSummary ? (
+                        <span className="hidden max-w-[140px] truncate text-[11.5px] text-[#64748B] sm:inline-block">
+                          {tagSummary}
+                        </span>
+                      ) : null}
+                      <button
                         type="button"
-                        variant="ghost"
-                        size="icon-xs"
+                        onClick={() => toggleVersionExpanded(ver.id)}
+                        className={cn(
+                          "inline-flex shrink-0 items-center gap-0.5 rounded-md px-2 py-1 text-[11.5px] font-medium transition-colors",
+                          isExpanded
+                            ? "bg-[#EFF6FF] text-[#1D4ED8]"
+                            : "text-[#475569] hover:bg-[#F1F5F9] hover:text-[#0F172A]"
+                        )}
+                      >
+                        规则
+                        {isExpanded ? (
+                          <ChevronUp className="h-3.5 w-3.5" />
+                        ) : (
+                          <ChevronDown className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={versions.length <= 1}
                         onClick={() => handleRemoveVersion(ver.id)}
-                        className="h-7 w-7 text-[#94A3B8] hover:bg-[#FEF2F2] hover:text-[#DC2626]"
                         aria-label="删除版本"
+                        className="shrink-0 rounded-md p-1 text-[#94A3B8] transition-colors hover:bg-[#FEF2F2] hover:text-[#DC2626] disabled:cursor-not-allowed disabled:opacity-30"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
+                      </button>
                     </div>
 
-                    {/* Notes (rules) */}
-                    <div className="mt-1.5">
-                      <Textarea
-                        value={ver.notes}
-                        onChange={(e) =>
-                          handleUpdateVersion(ver.id, { notes: e.target.value })
-                        }
-                        rows={1}
-                        placeholder="发前注意事项（如：不要出现公司名、不要带底价、未核实项别写死）"
-                        className="min-h-[36px] resize-y bg-white py-1.5 text-[11.5px] leading-snug"
-                      />
-                    </div>
-
-                    {/* Tags */}
-                    <div className="mt-1.5 flex flex-wrap items-center gap-1">
-                      {ver.tags.map((tag) => (
-                        <span
-                          key={tag}
-                          className={cn(
-                            "inline-flex items-center gap-0.5 rounded-full border px-2 py-0 text-[10.5px] leading-5 font-medium",
-                            meta.bgColor,
-                            meta.textColor,
-                            meta.borderColor
-                          )}
-                        >
-                          {tag}
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveTag(ver.id, tag)}
-                            aria-label={`移除标签 ${tag}`}
-                            className="rounded-full opacity-70 hover:opacity-100"
+                    {isExpanded ? (
+                      <div className="space-y-3 rounded-b-xl border-t border-[#F1F5F9] bg-[#F8FAFC]/80 px-3.5 py-3">
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <label className="text-[12px] font-medium text-[#475569]">
+                            收件人角色
+                          </label>
+                          <Select
+                            value={ver.role}
+                            onValueChange={(value) =>
+                              handleUpdateVersion(ver.id, {
+                                role: value as AudienceRole,
+                              })
+                            }
                           >
-                            <X className="h-2.5 w-2.5" />
-                          </button>
-                        </span>
-                      ))}
-                      <Input
-                        value={tagInputs[ver.id] ?? ""}
-                        onChange={(e) =>
-                          setTagInputs((prev) => ({
-                            ...prev,
-                            [ver.id]: e.target.value,
-                          }))
-                        }
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-                            e.preventDefault();
-                            handleAddTag(ver.id);
-                          }
-                        }}
-                        placeholder="+ 回车加标签"
-                        className="h-5.5 w-[96px] rounded-full border-dashed border-[#CBD5E1] bg-white px-2 text-[10.5px]"
-                      />
-                    </div>
+                            <SelectTrigger className="h-9 w-[150px] bg-white text-[13px] md:text-[13px]">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="client">客户对外</SelectItem>
+                              <SelectItem value="partner">合作报价</SelectItem>
+                              <SelectItem value="internal">内部推进</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <div className="space-y-1">
+                          <label className="block text-[12px] font-medium text-[#475569]">
+                            发前注意事项
+                          </label>
+                          <Textarea
+                            value={ver.notes}
+                            onChange={(e) =>
+                              handleUpdateVersion(ver.id, {
+                                notes: e.target.value,
+                              })
+                            }
+                            rows={2}
+                            placeholder="补充本版本的禁忌或格式要求"
+                            className="min-h-[68px] resize-none bg-white text-[13px] leading-relaxed text-[#0F172A] placeholder:text-[#94A3B8] md:text-[13px]"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="block text-[12px] font-medium text-[#475569]">
+                            检查标签
+                          </label>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {ver.tags.map((tag) => (
+                              <span
+                                key={tag}
+                                className={cn(
+                                  "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium",
+                                  meta.bgColor,
+                                  meta.textColor,
+                                  meta.borderColor
+                                )}
+                              >
+                                {tag}
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveTag(ver.id, tag)}
+                                  aria-label={`移除标签 ${tag}`}
+                                  className="rounded-full opacity-70 hover:opacity-100"
+                                >
+                                  <X className="h-3 w-3" />
+                                </button>
+                              </span>
+                            ))}
+                            <input
+                              value={tagInputs[ver.id] ?? ""}
+                              onChange={(e) =>
+                                setTagInputs((prev) => ({
+                                  ...prev,
+                                  [ver.id]: e.target.value,
+                                }))
+                              }
+                              onKeyDown={(e) => {
+                                if (
+                                  e.key === "Enter" &&
+                                  !e.nativeEvent.isComposing
+                                ) {
+                                  e.preventDefault();
+                                  handleAddTag(ver.id);
+                                }
+                              }}
+                              placeholder="输入标签回车"
+                              className="h-7 w-[140px] rounded-full border border-dashed border-[#CBD5E1] bg-white px-2.5 text-[12px] text-[#334155] outline-none placeholder:text-[#94A3B8] focus:border-[#2563EB]"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ) : null}
                   </div>
                 );
               })}
             </div>
           </div>
 
-          {/* Step 3: Material Import */}
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-[12.5px] font-semibold text-[#0F172A]">
-                3. 导入原始记录
-              </h3>
-              <button
-                type="button"
-                onClick={handleFillSample}
-                className="inline-flex items-center gap-1 rounded-full border border-[#DBEAFE] bg-[#EFF6FF] px-2.5 py-0.5 text-[10.5px] font-semibold text-[#1D4ED8] transition-colors hover:bg-[#DBEAFE]"
-              >
-                <Sparkles className="h-3 w-3" />
-                填入测试样例物料
-              </button>
-            </div>
+          {/* Block 3: Unified Material Input Card (Paste + Drag + Upload) */}
+          <div className="space-y-2.5">
+            <h3 className="text-[13px] font-semibold text-[#0F172A]">
+              原始素材
+            </h3>
 
-            <Textarea
-              value={rawText}
-              onChange={(e) => setRawText(e.target.value)}
-              rows={4}
-              placeholder="粘贴微信聊天记录、手机随记、原项目卡或录音转写文本..."
-              className="min-h-[88px] bg-[#FFFFFF] text-[12px] leading-relaxed"
-            />
-
-            {/* Compact Drag and Drop file bar */}
             <div
               onDragOver={(e) => {
                 e.preventDefault();
@@ -710,20 +809,11 @@ export function CreateProjectModal({
                 setIsDragging(false);
                 void processFiles(e.dataTransfer.files);
               }}
-              onClick={() => fileInputRef.current?.click()}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  fileInputRef.current?.click();
-                }
-              }}
               className={cn(
-                "flex cursor-pointer flex-col gap-1.5 rounded-xl border border-dashed px-4 py-2.5 transition-colors sm:flex-row sm:items-center sm:justify-between",
+                "rounded-xl border bg-white transition-all focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-[#2563EB]/15",
                 isDragging
-                  ? "border-[#2563EB] bg-[#EFF6FF]"
-                  : "border-[#CBD5E1] bg-[#F8FAFC] hover:border-[#94A3B8] hover:bg-white"
+                  ? "border-dashed border-[#2563EB] bg-[#EFF6FF]/60"
+                  : "border-[#CBD5E1]"
               )}
             >
               <input
@@ -737,70 +827,81 @@ export function CreateProjectModal({
                   e.target.value = "";
                 }}
               />
-              <div className="flex items-center gap-2">
-                {isParsingFile ? (
-                  <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#2563EB]" />
-                ) : (
-                  <UploadCloud className="h-4 w-4 shrink-0 text-[#64748B]" />
-                )}
-                <span className="text-[12px] font-medium text-[#334155]">
-                  点击上传或拖拽附件到此处
-                </span>
-              </div>
-              <span className="text-[10.5px] text-[#64748B]">
-                支持 <code>.xlsx</code> / <code>.xls</code> / <code>.csv</code> / <code>.txt</code> / <code>.md</code> / <code>.json</code>
-              </span>
-            </div>
 
-            {uploadedFiles.length > 0 ? (
-              <div className="flex flex-wrap gap-2">
-                {uploadedFiles.map((file) => (
-                  <div
-                    key={file.id}
-                    className="inline-flex items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-[12px] text-[#334155]"
-                  >
-                    {file.fileType === "excel" ? (
-                      <FileSpreadsheet className="h-3.5 w-3.5 text-[#059669]" />
-                    ) : (
-                      <FileText className="h-3.5 w-3.5 text-[#2563EB]" />
-                    )}
-                    <span className="max-w-[200px] truncate font-medium">
-                      {file.fileName}
-                    </span>
-                    {file.fileType === "excel" ? (
-                      <span className="tabular-nums-sans rounded bg-[#ECFDF5] px-1.5 py-0.5 text-[10px] font-medium text-[#059669]">
-                        {file.colCount}列×{file.rowCount}行
-                      </span>
-                    ) : null}
-                    <button
-                      type="button"
-                      aria-label={`移除附件 ${file.fileName}`}
-                      onClick={() =>
-                        setUploadedFiles((prev) =>
-                          prev.filter((item) => item.id !== file.id)
-                        )
-                      }
-                      className="text-[#94A3B8] hover:text-[#DC2626]"
+              <textarea
+                value={rawText}
+                onChange={(e) => setRawText(e.target.value)}
+                rows={4}
+                placeholder="粘贴聊天记录、会议纪要或项目说明，也可直接拖入表格 / 文档"
+                className="min-h-[112px] w-full resize-none bg-transparent px-3.5 pt-3 pb-2 text-[13.5px] leading-relaxed text-[#0F172A] outline-none placeholder:text-[#94A3B8]"
+              />
+
+              {uploadedFiles.length > 0 ? (
+                <div className="flex flex-wrap gap-2 px-3.5 pb-2.5">
+                  {uploadedFiles.map((file) => (
+                    <div
+                      key={file.id}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-[12px] text-[#334155]"
                     >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                ))}
+                      {file.fileType === "excel" ? (
+                        <FileSpreadsheet className="h-3.5 w-3.5 text-[#059669]" />
+                      ) : (
+                        <FileText className="h-3.5 w-3.5 text-[#2563EB]" />
+                      )}
+                      <span className="max-w-[200px] truncate font-medium">
+                        {file.fileName}
+                      </span>
+                      {file.fileType === "excel" ? (
+                        <span className="tabular-nums-sans rounded bg-[#ECFDF5] px-1.5 py-0.5 text-[10.5px] font-medium text-[#059669]">
+                          {file.colCount}列×{file.rowCount}行
+                        </span>
+                      ) : null}
+                      <button
+                        type="button"
+                        aria-label={`移除附件 ${file.fileName}`}
+                        onClick={() =>
+                          setUploadedFiles((prev) =>
+                            prev.filter((item) => item.id !== file.id)
+                          )
+                        }
+                        className="text-[#94A3B8] hover:text-[#DC2626]"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+
+              <div className="flex items-center justify-between gap-2 rounded-b-xl border-t border-[#F1F5F9] bg-[#F8FAFC]/70 px-3.5 py-2">
+                <span className="text-[11.5px] text-[#64748B]">
+                  支持 .xlsx / .csv / .txt / .md
+                </span>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1 text-[12px] font-medium text-[#334155] transition-colors hover:border-[#93C5FD] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
+                >
+                  {isParsingFile ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#2563EB]" />
+                  ) : (
+                    <UploadCloud className="h-3.5 w-3.5 text-[#64748B]" />
+                  )}
+                  上传附件
+                </button>
               </div>
-            ) : null}
+            </div>
           </div>
         </div>
 
-        <DialogFooter className="items-center justify-between gap-3 border-t border-[#E2E8F0] bg-[#F8FAFC] px-5 py-3 sm:justify-between">
-          <div className="text-[11px] text-[#64748B]">
+        <DialogFooter className="items-center justify-between gap-3 border-t border-[#F1F5F9] bg-white px-6 py-3.5 sm:justify-between">
+          <div className="text-[12px] text-[#64748B]">
             {isSubmitting ? (
               <span className="inline-flex items-center gap-1.5 font-medium text-[#2563EB]">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 {parseStage}
               </span>
-            ) : (
-              <span>将使用 DeepSeek Flash 自动整理多版本草稿并开启发前检查</span>
-            )}
+            ) : null}
           </div>
           <div className="flex items-center gap-2">
             <Button
@@ -823,7 +924,7 @@ export function CreateProjectModal({
               ) : (
                 <Sparkles className="h-4 w-4" />
               )}
-              开始 AI 解析
+              生成项目草稿
             </Button>
           </div>
         </DialogFooter>

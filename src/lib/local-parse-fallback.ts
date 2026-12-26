@@ -94,7 +94,7 @@ function deriveRulesFromNotes(
     });
   }
 
-  if (/价格|报价|金额|打包价|禁价|别写.*万|勿提.*万/.test(combined)) {
+  if (/价格|报价|底价|金额|打包价|禁价|别写.*万|勿提.*万/.test(combined)) {
     rules.push({
       id: `${versionId}-rule-price`,
       label: "报价金额隔离",
