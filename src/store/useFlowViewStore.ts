@@ -45,10 +45,15 @@ interface FlowViewState {
   tourDismissed: boolean;
 
   addProject: (project: Project) => void;
+  updateProjectMeta: (
+    projectId: string,
+    patch: { name?: string; sceneTag?: string; deadline?: string }
+  ) => void;
   deleteProject: (projectId: string) => void;
   toggleProjectCompleted: (projectId: string) => void;
   setActiveVersion: (projectId: string, versionId: string) => void;
   addVersion: (projectId: string, version: ProjectVersion) => void;
+  deleteVersion: (projectId: string, versionId: string) => void;
   updateVersion: (
     projectId: string,
     versionId: string,
@@ -128,6 +133,25 @@ export const useFlowViewStore = create<FlowViewState>()(
           projects: [project, ...state.projects],
         })),
 
+      updateProjectMeta: (projectId, patch) =>
+        set((state) => ({
+          projects: state.projects.map((p) => {
+            if (p.id !== projectId) return p;
+            return {
+              ...p,
+              name:
+                typeof patch.name === "string" && patch.name.trim()
+                  ? patch.name.trim()
+                  : p.name,
+              sceneTag:
+                patch.sceneTag !== undefined ? patch.sceneTag.trim() : p.sceneTag,
+              deadline:
+                patch.deadline !== undefined ? patch.deadline.trim() : p.deadline,
+              updatedAt: nowStamp(),
+            };
+          }),
+        })),
+
       deleteProject: (projectId) =>
         set((state) => ({
           projects: state.projects.filter((p) => p.id !== projectId),
@@ -165,6 +189,25 @@ export const useFlowViewStore = create<FlowViewState>()(
                 }
               : p
           ),
+        })),
+
+      deleteVersion: (projectId, versionId) =>
+        set((state) => ({
+          projects: state.projects.map((p) => {
+            if (p.id !== projectId || p.versions.length <= 1) return p;
+            const remaining = p.versions.filter((v) => v.id !== versionId);
+            if (remaining.length === p.versions.length) return p;
+            const nextActiveId =
+              p.activeVersionId === versionId
+                ? remaining[0].id
+                : p.activeVersionId;
+            return {
+              ...p,
+              updatedAt: nowStamp(),
+              versions: remaining,
+              activeVersionId: nextActiveId,
+            };
+          }),
         })),
 
       updateVersion: (projectId, versionId, patch) =>

@@ -50,8 +50,10 @@ export default function WorkspacePage() {
   const toggleProjectCompleted = useFlowViewStore(
     (s) => s.toggleProjectCompleted
   );
+  const updateProjectMeta = useFlowViewStore((s) => s.updateProjectMeta);
   const addVersion = useFlowViewStore((s) => s.addVersion);
   const updateVersion = useFlowViewStore((s) => s.updateVersion);
+  const deleteVersion = useFlowViewStore((s) => s.deleteVersion);
   const toggleRule = useFlowViewStore((s) => s.toggleRule);
   const addRule = useFlowViewStore((s) => s.addRule);
   const removeRule = useFlowViewStore((s) => s.removeRule);
@@ -695,6 +697,11 @@ export default function WorkspacePage() {
           );
         }}
         onAddVersion={(version) => addVersion(project.id, version)}
+        onUpdateProjectMeta={(patch) => updateProjectMeta(project.id, patch)}
+        onUpdateVersionMeta={(versionId, patch) =>
+          updateVersion(project.id, versionId, patch)
+        }
+        onDeleteVersion={(versionId) => deleteVersion(project.id, versionId)}
         onOpenPreview={() => setSharePreviewOpen(true)}
         onPreviewExportItem={(item) => setPreviewHistoryItem(item)}
         onToggleComplete={() => {

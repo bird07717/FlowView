@@ -11,12 +11,28 @@ import {
   FileText,
   FileType2,
   History,
+  Loader2,
   MessageSquareQuote,
   MessageSquareText,
+  MoreHorizontal,
+  Pencil,
   Plus,
   Share2,
+  Sparkles,
+  Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
+import { AiStageProgress } from "@/components/ui/ai-stage-progress";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -45,10 +61,16 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { getRoleMeta } from "@/lib/role-meta";
+import { runLocalAudit } from "@/lib/local-audit-fallback";
+import {
+  runLocalAdaptVersion,
+  type AdaptVersionResult,
+} from "@/lib/local-polish-fallback";
 import { buildOutboundCompanionNote } from "@/lib/sales-collab-kit";
 import type {
   AudienceRole,
   ExportHistoryItem,
+  GuardrailRule,
   Project,
   ProjectVersion,
 } from "@/types/flowview";
@@ -60,10 +82,71 @@ interface WorkspaceHeaderProps {
   recentlyUpdatedVersionIds?: string[];
   onSelectVersion: (versionId: string) => void;
   onAddVersion: (version: ProjectVersion) => void;
+  onUpdateProjectMeta?: (patch: {
+    name: string;
+    sceneTag: string;
+    deadline: string;
+  }) => void;
+  onUpdateVersionMeta?: (
+    versionId: string,
+    patch: { name: string; notes: string }
+  ) => void;
+  onDeleteVersion?: (versionId: string) => void;
   onOpenPreview: () => void;
   onPreviewExportItem?: (item: ExportHistoryItem) => void;
   onToggleComplete?: () => void;
   onRequestExport: (format: "pdf" | "docx" | "wechat") => void;
+}
+
+function buildDerivedRules(
+  versionId: string,
+  role: AudienceRole,
+  notes: string
+): GuardrailRule[] {
+  const rules: GuardrailRule[] = [];
+  if (role === "client") {
+    rules.push(
+      {
+        id: `${versionId}-rule-mask-brand`,
+        label: "白标与原厂身份脱敏",
+        type: "mask_brand",
+        enabled: true,
+        description: "面向客户对外版本，避免暴露内部原厂身份、生产部门或无关品牌宣传。",
+        keywords: ["原厂", "研发部", "企业简介", "公司介绍"],
+        sourceRef: "新增版本自动规则",
+      },
+      {
+        id: `${versionId}-rule-block-price`,
+        label: "价格与底价隔离",
+        type: "block_price",
+        enabled: true,
+        description: "对外版本不得混入内部成本、结算底价或单独渠道报价金额。",
+        keywords: ["底价", "成本价", "渠道价", "结算价"],
+        sourceRef: "新增版本自动规则",
+      }
+    );
+  } else if (role === "partner") {
+    rules.push({
+      id: `${versionId}-rule-lock-header`,
+      label: "合作方抬头核对",
+      type: "lock_header",
+      enabled: true,
+      description: "确保合作方版本的单位抬头与报价分项准确无误，不与最终客户版混发。",
+      sourceRef: "新增版本自动规则",
+    });
+  }
+
+  if (notes.trim()) {
+    rules.push({
+      id: `${versionId}-rule-custom`,
+      label: "版本注意事项红线",
+      type: "custom_semantic",
+      enabled: true,
+      description: notes.trim(),
+      sourceRef: "新增版本时设定",
+    });
+  }
+  return rules;
 }
 
 export function WorkspaceHeader({
@@ -73,24 +156,150 @@ export function WorkspaceHeader({
   recentlyUpdatedVersionIds = [],
   onSelectVersion,
   onAddVersion,
+  onUpdateProjectMeta,
+  onUpdateVersionMeta,
+  onDeleteVersion,
   onOpenPreview,
   onPreviewExportItem,
   onToggleComplete,
   onRequestExport,
 }: WorkspaceHeaderProps) {
+  // Add Version dialog state
   const [addOpen, setAddOpen] = useState(false);
   const [newName, setNewName] = useState("新受众版本");
   const [newRole, setNewRole] = useState<AudienceRole>("client");
   const [newNotes, setNewNotes] = useState("");
+  const [aiAdaptEnabled, setAiAdaptEnabled] = useState(true);
+  const [isAdapting, setIsAdapting] = useState(false);
 
-  const handleCreateVersion = () => {
+  // Edit Project Meta dialog state
+  const [editProjectOpen, setEditProjectOpen] = useState(false);
+  const [editProjName, setEditProjName] = useState(project.name);
+  const [editProjSceneTag, setEditProjSceneTag] = useState(project.sceneTag);
+  const [editProjDeadline, setEditProjDeadline] = useState(
+    project.deadline ?? ""
+  );
+
+  // Rename / Edit Active Version dialog state
+  const [editVersionTarget, setEditVersionTarget] =
+    useState<ProjectVersion | null>(null);
+  const [editVerName, setEditVerName] = useState("");
+  const [editVerNotes, setEditVerNotes] = useState("");
+
+  // Delete Version confirmation state
+  const [deleteVersionTarget, setDeleteVersionTarget] =
+    useState<ProjectVersion | null>(null);
+
+  const openEditProjectDialog = () => {
+    setEditProjName(project.name);
+    setEditProjSceneTag(project.sceneTag);
+    setEditProjDeadline(project.deadline ?? "");
+    setEditProjectOpen(true);
+  };
+
+  const handleSaveProjectMeta = () => {
+    const trimmed = editProjName.trim();
+    if (!trimmed) {
+      toast.error("项目名称不能为空");
+      return;
+    }
+    onUpdateProjectMeta?.({
+      name: trimmed,
+      sceneTag: editProjSceneTag.trim(),
+      deadline: editProjDeadline.trim(),
+    });
+    setEditProjectOpen(false);
+    toast.success("已更新项目基本信息");
+  };
+
+  const openEditVersionDialog = (ver: ProjectVersion) => {
+    setEditVersionTarget(ver);
+    setEditVerName(ver.name);
+    setEditVerNotes(ver.notes);
+  };
+
+  const handleSaveVersionMeta = () => {
+    if (!editVersionTarget) return;
+    const trimmed = editVerName.trim();
+    if (!trimmed) {
+      toast.error("版本名称不能为空");
+      return;
+    }
+    onUpdateVersionMeta?.(editVersionTarget.id, {
+      name: trimmed,
+      notes: editVerNotes.trim(),
+    });
+    setEditVersionTarget(null);
+    toast.success(`已更新版本「${trimmed}」`);
+  };
+
+  const handleCreateVersion = async () => {
     const trimmed = newName.trim();
     if (!trimmed) {
       toast.error("请输入版本名称");
       return;
     }
     const id = `ver-${Date.now().toString(36)}`;
-    const nextVersion: ProjectVersion = {
+    const rules = buildDerivedRules(id, newRole, newNotes);
+
+    let adapted: AdaptVersionResult | null = null;
+    let engineUsed: "deepseek" | "local_fallback" | null = null;
+
+    if (aiAdaptEnabled) {
+      setIsAdapting(true);
+      try {
+        const res = await fetch("/api/ai/polish", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            task: "adapt_version",
+            projectName: project.name,
+            targetName: trimmed,
+            targetRole: newRole,
+            targetNotes: newNotes.trim(),
+            sourceVersion: activeVersion,
+            materials: project.materials,
+          }),
+        });
+        const data = (await res.json()) as Partial<AdaptVersionResult> & {
+          engine?: "deepseek" | "local_fallback";
+          rateLimited?: boolean;
+          error?: string;
+        };
+        if (data.rateLimited && data.error) {
+          toast.warning(data.error);
+        }
+        engineUsed = data.engine ?? "local_fallback";
+        if (data.docTitle && data.introText && Array.isArray(data.sections)) {
+          adapted = {
+            docHeaderBrand:
+              data.docHeaderBrand || `${project.name} · ${trimmed}`,
+            docTitle: data.docTitle,
+            docSubtitle: data.docSubtitle || `面向「${trimmed}」定制视角`,
+            introText: data.introText,
+            sections: data.sections,
+            footerNote: data.footerNote ?? "",
+          };
+        }
+      } catch {
+        // Fallback smoothly below
+      } finally {
+        setIsAdapting(false);
+      }
+
+      if (!adapted) {
+        adapted = runLocalAdaptVersion({
+          sourceVersion: activeVersion,
+          projectName: project.name,
+          targetName: trimmed,
+          targetRole: newRole,
+          targetNotes: newNotes.trim(),
+        });
+        engineUsed = "local_fallback";
+      }
+    }
+
+    const baseVersion: ProjectVersion = {
       id,
       name: trimmed,
       role: newRole,
@@ -102,46 +311,59 @@ export function WorkspaceHeader({
             : ["内部可见"],
       notes: newNotes.trim(),
       docHeaderBrand:
-        newRole === "client"
+        adapted?.docHeaderBrand ??
+        (newRole === "client"
           ? `${project.name}项目组（样页）`
           : newRole === "partner"
             ? "渠道合作部 · 报价草稿"
-            : "内部协同推进单",
-      docTitle: activeVersion.docTitle,
-      docSubtitle: `面向「${trimmed}」定制视角`,
-      introText: activeVersion.introText,
-      sections: activeVersion.sections.map((s) => ({ ...s })),
+            : "内部协同推进单"),
+      docTitle: adapted?.docTitle ?? activeVersion.docTitle,
+      docSubtitle: adapted?.docSubtitle ?? `面向「${trimmed}」定制视角`,
+      introText: adapted?.introText ?? activeVersion.introText,
+      sections:
+        adapted?.sections ??
+        activeVersion.sections.map((s) => ({
+          ...s,
+          id: `${id}-${s.id}`,
+        })),
       genericTable: activeVersion.genericTable
         ? JSON.parse(JSON.stringify(activeVersion.genericTable))
         : undefined,
-      footerNote: activeVersion.footerNote,
+      // Enforce strict commercial isolation when deriving a client version
+      quoteHeader:
+        newRole === "partner" ? activeVersion.quoteHeader : undefined,
+      quoteItems:
+        newRole === "partner" && activeVersion.quoteItems
+          ? JSON.parse(JSON.stringify(activeVersion.quoteItems))
+          : undefined,
+      footerNote: adapted?.footerNote ?? activeVersion.footerNote,
       printOrientation: activeVersion.printOrientation,
-      rules: newNotes.trim()
-        ? [
-            {
-              id: `${id}-rule-custom`,
-              label: "版本注意事项红线",
-              type: "custom_semantic",
-              enabled: true,
-              description: newNotes.trim(),
-              sourceRef: "新增版本时设定",
-            },
-          ]
-        : [],
+      rules,
       issues: [],
     };
+
+    const auditPreview = runLocalAudit(baseVersion, project.materials);
+    const nextVersion: ProjectVersion = {
+      ...baseVersion,
+      issues: auditPreview.issues,
+    };
+
     onAddVersion(nextVersion);
     setAddOpen(false);
     setNewName("新受众版本");
     setNewNotes("");
-    toast.success(`已新增版本「${trimmed}」`);
+    toast.success(
+      aiAdaptEnabled
+        ? `已按「${trimmed}」角色派生初稿并完成首轮预检（${engineUsed === "deepseek" ? "DeepSeek Flash" : "本地规则"}）`
+        : `已新增版本「${trimmed}」`
+    );
   };
 
   return (
     <>
       <header className="flowview-glass-header sticky top-0 z-30 flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 sm:px-5">
-        {/* Left: Back + Project Title */}
-        <div className="flex min-w-0 items-center gap-2.5">
+        {/* Left: Back + Project Title + Quick Edit */}
+        <div className="flex min-w-0 items-center gap-2">
           <Button
             asChild
             variant="ghost"
@@ -160,13 +382,24 @@ export function WorkspaceHeader({
             <CloudCheck className="h-3.5 w-3.5" />
           </span>
           <div className="hidden h-4 w-px bg-[#E2E8F0] sm:block" />
-          <div className="flex min-w-0 items-center gap-2">
-            <h1 className="max-w-[200px] truncate text-[14px] font-semibold text-[#0F172A] sm:max-w-[260px]">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <h1 className="max-w-[190px] truncate text-[14px] font-semibold text-[#0F172A] sm:max-w-[240px]">
               {project.name}
             </h1>
             <span className="font-mono-tabular hidden rounded bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-medium text-[#64748B] md:inline">
               {project.code}
             </span>
+            {onUpdateProjectMeta ? (
+              <button
+                type="button"
+                onClick={openEditProjectDialog}
+                title="编辑项目名称、场景标签或交付截止时间"
+                aria-label="编辑项目信息"
+                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[#64748B] transition-colors hover:bg-white hover:text-[#2563EB]"
+              >
+                <Pencil className="h-3 w-3" />
+              </button>
+            ) : null}
             {onToggleComplete ? (
               <button
                 type="button"
@@ -190,7 +423,7 @@ export function WorkspaceHeader({
           </div>
         </div>
 
-        {/* Middle: Version Switcher */}
+        {/* Middle: Version Switcher + Active Version Manage Menu */}
         <div className="flex flex-wrap items-center gap-1.5">
           {project.versions.map((ver) => {
             const meta = getRoleMeta(ver.role);
@@ -199,22 +432,85 @@ export function WorkspaceHeader({
               (i) => !i.resolved && i.severity === "high"
             ).length;
 
+            if (isActive && (onUpdateVersionMeta || onDeleteVersion)) {
+              return (
+                <div
+                  key={ver.id}
+                  className={cn(
+                    "inline-flex items-center rounded-full border shadow-xs transition-all",
+                    meta.bgColor,
+                    meta.textColor,
+                    meta.borderColor
+                  )}
+                >
+                  <button
+                    type="button"
+                    onClick={() => onSelectVersion(ver.id)}
+                    className="inline-flex items-center gap-1.5 py-1 pr-1.5 pl-2.5 text-[12px] font-medium"
+                  >
+                    <span
+                      className={cn("h-1.5 w-1.5 rounded-full", meta.dotColor)}
+                    />
+                    <span className="max-w-[130px] truncate">{ver.name}</span>
+                    {recentlyUpdatedVersionIds.includes(ver.id) ? (
+                      <span className="inline-flex items-center rounded-full bg-[#059669] px-1.5 py-0.2 text-[9.5px] font-semibold text-white">
+                        已联动
+                      </span>
+                    ) : null}
+                    {verHigh > 0 ? (
+                      <span className="font-mono-tabular inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#DC2626] px-1 text-[10px] font-bold text-white">
+                        {verHigh}
+                      </span>
+                    ) : null}
+                  </button>
+
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        type="button"
+                        aria-label={`管理版本 ${ver.name}`}
+                        title="重命名或删除此版本"
+                        className="mr-1 inline-flex h-5 w-5 items-center justify-center rounded-full opacity-75 transition-colors hover:bg-black/10 hover:opacity-100"
+                      >
+                        <MoreHorizontal className="h-3 w-3" />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="center" className="w-44">
+                      <DropdownMenuLabel className="text-[11px] font-normal text-[#64748B]">
+                        管理「{ver.name}」
+                      </DropdownMenuLabel>
+                      <DropdownMenuSeparator />
+                      {onUpdateVersionMeta ? (
+                        <DropdownMenuItem
+                          onClick={() => openEditVersionDialog(ver)}
+                          className="cursor-pointer gap-2 text-[12px]"
+                        >
+                          <Pencil className="h-3.5 w-3.5 text-[#2563EB]" />
+                          重命名 / 改注意事项
+                        </DropdownMenuItem>
+                      ) : null}
+                      {onDeleteVersion ? (
+                        <DropdownMenuItem
+                          disabled={project.versions.length <= 1}
+                          onClick={() => setDeleteVersionTarget(ver)}
+                          className="cursor-pointer gap-2 text-[12px] text-[#DC2626] focus:text-[#DC2626]"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          删除此版本
+                        </DropdownMenuItem>
+                      ) : null}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              );
+            }
+
             return (
               <button
                 key={ver.id}
                 type="button"
                 onClick={() => onSelectVersion(ver.id)}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-medium transition-all",
-                  isActive
-                    ? cn(
-                        meta.bgColor,
-                        meta.textColor,
-                        meta.borderColor,
-                        "shadow-xs"
-                      )
-                    : "border-white/80 bg-white/75 text-[#64748B] backdrop-blur-sm hover:border-[#CBD5E1] hover:bg-white hover:text-[#0F172A]"
-                )}
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/80 bg-white/75 px-2.5 py-1 text-[12px] font-medium text-[#64748B] backdrop-blur-sm transition-all hover:border-[#CBD5E1] hover:bg-white hover:text-[#0F172A]"
               >
                 <span className={cn("h-1.5 w-1.5 rounded-full", meta.dotColor)} />
                 <span className="max-w-[130px] truncate">{ver.name}</span>
@@ -452,12 +748,21 @@ export function WorkspaceHeader({
         </div>
       </header>
 
-      <Dialog open={addOpen} onOpenChange={setAddOpen}>
-        <DialogContent className="sm:max-w-[440px]">
+      {/* Dialog 1: Add Audience Version with AI Auto-Adapt */}
+      <Dialog
+        open={addOpen}
+        onOpenChange={(next) => {
+          if (!isAdapting) setAddOpen(next);
+        }}
+      >
+        <DialogContent className="sm:max-w-[480px]">
           <DialogHeader>
-            <DialogTitle className="text-[16px]">新增受众版本</DialogTitle>
+            <DialogTitle className="flex items-center gap-2 text-[16px]">
+              <Sparkles className="h-4 w-4 text-[#2563EB]" />
+              新增受众版本
+            </DialogTitle>
             <DialogDescription className="text-[12px]">
-              基于当前版本内容复制出一个新视角副本，并设定专属审校注意事项。
+              基于「{activeVersion.name}」快速派生新收件人版本，并设置专属注意事项。
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-2">
@@ -468,7 +773,8 @@ export function WorkspaceHeader({
               <Input
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
-                placeholder="如：领导汇报精简版"
+                placeholder="如：领导汇报精简版 / 客户对外脱敏版"
+                className="text-[13px] md:text-[13px]"
               />
             </div>
             <div>
@@ -479,13 +785,13 @@ export function WorkspaceHeader({
                 value={newRole}
                 onValueChange={(v) => setNewRole(v as AudienceRole)}
               >
-                <SelectTrigger>
+                <SelectTrigger className="text-[13px] md:text-[13px]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="client">业主白标</SelectItem>
-                  <SelectItem value="partner">渠道报价</SelectItem>
-                  <SelectItem value="internal">内部推进</SelectItem>
+                  <SelectItem value="client">客户对外（白标与防越界）</SelectItem>
+                  <SelectItem value="partner">渠道合作（报价与分工）</SelectItem>
+                  <SelectItem value="internal">内部推进（底价与复盘）</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -498,23 +804,218 @@ export function WorkspaceHeader({
                 value={newNotes}
                 onChange={(e) => setNewNotes(e.target.value)}
                 placeholder="例如：不提及具体价格，突出进度节点与风险边界"
+                className="resize-none text-[13px] md:text-[13px]"
               />
             </div>
+
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#DBEAFE] bg-[#EFF6FF]/75 p-3 transition-colors hover:bg-[#EFF6FF]">
+              <input
+                type="checkbox"
+                checked={aiAdaptEnabled}
+                onChange={(e) => setAiAdaptEnabled(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded accent-[#2563EB]"
+              />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1 text-[12.5px] font-semibold text-[#1E3A8A]">
+                  <Sparkles className="h-3.5 w-3.5 text-[#2563EB]" />
+                  由 AI 按新收件人角色自动改写初稿
+                </div>
+                <p className="mt-0.5 text-[11px] leading-snug text-[#475569]">
+                  自动按新受众权限重构导语、正文与页脚（例如转为客户对外版时剥离价格与原厂信息），并立即完成首轮检查。
+                </p>
+              </div>
+            </label>
+
+            <AiStageProgress
+              active={isAdapting}
+              compact
+              stages={[
+                "对比源版本内容与新受众权限边界...",
+                "由 DeepSeek Flash 重构各段落口径...",
+                "对衍生版本执行首轮发前检查...",
+              ]}
+            />
           </div>
           <DialogFooter>
-            <Button variant="outline" size="sm" onClick={() => setAddOpen(false)}>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={isAdapting}
+              onClick={() => setAddOpen(false)}
+            >
               取消
             </Button>
             <Button
               size="sm"
-              onClick={handleCreateVersion}
-              className="bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
+              disabled={isAdapting}
+              onClick={() => void handleCreateVersion()}
+              className="gap-1.5 bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
             >
-              创建版本
+              {isAdapting ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5" />
+              )}
+              {isAdapting ? "正在派生改写..." : "创建版本"}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Dialog 2: Edit Project Basic Meta */}
+      <Dialog open={editProjectOpen} onOpenChange={setEditProjectOpen}>
+        <DialogContent className="sm:max-w-[440px]">
+          <DialogHeader>
+            <DialogTitle className="text-[16px]">编辑项目基本信息</DialogTitle>
+            <DialogDescription className="text-[12px]">
+              随时修正项目名称、场景标签或交付截止时间，首页列表与时间线将同步更新。
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div>
+              <label className="mb-1 block text-[12px] font-medium text-[#334155]">
+                项目名称 <span className="text-[#DC2626]">*</span>
+              </label>
+              <Input
+                value={editProjName}
+                onChange={(e) => setEditProjName(e.target.value)}
+                placeholder="输入项目名称"
+                className="text-[13px] md:text-[13px]"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[12px] font-medium text-[#334155]">
+                场景标签
+              </label>
+              <Input
+                value={editProjSceneTag}
+                onChange={(e) => setEditProjSceneTag(e.target.value)}
+                placeholder="如：软件交付 / 渠道三方"
+                className="text-[13px] md:text-[13px]"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[12px] font-medium text-[#334155]">
+                交付截止提醒
+              </label>
+              <Input
+                value={editProjDeadline}
+                onChange={(e) => setEditProjDeadline(e.target.value)}
+                placeholder="如：本周五 18:00 前发客户"
+                className="text-[13px] md:text-[13px]"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setEditProjectOpen(false)}
+            >
+              取消
+            </Button>
+            <Button
+              size="sm"
+              onClick={handleSaveProjectMeta}
+              className="bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
+            >
+              保存修改
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog 3: Rename / Edit Version Meta */}
+      <Dialog
+        open={Boolean(editVersionTarget)}
+        onOpenChange={(next) => {
+          if (!next) setEditVersionTarget(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-[440px]">
+          <DialogHeader>
+            <DialogTitle className="text-[16px]">
+              重命名或修改版本注意事项
+            </DialogTitle>
+            <DialogDescription className="text-[12px]">
+              更新当前受众版本名称与检查备注说明。
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div>
+              <label className="mb-1 block text-[12px] font-medium text-[#334155]">
+                版本名称 <span className="text-[#DC2626]">*</span>
+              </label>
+              <Input
+                value={editVerName}
+                onChange={(e) => setEditVerName(e.target.value)}
+                placeholder="输入版本名称"
+                className="text-[13px] md:text-[13px]"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[12px] font-medium text-[#334155]">
+                版本注意事项
+              </label>
+              <Textarea
+                rows={3}
+                value={editVerNotes}
+                onChange={(e) => setEditVerNotes(e.target.value)}
+                placeholder="补充该版本的发稿口径或防越界要求"
+                className="resize-none text-[13px] md:text-[13px]"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setEditVersionTarget(null)}
+            >
+              取消
+            </Button>
+            <Button
+              size="sm"
+              onClick={handleSaveVersionMeta}
+              className="bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
+            >
+              保存版本设置
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* AlertDialog: Confirm Version Deletion */}
+      <AlertDialog
+        open={Boolean(deleteVersionTarget)}
+        onOpenChange={(next) => {
+          if (!next) setDeleteVersionTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>确认删除该受众版本？</AlertDialogTitle>
+            <AlertDialogDescription>
+              将从当前项目中移除版本「{deleteVersionTarget?.name}」及其专属文稿草稿（原始物料记录与其它版本不受影响）。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>保留版本</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                if (deleteVersionTarget && onDeleteVersion) {
+                  onDeleteVersion(deleteVersionTarget.id);
+                  toast.success(`已移除版本「${deleteVersionTarget.name}」`);
+                }
+                setDeleteVersionTarget(null);
+              }}
+            >
+              确认删除
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
