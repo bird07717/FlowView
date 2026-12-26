@@ -7,7 +7,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "FlowView · AI 多视角交付与防串台工作台",
+  title: "FlowView",
   description:
     "面向多角色 B2B 协作的 AI 多视角交付与防串台工作台：一份杂乱项目物料，安全编排出业主白标、渠道报价与内部推进版。",
 };
