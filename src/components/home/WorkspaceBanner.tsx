@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { toast } from "sonner";
 import {
   ArrowRight,
   FileSpreadsheet,
@@ -17,12 +18,16 @@ import { cn } from "@/lib/utils";
 
 interface WorkspaceBannerProps {
   featuredProjectId?: string;
+  resetNonce?: number;
   onStartPrompt: (payload: { prompt: string; files: File[] }) => void;
   onOpenAllProjects: () => void;
 }
 
+const SUPPORTED_EXT_RE = /\.(txt|md|json|xlsx|xls|csv)$/i;
+
 export function WorkspaceBanner({
   featuredProjectId,
+  resetNonce,
   onStartPrompt,
   onOpenAllProjects,
 }: WorkspaceBannerProps) {
@@ -30,14 +35,32 @@ export function WorkspaceBanner({
   const [prompt, setPrompt] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [trialIndex, setTrialIndex] = useState<number | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+
+  useEffect(() => {
+    if (!resetNonce) return;
+    setPrompt("");
+    setFiles([]);
+    setTrialIndex(null);
+  }, [resetNonce]);
 
   const handleSubmit = () => {
     onStartPrompt({ prompt: prompt.trim(), files });
   };
 
-  const handlePickFiles = (list: FileList | null) => {
+  const handlePickFiles = (list: FileList | File[] | null) => {
     if (!list || list.length === 0) return;
-    setFiles((prev) => [...prev, ...Array.from(list)]);
+    const valid: File[] = [];
+    for (const file of Array.from(list)) {
+      if (SUPPORTED_EXT_RE.test(file.name)) {
+        valid.push(file);
+      } else {
+        toast.warning(`暂不支持该文件格式：${file.name}`);
+      }
+    }
+    if (valid.length > 0) {
+      setFiles((prev) => [...prev, ...valid]);
+    }
   };
 
   const handleFillTrialSample = () => {
@@ -90,7 +113,24 @@ export function WorkspaceBanner({
         </p>
 
         {/* Live floating Command Bar (always opens configuration form on submit) */}
-        <div className="flowview-command-shadow mt-6 w-full rounded-2xl bg-white/95 p-3 text-left backdrop-blur-md transition-shadow duration-200 sm:p-3.5">
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            setIsDragging(true);
+          }}
+          onDragLeave={() => setIsDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setIsDragging(false);
+            handlePickFiles(e.dataTransfer.files);
+          }}
+          className={cn(
+            "flowview-command-shadow mt-6 w-full rounded-2xl p-3 text-left backdrop-blur-md transition-all duration-200 sm:p-3.5",
+            isDragging
+              ? "border-2 border-dashed border-[#2563EB] bg-[#EFF6FF]/95"
+              : "bg-white/95"
+          )}
+        >
           {activeSample ? (
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#DBEAFE] bg-[#EFF6FF]/85 px-2.5 py-1.5 text-[11px]">
               <span className="font-medium text-[#1D4ED8]">
@@ -126,8 +166,18 @@ export function WorkspaceBanner({
               setPrompt(e.target.value);
               if (trialIndex !== null) setTrialIndex(null);
             }}
+            onKeyDown={(e) => {
+              if (
+                (e.metaKey || e.ctrlKey) &&
+                e.key === "Enter" &&
+                !e.nativeEvent.isComposing
+              ) {
+                e.preventDefault();
+                handleSubmit();
+              }
+            }}
             rows={prompt.includes("\n") ? 5 : 2}
-            placeholder="粘贴沟通记录、手机随记或输入项目名，AI 帮你分对象出稿与发前检查..."
+            placeholder="粘贴聊天记录、需求或发稿要求，也可拖入表格/文档，点击开始整理将自动归纳建项"
             className="min-h-[52px] w-full resize-none border-0 bg-transparent px-1.5 py-1 text-[13.5px] leading-relaxed text-[#0F172A] outline-none placeholder:text-[#94A3B8]"
           />
 
@@ -175,7 +225,7 @@ export function WorkspaceBanner({
                 className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[12px] font-medium text-[#475569] transition-colors hover:border-[#BFDBFE] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
               >
                 <Paperclip className="h-3.5 w-3.5" />
-                上传 Excel / 文本
+                添加表格 / 文档
               </button>
 
               <button

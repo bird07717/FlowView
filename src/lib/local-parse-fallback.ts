@@ -266,6 +266,209 @@ function detectInitialIssues(
   return issues;
 }
 
+export interface PrefillDraftResult {
+  name: string;
+  sceneTag: string;
+  deadline: string;
+  versions: VersionDraftConfig[];
+}
+
+/**
+ * 严格判定首页输入是否为“纯项目名称短语”。
+ * 只要包含附件、换行、标点、动词/收件人/时间/约束词，一律返回 false，确保原文 100% 归档进 rawText 不丢失。
+ */
+export function isPureProjectTitleInput(
+  prompt: string,
+  hasFiles: boolean
+): boolean {
+  if (hasFiles) return false;
+  const trimmed = prompt.trim();
+  if (trimmed.length < 2 || trimmed.length > 20) return false;
+  if (/[\r\n]/.test(trimmed)) return false;
+  if (/[，。！？；：,.!?;:]/.test(trimmed)) return false;
+  if (
+    /(发给|给.{1,6}发|帮我|整理|报价|不要|别提|别放|禁止|禁提|明天|后天|本周|下周|周[一二三四五六日天]|底价|白标|内部|渠道|代理|客户说|微信)/.test(
+      trimmed
+    )
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function cleanFileNameAsTitle(fileName: string): string {
+  return fileName
+    .replace(/\.[^.]+$/, "")
+    .replace(/[_\-]+(v\d+(\.\d+)?|final|最新|定稿|草稿|副本|\d{6,8})$/gi, "")
+    .replace(/[_\-]+/g, " ")
+    .trim()
+    .slice(0, 20);
+}
+
+function extractRecipientName(text: string, roleHint: "client" | "partner"): string {
+  if (roleHint === "partner") {
+    const m = text.match(
+      /(?:代理商?|渠道(?:方)?|合作(?:方)?)[：:\s]*([\u4e00-\u9fa5]{1,3}(?:总|工|经理|主任|老师|姐|哥))/
+    );
+    return m?.[1] ?? "";
+  }
+  const m = text.match(
+    /(?:发给|给|面向|业主|客户)[：:\s]*([\u4e00-\u9fa5]{1,3}(?:总|工|经理|主任|老师|处长|科长|部长|校长|院长|姐|哥))/
+  );
+  return m?.[1] ?? "";
+}
+
+function extractConstraintNotes(text: string, maxLen = 90): string {
+  const sentences = text
+    .split(/[。；;\r\n]+/)
+    .map((s) => s.trim())
+    .filter(
+      (s) =>
+        s.length >= 4 &&
+        /(不要|别提|别放|别写|勿提|严禁|禁止|不能|不带|不含|留空|挂起|抬头|未核实|待确认|先不)/.test(
+          s
+        )
+    );
+  if (sentences.length === 0) return "";
+  const joined = sentences.slice(0, 2).join("；");
+  return joined.length > maxLen ? `${joined.slice(0, maxLen)}…` : `${joined}。`;
+}
+
+/**
+ * 毫秒级本地确定性表单归纳：从原始文本与附件摘要中提取项目名、场景标签、截止时间与受众版本草稿。
+ */
+export function extractDraftFieldsLocally(
+  rawText: string,
+  fileMaterials: Array<{
+    fileName: string;
+    fileType: "excel" | "text";
+    textSummary: string;
+  }> = []
+): PrefillDraftResult {
+  const text = rawText.trim();
+  const combined = [
+    text,
+    ...fileMaterials.map((f) => `${f.fileName}\n${f.textSummary.slice(0, 600)}`),
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  // 1. Project name
+  const explicitMatch = text.match(
+    /(?:项目名称|项目|课题名称|课题|主题)[：:\s]+([^\r\n，。；]{2,26})/
+  );
+  let name = explicitMatch?.[1]?.trim() ?? "";
+
+  if (!name && fileMaterials.length > 0) {
+    name = cleanFileNameAsTitle(fileMaterials[0]!.fileName);
+  }
+
+  if (!name && text) {
+    const nounMatch = text.match(
+      /([\u4e00-\u9fa5A-Za-z0-9]{2,14}(?:项目|系统|平台|巡查|部署|采购|改造|方案|质检|清单|检测|对接))/
+    );
+    if (nounMatch?.[1]) {
+      name = nounMatch[1]
+        .replace(/^(?:帮我|整理|处理|发给|明天|下周|这个|关于|一份|一份给)/, "")
+        .trim();
+    }
+  }
+
+  if (!name && text) {
+    const firstClause = text
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .find(
+        (l) =>
+          l.length >= 2 &&
+          !/^[【\[].*[】\]]$/.test(l) &&
+          !/^(原跟进记录|线索背景|手机随记|沟通记录|微信记录)/.test(l)
+      );
+    if (firstClause) {
+      name = firstClause
+        .split(/[，。！？；：,;!?]/)[0]
+        ?.replace(/^[•\-*\d.\s]+/, "")
+        .replace(/^(?:帮我|整理|请把)/, "")
+        .trim()
+        .slice(0, 18) ?? "";
+    }
+  }
+
+  if (!name) name = "新建跟进项目";
+
+  // 2. Deadline
+  const deadlineMatch = combined.match(
+    /((?:今天|明天|后天|本周|下周|月底|周[一二三四五六日天]|\d{1,2}月\d{1,2}日)[^，。；;\r\n]{0,14}(?:前|截止|交|发出|给到|确认))/
+  );
+  const deadline = deadlineMatch?.[1]?.trim() ?? "";
+
+  // 3. Cross-industry sceneTag
+  let industry = "";
+  if (/(软件|SaaS|私有化|部署|API|系统|平台|视觉质检|大模型|AI)/i.test(combined)) {
+    industry = "软件与系统";
+  } else if (/(设备|传感器|硬件|机器人|仪|机型|配件|主机)/i.test(combined)) {
+    industry = "设备与硬件";
+  } else if (/(高校|大学|学院|课题组|科研|实验室|论文)/i.test(combined)) {
+    industry = "高校科研";
+  } else if (/(工程|桥梁|大坝|水库|施工|巡查|改造|养护|验收|运维)/i.test(combined)) {
+    industry = "工程与服务";
+  }
+
+  const hasPartner = /(代理|渠道|分销|合作方|抬头开|单独报|给合作方)/.test(combined);
+  const hasInternal = /(内部|底价|成本|研发|产研|商务|请示|核价|评估|商机|老板|同事|留底)/.test(
+    combined
+  );
+
+  const channelSuffix = hasPartner ? "渠道报价" : industry ? "直客交付" : "";
+  const sceneTag = industry && channelSuffix ? `${industry} · ${channelSuffix}` : industry;
+
+  // 4. Audience versions
+  const constraintNote = extractConstraintNotes(text);
+  const clientPerson = extractRecipientName(text, "client");
+  const partnerPerson = extractRecipientName(text, "partner");
+  const versions: VersionDraftConfig[] = [];
+
+  const clientTags = ["白标脱敏", "禁报价"];
+  if (/(未核实|待确认|排期|承诺|指标|评估)/.test(combined)) {
+    clientTags.push("防越界承诺");
+  }
+  versions.push({
+    id: makeId("ver-pre-client"),
+    name: clientPerson ? `客户对外版 · ${clientPerson}` : "客户 / 业主对外版",
+    role: "client",
+    tags: clientTags.slice(0, 3),
+    notes:
+      constraintNote || "隐藏敏感身份与报价，未核实的参数与排期不写死。",
+  });
+
+  if (hasPartner) {
+    const headerMatch = combined.match(
+      /抬头(?:开|写|用|锁定为?)[“"'「]?([^\s，。；”"'」]{2,20})[”"'」]?/
+    );
+    versions.push({
+      id: makeId("ver-pre-partner"),
+      name: partnerPerson ? `合作报价版 · ${partnerPerson}` : "渠道 / 合作方报价版",
+      role: "partner",
+      tags: ["锁定抬头", "合作专供"],
+      notes: headerMatch?.[1]
+        ? `抬头锁定为「${headerMatch[1]}」，待确认选配项留空挂起。`
+        : "锁定合作方抬头，待确认选配项留空挂起。",
+    });
+  }
+
+  if (hasInternal) {
+    versions.push({
+      id: makeId("ver-pre-internal"),
+      name: "内部推进与评估版",
+      role: "internal",
+      tags: ["内部可见", "核价对比"],
+      notes: "保留内部核价对比、待核实缺口与潜在延伸商机。",
+    });
+  }
+
+  return { name, sceneTag, deadline, versions };
+}
+
 export function buildLocalProjectFromDraft(
   input: CreateProjectDraftInput
 ): Project {

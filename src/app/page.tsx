@@ -70,6 +70,7 @@ export default function HomePage() {
   const [createInitPrompt, setCreateInitPrompt] = useState("");
   const [createInitFiles, setCreateInitFiles] = useState<File[]>([]);
   const [createAutoSample, setCreateAutoSample] = useState(false);
+  const [bannerResetNonce, setBannerResetNonce] = useState(0);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [apiModalOpen, setApiModalOpen] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
@@ -227,6 +228,7 @@ export default function HomePage() {
           <div className="mx-auto max-w-6xl space-y-6">
             <WorkspaceBanner
               featuredProjectId={featuredProject?.id}
+              resetNonce={bannerResetNonce}
               onStartPrompt={openPromptCreate}
               onOpenAllProjects={() => setDrawerOpen(true)}
             />
@@ -274,7 +276,10 @@ export default function HomePage() {
         initialPrompt={createInitPrompt}
         initialFiles={createInitFiles}
         autoFillSample={createAutoSample}
-        onCreated={addProject}
+        onCreated={(project) => {
+          addProject(project);
+          setBannerResetNonce((n) => n + 1);
+        }}
       />
 
       <AllProjectsDrawer

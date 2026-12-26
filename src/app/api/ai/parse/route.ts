@@ -4,6 +4,7 @@ import { callDeepSeekJson, DEEPSEEK_MODEL, hasServerDeepSeekKey } from "@/lib/de
 import { runLocalAppendParse, runLocalAudit } from "@/lib/local-audit-fallback";
 import {
   buildLocalProjectFromDraft,
+  extractDraftFieldsLocally,
   type CreateProjectDraftInput,
 } from "@/lib/local-parse-fallback";
 import { checkAndConsumeRateLimit, clampInputText } from "@/lib/rate-limit";
@@ -53,6 +54,23 @@ const APPEND_SYSTEM_PROMPT = `你是 FlowView 的跨视角增量物料分发引�
   ]
 }`;
 
+const PREFILL_SYSTEM_PROMPT = `你是 FlowView 的新建项目智能归纳助手，适用于任何 B2B 行业。
+请阅读用户输入的原始文本与已上传附件摘要，准确归纳出表单字段，帮助销售零门槛建项。
+要求：
+1. name：4~20字简洁准确的项目名称（严禁把整段聊天原句当标题，优先结合显式项目名、核心对象与附件文件名提炼）。
+2. sceneTag：4~10字跨行业场景标签（如“软件与系统 · 直客交付”“设备与硬件 · 渠道报价”），无法判断则填空字符串。
+3. deadline：原文明确提到的交付截止时间（如“本周五 17:00 前”），无则填空字符串。
+4. versions：1~3 个受众版本数组。识别原文提及的具体收件人姓名（如“王总”“李主任”）并融入版本名；role 仅限 "client" | "partner" | "internal"；tags 为 2~4 个简短标签；notes 用 1~2 句自然中文提炼该版本真实的禁忌、抬头、脱敏或防越界要求。
+5. 严格只返回合法 JSON 对象，不编造原文不存在的信息：
+{
+  "name": "项目名称",
+  "sceneTag": "",
+  "deadline": "",
+  "versions": [
+    { "name": "版本名称", "role": "client", "tags": ["白标脱敏", "禁报价"], "notes": "注意事项" }
+  ]
+}`;
+
 const CREATE_SYSTEM_PROMPT = `你是 FlowView 的通用 B2B 项目初始化解析引擎（适用于任何行业：智能硬件、工程服务、工业软件、医疗器械、企业服务等）。
 请严格贯彻三大核心原则：
 1. 对外防泄密：client/partner 版本遵守各自注意事项与白标/报价隔离边界；
@@ -92,10 +110,37 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "请求 JSON 格式无效" }, { status: 400 });
   }
 
-  const mode = body.mode === "append" ? "append" : "create";
+  const mode =
+    body.mode === "append"
+      ? "append"
+      : body.mode === "prefill"
+        ? "prefill"
+        : "create";
 
   const rateLimit = checkAndConsumeRateLimit(req);
   if (!rateLimit.allowed) {
+    if (mode === "prefill") {
+      const rawText = clampInputText(String(body.rawText ?? ""), 6000);
+      const fileMaterials = Array.isArray(body.fileMaterials)
+        ? (body.fileMaterials as Array<{
+            fileName: string;
+            fileType: "excel" | "text";
+            textSummary: string;
+          }>)
+        : [];
+      const draft = extractDraftFieldsLocally(rawText, fileMaterials);
+      return NextResponse.json(
+        {
+          engine: "local_fallback",
+          model: DEEPSEEK_MODEL,
+          rateLimited: true,
+          error: rateLimit.reason,
+          rateLimit,
+          draft,
+        },
+        { status: 429 }
+      );
+    }
     if (mode === "append") {
       const project = body.project as Project;
       const appendedText = clampInputText(String(body.appendedText ?? ""), 6000);
@@ -125,6 +170,126 @@ export async function POST(req: Request) {
       },
       { status: 429 }
     );
+  }
+
+  // ---- PREFILL MODE (Smart Form Induction from Raw Input + Attachments) ----
+  if (mode === "prefill") {
+    const rawText = clampInputText(String(body.rawText ?? ""), 6000);
+    const fileMaterials = Array.isArray(body.fileMaterials)
+      ? (body.fileMaterials as Array<{
+          fileName: string;
+          fileType: "excel" | "text";
+          textSummary: string;
+        }>)
+      : [];
+
+    if (!rawText.trim() && fileMaterials.length === 0) {
+      return NextResponse.json({ error: "缺少待归纳内容" }, { status: 400 });
+    }
+
+    const localDraft = extractDraftFieldsLocally(rawText, fileMaterials);
+
+    if (!hasServerDeepSeekKey()) {
+      return NextResponse.json({
+        engine: "local_fallback",
+        model: DEEPSEEK_MODEL,
+        rateLimit,
+        draft: localDraft,
+      });
+    }
+
+    try {
+      const raw = await callDeepSeekJson<{
+        name?: string;
+        sceneTag?: string;
+        deadline?: string;
+        versions?: Array<{
+          name?: string;
+          role?: string;
+          tags?: unknown;
+          notes?: string;
+        }>;
+      }>({
+        systemPrompt: PREFILL_SYSTEM_PROMPT,
+        userPrompt: JSON.stringify(
+          {
+            rawText,
+            fileMaterials: fileMaterials.slice(0, 6).map((f) => ({
+              fileName: f.fileName,
+              fileType: f.fileType,
+              textSummary: clampInputText(f.textSummary, 1000),
+            })),
+          },
+          null,
+          2
+        ),
+        maxTokens: 3072,
+        temperature: 0.15,
+      });
+
+      const validRoles = new Set(["client", "partner", "internal"]);
+      const cleanedVersions = (Array.isArray(raw.versions) ? raw.versions : [])
+        .filter((v) => v && typeof v === "object")
+        .slice(0, 4)
+        .map((v, idx) => {
+          const role = validRoles.has(String(v.role))
+            ? (v.role as "client" | "partner" | "internal")
+            : "client";
+          const tags = Array.isArray(v.tags)
+            ? v.tags
+                .map((t) => String(t ?? "").trim())
+                .filter(Boolean)
+                .slice(0, 4)
+            : [];
+          return {
+            id: `ver-ai-pre-${Date.now().toString(36)}-${idx}`,
+            name:
+              typeof v.name === "string" && v.name.trim()
+                ? v.name.trim().slice(0, 28)
+                : role === "partner"
+                  ? "渠道 / 合作方报价版"
+                  : role === "internal"
+                    ? "内部推进与评估版"
+                    : "客户 / 业主对外版",
+            role,
+            tags: tags.length > 0 ? tags : ["定制版本"],
+            notes:
+              typeof v.notes === "string" ? v.notes.trim().slice(0, 240) : "",
+          };
+        });
+
+      const draft = {
+        name:
+          typeof raw.name === "string" && raw.name.trim()
+            ? raw.name.trim().slice(0, 26)
+            : localDraft.name,
+        sceneTag:
+          typeof raw.sceneTag === "string"
+            ? raw.sceneTag.trim().slice(0, 18)
+            : localDraft.sceneTag,
+        deadline:
+          typeof raw.deadline === "string"
+            ? raw.deadline.trim().slice(0, 26)
+            : localDraft.deadline,
+        versions:
+          cleanedVersions.length > 0 ? cleanedVersions : localDraft.versions,
+      };
+
+      return NextResponse.json({
+        engine: "deepseek",
+        model: DEEPSEEK_MODEL,
+        rateLimit,
+        draft,
+      });
+    } catch (error) {
+      console.error("[/api/ai/parse] prefill failed, falling back:", error);
+      return NextResponse.json({
+        engine: "local_fallback",
+        model: DEEPSEEK_MODEL,
+        rateLimit,
+        draft: localDraft,
+      });
+    }
   }
 
   // ---- APPEND MODE (Cross-View Multi-Version Ripple) ----

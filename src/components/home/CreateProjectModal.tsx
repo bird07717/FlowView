@@ -44,6 +44,9 @@ import { getRoleMeta } from "@/lib/role-meta";
 import { parseImportedFile, type ParsedImportedFile } from "@/lib/parse-excel";
 import {
   buildLocalProjectFromDraft,
+  extractDraftFieldsLocally,
+  isPureProjectTitleInput,
+  type PrefillDraftResult,
   type VersionDraftConfig,
 } from "@/lib/local-parse-fallback";
 import {
@@ -131,11 +134,19 @@ export function CreateProjectModal({
   const [isParsingFile, setIsParsingFile] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [parseStage, setParseStage] = useState("");
+  const [isInducing, setIsInducing] = useState(false);
   const [prefilledBannerNote, setPrefilledBannerNote] = useState<string | null>(
     null
   );
 
-  const resetForm = () => {
+  const intakeReqIdRef = useRef(0);
+  const touchedFieldsRef = useRef<
+    Set<"name" | "sceneTag" | "deadline" | "versions">
+  >(new Set());
+
+  const resetForm = useCallback(() => {
+    intakeReqIdRef.current += 1;
+    touchedFieldsRef.current.clear();
     setName("");
     setSceneTag("");
     setDeadline("");
@@ -146,9 +157,10 @@ export function CreateProjectModal({
     setExpandedVersionIds([]);
     setUploadedFiles([]);
     setIsSubmitting(false);
+    setIsInducing(false);
     setParseStage("");
     setPrefilledBannerNote(null);
-  };
+  }, []);
 
   const toggleVersionExpanded = (id: string) => {
     setExpandedVersionIds((prev) =>
@@ -157,6 +169,7 @@ export function CreateProjectModal({
   };
 
   const handleAddPreset = (preset: AudienceRole | "custom") => {
+    touchedFieldsRef.current.add("versions");
     const next = createVersionDraft(preset);
     setVersions((prev) => [...prev, next]);
     if (preset === "custom") {
@@ -168,6 +181,7 @@ export function CreateProjectModal({
     id: string,
     patch: Partial<VersionDraftConfig>
   ) => {
+    touchedFieldsRef.current.add("versions");
     setVersions((prev) =>
       prev.map((v) => (v.id === id ? { ...v, ...patch } : v))
     );
@@ -178,12 +192,14 @@ export function CreateProjectModal({
       toast.warning("至少需要保留 1 个受众版本");
       return;
     }
+    touchedFieldsRef.current.add("versions");
     setVersions((prev) => prev.filter((v) => v.id !== id));
   };
 
   const handleAddTag = (versionId: string) => {
     const raw = (tagInputs[versionId] ?? "").trim();
     if (!raw) return;
+    touchedFieldsRef.current.add("versions");
     setVersions((prev) =>
       prev.map((v) =>
         v.id === versionId && !v.tags.includes(raw)
@@ -195,6 +211,7 @@ export function CreateProjectModal({
   };
 
   const handleRemoveTag = (versionId: string, tag: string) => {
+    touchedFieldsRef.current.add("versions");
     setVersions((prev) =>
       prev.map((v) =>
         v.id === versionId
@@ -226,49 +243,168 @@ export function CreateProjectModal({
     toast.success("已填入测试样例，可直接点击「生成项目草稿」");
   };
 
-  const processFiles = useCallback(async (fileList: FileList | File[] | null) => {
-    const arr = fileList ? Array.from(fileList) : [];
-    if (arr.length === 0) return;
-    setIsParsingFile(true);
-    try {
-      const parsed: ParsedImportedFile[] = [];
-      for (const file of arr) {
-        const lower = file.name.toLowerCase();
-        const supported =
-          lower.endsWith(".txt") ||
-          lower.endsWith(".md") ||
-          lower.endsWith(".json") ||
-          lower.endsWith(".xlsx") ||
-          lower.endsWith(".xls") ||
-          lower.endsWith(".csv");
-        if (!supported) {
-          toast.warning(`跳过不支持的文件格式：${file.name}`);
-          continue;
+  const processFiles = useCallback(
+    async (
+      fileList: FileList | File[] | null,
+      opts?: { replace?: boolean; silent?: boolean }
+    ): Promise<ParsedImportedFile[]> => {
+      const arr = fileList ? Array.from(fileList) : [];
+      if (arr.length === 0) return [];
+      setIsParsingFile(true);
+      try {
+        const parsed: ParsedImportedFile[] = [];
+        for (const file of arr) {
+          const lower = file.name.toLowerCase();
+          const supported =
+            lower.endsWith(".txt") ||
+            lower.endsWith(".md") ||
+            lower.endsWith(".json") ||
+            lower.endsWith(".xlsx") ||
+            lower.endsWith(".xls") ||
+            lower.endsWith(".csv");
+          if (!supported) {
+            if (!opts?.silent) {
+              toast.warning(`跳过不支持的文件格式：${file.name}`);
+            }
+            continue;
+          }
+          const item = await parseImportedFile(file);
+          parsed.push(item);
         }
-        const item = await parseImportedFile(file);
-        parsed.push(item);
+        if (parsed.length > 0) {
+          setUploadedFiles((prev) =>
+            opts?.replace ? parsed : [...prev, ...parsed]
+          );
+          if (!opts?.silent) {
+            toast.success(`成功解析 ${parsed.length} 个附件`);
+          }
+        }
+        return parsed;
+      } catch (error) {
+        toast.error(
+          error instanceof Error ? error.message : "附件解析失败，请检查文件格式"
+        );
+        return [];
+      } finally {
+        setIsParsingFile(false);
       }
-      if (parsed.length > 0) {
-        setUploadedFiles((prev) => [...prev, ...parsed]);
-        toast.success(`成功解析 ${parsed.length} 个附件`);
+    },
+    []
+  );
+
+  const applyPrefillDraft = useCallback(
+    (draft: PrefillDraftResult, respectTouched: boolean) => {
+      const touched = touchedFieldsRef.current;
+      if (!respectTouched || !touched.has("name")) {
+        if (draft.name.trim()) setName(draft.name.trim());
       }
-    } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "附件解析失败，请检查文件格式"
-      );
-    } finally {
-      setIsParsingFile(false);
-    }
-  }, []);
+      if (!respectTouched || !touched.has("sceneTag")) {
+        setSceneTag(draft.sceneTag.trim());
+      }
+      if (!respectTouched || !touched.has("deadline")) {
+        setDeadline(draft.deadline.trim());
+      }
+      if (draft.sceneTag.trim() || draft.deadline.trim()) {
+        setShowExtraFields(true);
+      }
+      if (
+        (!respectTouched || !touched.has("versions")) &&
+        draft.versions.length > 0
+      ) {
+        setVersions(draft.versions);
+        setExpandedVersionIds([]);
+      }
+    },
+    []
+  );
+
+  const runSmartPrefill = useCallback(
+    async (
+      sourceText: string,
+      files: ParsedImportedFile[],
+      opts?: { forceOverwrite?: boolean }
+    ) => {
+      const reqId = ++intakeReqIdRef.current;
+      const forceOverwrite = Boolean(opts?.forceOverwrite);
+      const fileMaterials = files.map((f) => ({
+        fileName: f.fileName,
+        fileType: f.fileType,
+        textSummary: f.textSummary,
+      }));
+
+      // Immediate zero-latency local draft induction
+      const localDraft = extractDraftFieldsLocally(sourceText, fileMaterials);
+      applyPrefillDraft(localDraft, !forceOverwrite);
+
+      setIsInducing(true);
+      setPrefilledBannerNote("正在结合输入内容与附件智能归纳表单...");
+
+      try {
+        const controller = new AbortController();
+        const timer = window.setTimeout(() => controller.abort(), 25000);
+        const res = await fetch("/api/ai/parse", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            mode: "prefill",
+            rawText: sourceText,
+            fileMaterials,
+          }),
+          signal: controller.signal,
+        });
+        window.clearTimeout(timer);
+
+        if (intakeReqIdRef.current !== reqId) return;
+        const data = (await res.json()) as {
+          engine?: "deepseek" | "local_fallback";
+          draft?: PrefillDraftResult;
+        };
+        if (data.draft) {
+          applyPrefillDraft(data.draft, !forceOverwrite);
+          setPrefilledBannerNote(
+            data.engine === "deepseek"
+              ? "已结合内容与附件由 AI 自动归纳表单，核对后即可生成草稿。"
+              : "已结合内容与附件自动归纳表单，核对后即可生成草稿。"
+          );
+          if (forceOverwrite) {
+            toast.success(
+              data.engine === "deepseek"
+                ? "AI 已重新归纳表单字段"
+                : "已按本地规则重新归纳表单字段"
+            );
+          }
+        } else {
+          setPrefilledBannerNote(
+            "已结合内容与附件自动归纳表单，核对后即可生成草稿。"
+          );
+        }
+      } catch {
+        if (intakeReqIdRef.current !== reqId) return;
+        setPrefilledBannerNote(
+          "已结合内容与附件自动归纳表单，核对后即可生成草稿。"
+        );
+      } finally {
+        if (intakeReqIdRef.current === reqId) {
+          setIsInducing(false);
+        }
+      }
+    },
+    [applyPrefillDraft]
+  );
 
   const appliedInitRef = useRef(false);
   useEffect(() => {
     if (!open) {
       appliedInitRef.current = false;
+      intakeReqIdRef.current += 1;
+      setIsInducing(false);
       return;
     }
     if (appliedInitRef.current) return;
     appliedInitRef.current = true;
+
+    // Always clear previous modal state before applying new intake payload
+    resetForm();
 
     if (autoFillSample) {
       setName(SAMPLE_CREATE_PROJECT_INPUT.name);
@@ -287,23 +423,19 @@ export function CreateProjectModal({
       setShowExtraFields(true);
       setExpandedVersionIds([]);
       setPrefilledBannerNote(
-        "已预填基本信息与受众版本，核对后即可直接生成草稿。"
+        "已预填测试样例与受众版本，核对后即可直接生成草稿。"
       );
       return;
     }
 
-    if (
-      !initialPrompt?.trim() &&
-      (!initialFiles || initialFiles.length === 0)
-    ) {
-      resetForm();
+    const trimmed = initialPrompt?.trim() ?? "";
+    const hasInitFiles = Boolean(initialFiles && initialFiles.length > 0);
+    if (!trimmed && !hasInitFiles) {
       return;
     }
 
-    if (initialPrompt && initialPrompt.trim()) {
-      const trimmed = initialPrompt.trim();
-
-      // 1. Check if it matches one of the built-in trial raw fragment samples
+    // Exact match with built-in trial raw fragment sample (when no extra files attached)
+    if (!hasInitFiles && trimmed) {
       const matchedSample = TRIAL_RAW_FRAGMENT_SAMPLES.find(
         (s) => s.rawText.trim() === trimmed
       );
@@ -326,62 +458,42 @@ export function CreateProjectModal({
         setPrefilledBannerNote(
           "已预填基本信息与受众版本，核对后即可直接生成草稿。"
         );
-      } else {
-        const isShortTitle = !trimmed.includes("\n") && trimmed.length <= 32;
-        if (isShortTitle) {
-          setName(trimmed);
-        } else {
-          // Smartly extract explicit "项目：xxx" line or first meaningful non-section-header line
-          const explicitProjectLine = trimmed.match(
-            /(?:项目名称|项目)[：:\s]+([^\r\n]{3,36})/
-          );
-          const meaningfulLine = trimmed
-            .split(/\r?\n/)
-            .map((l) => l.trim())
-            .find(
-              (l) =>
-                l.length >= 4 &&
-                !/^[【\[].*[】\]]$/.test(l) &&
-                !/^(原跟进记录|线索背景|手机随记|沟通记录)/.test(l)
-            );
-          const guessedName = (
-            explicitProjectLine?.[1]?.trim() ||
-            meaningfulLine?.replace(/^[•\-*\d.\s]+/, "").slice(0, 26) ||
-            "新建跟进项目"
-          ).trim();
-
-          setName(guessedName);
-          setRawText(trimmed);
-
-          const deadlineMatch = trimmed.match(
-            /((?:本周|下周|明天|后天|周[一二三四五六日天]|\d+月\d+日)[^，。；\r\n]{0,16}前)/
-          );
-          if (deadlineMatch?.[1]) {
-            setDeadline(deadlineMatch[1]);
-            setShowExtraFields(true);
-          }
-
-          const hasPartner = /代理|渠道|抬头开|单独发我|单独报/.test(trimmed);
-          setVersions(
-            hasPartner
-              ? [
-                  createVersionDraft("client"),
-                  createVersionDraft("partner"),
-                  createVersionDraft("internal"),
-                ]
-              : [createVersionDraft("client"), createVersionDraft("internal")]
-          );
-          setPrefilledBannerNote(
-            "已预填基本信息与受众版本，核对后即可直接生成草稿。"
-          );
-        }
+        return;
       }
     }
 
-    if (initialFiles && initialFiles.length > 0) {
-      void processFiles(initialFiles);
+    // Pure project title input with no files -> populate only name
+    if (isPureProjectTitleInput(trimmed, hasInitFiles)) {
+      setName(trimmed);
+      setPrefilledBannerNote(
+        "已带入项目名称，可补充原始素材或直接生成草稿。"
+      );
+      return;
     }
-  }, [open, autoFillSample, initialPrompt, initialFiles, processFiles]);
+
+    // Zero-loss archive: keep full prompt in rawText + parse files -> local prefill + non-blocking AI prefill
+    if (trimmed) {
+      setRawText(trimmed);
+    }
+
+    const runIntake = async () => {
+      const parsedFiles = hasInitFiles
+        ? await processFiles(initialFiles!, { replace: true, silent: true })
+        : [];
+      if (!trimmed && parsedFiles.length === 0) return;
+      await runSmartPrefill(trimmed, parsedFiles, { forceOverwrite: false });
+    };
+
+    void runIntake();
+  }, [
+    open,
+    autoFillSample,
+    initialPrompt,
+    initialFiles,
+    processFiles,
+    resetForm,
+    runSmartPrefill,
+  ]);
 
   const handleSubmit = async () => {
     if (!name.trim()) {
@@ -496,8 +608,11 @@ export function CreateProjectModal({
 
         <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
           {prefilledBannerNote ? (
-            <div className="rounded-xl border border-[#DBEAFE] bg-[#EFF6FF]/80 px-3.5 py-2 text-[12px] text-[#1E40AF]">
-              {prefilledBannerNote}
+            <div className="flex items-center gap-2 rounded-xl border border-[#DBEAFE] bg-[#EFF6FF]/80 px-3.5 py-2 text-[12px] text-[#1E40AF]">
+              {isInducing ? (
+                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#2563EB]" />
+              ) : null}
+              <span>{prefilledBannerNote}</span>
             </div>
           ) : null}
 
@@ -508,7 +623,10 @@ export function CreateProjectModal({
             </label>
             <Input
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                touchedFieldsRef.current.add("name");
+                setName(e.target.value);
+              }}
               placeholder="输入项目名称"
               className="h-10 rounded-xl border-[#CBD5E1] bg-white px-3.5 text-[14px] text-[#0F172A] placeholder:text-[#94A3B8] md:text-[14px]"
             />
@@ -531,7 +649,10 @@ export function CreateProjectModal({
                     </label>
                     <Input
                       value={sceneTag}
-                      onChange={(e) => setSceneTag(e.target.value)}
+                      onChange={(e) => {
+                        touchedFieldsRef.current.add("sceneTag");
+                        setSceneTag(e.target.value);
+                      }}
                       placeholder="如：软件交付 / 设备渠道"
                       className="h-9 rounded-lg border-[#CBD5E1] bg-white px-3 text-[13px] text-[#0F172A] placeholder:text-[#94A3B8] md:text-[13px]"
                     />
@@ -542,7 +663,10 @@ export function CreateProjectModal({
                     </label>
                     <Input
                       value={deadline}
-                      onChange={(e) => setDeadline(e.target.value)}
+                      onChange={(e) => {
+                        touchedFieldsRef.current.add("deadline");
+                        setDeadline(e.target.value);
+                      }}
                       placeholder="如：周五 18:00 前"
                       className="h-9 rounded-lg border-[#CBD5E1] bg-white px-3 text-[13px] text-[#0F172A] placeholder:text-[#94A3B8] md:text-[13px]"
                     />
@@ -873,22 +997,43 @@ export function CreateProjectModal({
                 </div>
               ) : null}
 
-              <div className="flex items-center justify-between gap-2 rounded-b-xl border-t border-[#F1F5F9] bg-[#F8FAFC]/70 px-3.5 py-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-b-xl border-t border-[#F1F5F9] bg-[#F8FAFC]/70 px-3.5 py-2">
                 <span className="text-[11.5px] text-[#64748B]">
                   支持 .xlsx / .csv / .txt / .md
                 </span>
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1 text-[12px] font-medium text-[#334155] transition-colors hover:border-[#93C5FD] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
-                >
-                  {isParsingFile ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#2563EB]" />
-                  ) : (
-                    <UploadCloud className="h-3.5 w-3.5 text-[#64748B]" />
-                  )}
-                  上传附件
-                </button>
+                <div className="flex items-center gap-2">
+                  {rawText.trim().length >= 8 || uploadedFiles.length > 0 ? (
+                    <button
+                      type="button"
+                      disabled={isInducing || isParsingFile}
+                      onClick={() =>
+                        void runSmartPrefill(rawText, uploadedFiles, {
+                          forceOverwrite: true,
+                        })
+                      }
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#DBEAFE] bg-[#EFF6FF] px-2.5 py-1 text-[12px] font-medium text-[#1D4ED8] transition-colors hover:bg-[#DBEAFE] disabled:opacity-60"
+                    >
+                      {isInducing ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Sparkles className="h-3.5 w-3.5" />
+                      )}
+                      {isInducing ? "归纳中..." : "AI 归纳填表"}
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1 text-[12px] font-medium text-[#334155] transition-colors hover:border-[#93C5FD] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
+                  >
+                    {isParsingFile ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[#2563EB]" />
+                    ) : (
+                      <UploadCloud className="h-3.5 w-3.5 text-[#64748B]" />
+                    )}
+                    上传附件
+                  </button>
+                </div>
               </div>
             </div>
           </div>
