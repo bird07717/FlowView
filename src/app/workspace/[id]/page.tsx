@@ -16,6 +16,7 @@ import { FlowViewAssistant } from "@/components/assistant/FlowViewAssistant";
 import { useFlowViewStore } from "@/store/useFlowViewStore";
 import { useHydrated } from "@/lib/use-hydrated";
 import { computeAllFixesPatch, computeIssueFixPatch } from "@/lib/apply-issue-fix";
+import { mergeLocalAuditIssues } from "@/lib/local-audit-fallback";
 import { exportVersionToPdf } from "@/lib/export-pdf";
 import { exportVersionToDocx } from "@/lib/export-docx";
 import { buildWechatText, copyVersionToWechat } from "@/lib/export-wechat";
@@ -132,6 +133,18 @@ export default function WorkspacePage() {
     Record<string, SharedLocalVideo>
   >({});
   const managedVideoUrlsRef = useRef<Map<string, string>>(new Map());
+  const [dirtyByVersion, setDirtyByVersion] = useState<Record<string, boolean>>(
+    {}
+  );
+  const localAuditTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (localAuditTimerRef.current) {
+        window.clearTimeout(localAuditTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const urls = managedVideoUrlsRef.current;
@@ -279,8 +292,36 @@ export default function WorkspacePage() {
 
   if (!activeVersion) return null;
 
-  const handlePatchVersion = (patch: Partial<ProjectVersion>) => {
-    updateVersion(project.id, activeVersion.id, patch);
+  const handlePatchVersion = (
+    patch: Partial<ProjectVersion>,
+    opts?: { skipDirty?: boolean }
+  ) => {
+    const pid = project.id;
+    const vid = activeVersion.id;
+    updateVersion(pid, vid, patch);
+
+    const isIssuesOnly =
+      Object.keys(patch).length === 1 && "issues" in patch;
+    if (opts?.skipDirty || isIssuesOnly) return;
+
+    setDirtyByVersion((prev) =>
+      prev[vid] ? prev : { ...prev, [vid]: true }
+    );
+
+    if (localAuditTimerRef.current) {
+      window.clearTimeout(localAuditTimerRef.current);
+    }
+    localAuditTimerRef.current = window.setTimeout(() => {
+      const latestProj = useFlowViewStore
+        .getState()
+        .projects.find((p) => p.id === pid);
+      const latestVer = latestProj?.versions.find((v) => v.id === vid);
+      if (!latestProj || !latestVer) return;
+      const merged = mergeLocalAuditIssues(latestVer, latestProj.materials);
+      if (merged) {
+        updateVersion(pid, vid, { issues: merged });
+      }
+    }, 450);
   };
 
   const captureRestoreSnapshot = (ver: ProjectVersion) => ({
@@ -607,8 +648,12 @@ export default function WorkspacePage() {
             activeTab={assistantTab}
             focusedIssueId={focusedIssueId}
             recentFixes={undoRecordsByVersion[activeVersion.id] ?? []}
+            isDirty={Boolean(dirtyByVersion[activeVersion.id])}
             onTabChange={setAssistantTab}
             onPatchVersion={handlePatchVersion}
+            onAuditCompleted={(versionId) => {
+              setDirtyByVersion((prev) => ({ ...prev, [versionId]: false }));
+            }}
             onApplyIssueFix={handleApplyIssueFix}
             onApplyAllFixes={handleApplyAllFixes}
             onUndoIssueFix={handleUndoIssueFix}
@@ -626,6 +671,13 @@ export default function WorkspacePage() {
               applyCrossViewAppend(project.id, mat, ripple);
               const impacted = ripple.versionDispatches.filter((d) => d.impacted);
               setRecentlyUpdatedVersionIds(impacted.map((d) => d.versionId));
+              setDirtyByVersion((prev) => {
+                const next = { ...prev };
+                impacted.forEach((d) => {
+                  next[d.versionId] = true;
+                });
+                return next;
+              });
 
               const currentDispatch = impacted.find(
                 (d) => d.versionId === activeVersion.id

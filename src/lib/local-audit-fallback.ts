@@ -93,7 +93,7 @@ export function runLocalAudit(
   ];
 
   const pricePatterns = [
-    /[^\n。；;]*(\d+(\.\d+)?\s*万元?|\d+\s*万\s*\d*|打包价|结算底价|参考价|报价)[^\n。；;]*/,
+    /[^\n。；;]*(\d+(\.\d+)?\s*万元?|\d+\s*万\s*\d*|打包价|结算底价|内部底价|底价|成本价|渠道价|代理价|折扣价|参考价|报价)[^\n。；;]*/,
   ];
 
   const hasS2Manual = materials.some((m) => /汐眼|S2/.test(m.title + m.content));
@@ -264,6 +264,78 @@ export function runLocalAudit(
       : `本地规则引擎检测到 ${highCount} 项高危风险与 ${medCount} 项版式提醒，建议处理后再导出。`;
 
   return { complianceScore, summary, issues };
+}
+
+/**
+ * 编辑后毫秒级无损合并本地确定性规则检查：
+ * - 保留已有已解决记录及 DeepSeek 发现的尚未消除的 L2 语义问题；
+ * - 若用户已手动删掉某问题的原文片段，或宽表已切横向/改为极简模式，自动标记已解决；
+ * - 追加本地规则新捕获的敏感词/底价/承诺/版式问题；
+ * - 若结果与原列表完全一致则返回 null，避免无意义的 store 写入与重渲染。
+ */
+export function mergeLocalAuditIssues(
+  version: ProjectVersion,
+  materials: SourceMaterial[]
+): AuditIssue[] | null {
+  const { issues: localIssues } = runLocalAudit(version, materials);
+  const allText = collectVersionBlocks(version)
+    .map((b) => b.text)
+    .join("\n");
+  const hasWideTable = Boolean(
+    hasWideVideoIndex(version) ||
+      (version.genericTable && version.genericTable.columns.length >= 6)
+  );
+
+  const nextIssues: AuditIssue[] = version.issues.map((iss) => {
+    if (iss.resolved) return iss;
+    if (
+      iss.category === "layout_overflow" ||
+      iss.suggestedFix === "SWITCH_LANDSCAPE"
+    ) {
+      if (!hasWideTable || version.printOrientation === "landscape") {
+        return { ...iss, resolved: true };
+      }
+      return iss;
+    }
+    const needle = iss.matchedText.trim();
+    if (needle && !allText.includes(needle)) {
+      return { ...iss, resolved: true };
+    }
+    return iss;
+  });
+
+  const existingOpenKeys = new Set(
+    nextIssues
+      .filter((i) => !i.resolved)
+      .map((i) =>
+        i.category === "layout_overflow"
+          ? "layout_overflow"
+          : `${i.targetBlockId}:${i.matchedText}`
+      )
+  );
+
+  for (const li of localIssues) {
+    const key =
+      li.category === "layout_overflow"
+        ? "layout_overflow"
+        : `${li.targetBlockId}:${li.matchedText}`;
+    if (existingOpenKeys.has(key)) continue;
+    existingOpenKeys.add(key);
+    nextIssues.push(li);
+  }
+
+  const signature = (list: AuditIssue[]) =>
+    list
+      .map(
+        (i) =>
+          `${i.id}|${i.resolved ? 1 : 0}|${i.category}|${i.targetBlockId ?? ""}|${i.matchedText}`
+      )
+      .join("||");
+
+  if (signature(nextIssues) === signature(version.issues)) {
+    return null;
+  }
+  return nextIssues;
 }
 
 export interface AssistantResponsePayload {

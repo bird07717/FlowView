@@ -27,6 +27,7 @@ import type {
 interface AuditTabProps {
   version: ProjectVersion;
   isAuditing: boolean;
+  isDirty?: boolean;
   complianceScore: number | null;
   lastSummary: string | null;
   focusedIssueId?: string | null;
@@ -45,6 +46,7 @@ interface AuditTabProps {
 export function AuditTab({
   version,
   isAuditing,
+  isDirty = false,
   complianceScore,
   lastSummary,
   focusedIssueId,
@@ -79,7 +81,9 @@ export function AuditTab({
 
   const progressPct =
     unresolvedIssues.length === 0
-      ? 100
+      ? isDirty
+        ? 85
+        : 100
       : complianceScore ?? Math.max(18, 100 - highCount * 24 - medCount * 12);
 
   if (showRules) {
@@ -114,12 +118,19 @@ export function AuditTab({
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0 flex-1">
             {unresolvedIssues.length === 0 ? (
-              <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#059669]">
-                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                <span>发前检查已通过</span>
-              </div>
+              isDirty ? (
+                <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#B45309]">
+                  <span className="h-2 w-2 shrink-0 rounded-full bg-[#D97706]" />
+                  <span>文稿已修改 · 建议重检</span>
+                </div>
+              ) : (
+                <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#059669]">
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                  <span>发前检查已通过</span>
+                </div>
+              )
             ) : (
-              <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#0F172A]">
+              <div className="flex flex-wrap items-center gap-1.5 text-[12px] font-semibold text-[#0F172A]">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-[#DC2626]" />
                 <span>
                   发前检查：
@@ -128,6 +139,11 @@ export function AuditTab({
                   </strong>{" "}
                   处待修改
                 </span>
+                {isDirty ? (
+                  <span className="rounded bg-[#FEF3C7] px-1.5 py-0.5 text-[9.5px] font-semibold text-[#B45309]">
+                    已实时标出新改动
+                  </span>
+                ) : null}
               </div>
             )}
 
@@ -136,7 +152,9 @@ export function AuditTab({
                 className={cn(
                   "h-full rounded-full transition-all duration-500",
                   unresolvedIssues.length === 0
-                    ? "bg-[#059669]"
+                    ? isDirty
+                      ? "bg-[#D97706]"
+                      : "bg-[#059669]"
                     : progressPct >= 65
                       ? "bg-[#D97706]"
                       : "bg-[#DC2626]"
@@ -197,15 +215,41 @@ export function AuditTab({
       {/* Single Primary Home for Issue Diff Cards */}
       <div className="space-y-2.5">
         {unresolvedIssues.length === 0 ? (
-          <div className="flex items-start gap-2 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5]/70 p-3 text-[12px] text-[#047857]">
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-            <div>
-              <div className="font-semibold">当前版本可以放心发出</div>
-              <p className="mt-0.5 text-[11px] leading-relaxed opacity-90">
-                如修改了正文内容，可随时点击上方「重检」再次核查敏感词与隐性泄密表述。
-              </p>
+          isDirty ? (
+            <div className="flex items-start gap-2 rounded-xl border border-[#FDE68A] bg-[#FFFBEB]/80 p-3 text-[12px] text-[#92400E]">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#D97706]" />
+              <div className="min-w-0 flex-1">
+                <div className="font-semibold">文稿已变动，建议点击重检确认</div>
+                <p className="mt-0.5 text-[11px] leading-relaxed text-[#B45309]">
+                  本地词库暂未检出明显敏感词，但新增或改写表述建议由 DeepSeek 复核隐性泄密与越界承诺风险。
+                </p>
+                <Button
+                  type="button"
+                  size="xs"
+                  disabled={isAuditing}
+                  onClick={onRunAudit}
+                  className="mt-2 h-6 gap-1 bg-[#D97706] px-2.5 text-[10.5px] font-semibold text-white hover:bg-[#B45309]"
+                >
+                  {isAuditing ? (
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                  ) : (
+                    <RefreshCw className="h-3 w-3" />
+                  )}
+                  立即重检
+                </Button>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="flex items-start gap-2 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5]/70 p-3 text-[12px] text-[#047857]">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+              <div>
+                <div className="font-semibold">当前版本可以放心发出</div>
+                <p className="mt-0.5 text-[11px] leading-relaxed opacity-90">
+                  如修改了正文内容，可随时点击上方「重检」再次核查敏感词与隐性泄密表述。
+                </p>
+              </div>
+            </div>
+          )
         ) : (
           unresolvedIssues.map((iss) => {
             const isHigh = iss.severity === "high";

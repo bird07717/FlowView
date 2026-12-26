@@ -32,8 +32,13 @@ interface FlowViewAssistantProps {
   activeTab: string;
   focusedIssueId?: string | null;
   recentFixes?: AppliedFixRecord[];
+  isDirty?: boolean;
   onTabChange: (tab: string) => void;
-  onPatchVersion: (patch: Partial<ProjectVersion>) => void;
+  onPatchVersion: (
+    patch: Partial<ProjectVersion>,
+    opts?: { skipDirty?: boolean }
+  ) => void;
+  onAuditCompleted?: (versionId: string) => void;
   onApplyIssueFix: (issue: AuditIssue) => void;
   onApplyAllFixes: () => void;
   onUndoIssueFix?: (issueId: string) => void;
@@ -59,14 +64,63 @@ function nowTime(): string {
   ).padStart(2, "0")}`;
 }
 
+function buildQuickChatChips(
+  project: Project,
+  version: ProjectVersion
+): Array<{ label: string; prompt: string }> {
+  const openGaps = project.gaps.filter((g) => !g.resolved).length;
+
+  const chip1 =
+    version.role === "client"
+      ? {
+          label: "✦ 一键脱敏防越界",
+          prompt: "一键将当前对外版本做脱敏润色，去掉敏感身份与底价信息",
+        }
+      : version.role === "partner"
+        ? {
+            label: "✦ 核对抬头与挂起项",
+            prompt: "帮我检查合作方版本抬头是否锁定，并梳理目前待确认挂起项",
+          }
+        : {
+            label: "✦ 提炼内部推进要点",
+            prompt: "帮我基于原始记录提炼当前项目内部推进动作与核价风险要点",
+          };
+
+  const chip2 =
+    openGaps > 0
+      ? {
+          label: "梳理待确认事项",
+          prompt: "结合原始记录，列出目前还没核实、需要找客户或同事确认的问题清单",
+        }
+      : {
+          label: "总结客户核心顾虑",
+          prompt: "基于原始记录，总结客户最核心的顾虑与不可触碰的禁忌要求",
+        };
+
+  const chip3 =
+    version.role !== "internal"
+      ? {
+          label: "查有无越界承诺",
+          prompt: "请对照项目原始记录，检查当前版本有没有写死未核实的技术、价格或排期承诺",
+        }
+      : {
+          label: "挖隐藏延伸商机",
+          prompt: "请结合原始记录分析，这个项目里有没有还没单独拆出的隐藏增购或延伸商机？",
+        };
+
+  return [chip1, chip2, chip3];
+}
+
 export function FlowViewAssistant({
   project,
   version,
   activeTab,
   focusedIssueId,
   recentFixes = [],
+  isDirty = false,
   onTabChange,
   onPatchVersion,
+  onAuditCompleted,
   onApplyIssueFix,
   onApplyAllFixes,
   onUndoIssueFix,
@@ -173,7 +227,8 @@ export function FlowViewAssistant({
       }
       if (data.summary) setLastSummary(data.summary);
       if (Array.isArray(data.issues)) {
-        onPatchVersion({ issues: data.issues });
+        onPatchVersion({ issues: data.issues }, { skipDirty: true });
+        onAuditCompleted?.(targetVersion.id);
         toast.success(
           `${data.engine === "deepseek" ? "DeepSeek Flash" : "本地规则"}检查完成：发现 ${data.issues.length} 处待修改`
         );
@@ -308,6 +363,7 @@ export function FlowViewAssistant({
           <AuditTab
             version={version}
             isAuditing={isAuditing}
+            isDirty={isDirty}
             complianceScore={complianceScore}
             lastSummary={lastSummary}
             focusedIssueId={focusedIssueId}
@@ -344,24 +400,16 @@ export function FlowViewAssistant({
           {/* Chat Input Bar lives exclusively inside AI 对话 Tab */}
           <div className="shrink-0 border-t border-white/75 bg-white/45 p-3 backdrop-blur-md">
             <div className="mb-2 flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                onClick={() =>
-                  void handleSendChat("一键将当前页面做合规脱敏润色并去掉敏感报价")
-                }
-                className="rounded-full border border-white/90 bg-white/80 px-2.5 py-0.5 text-[10px] font-medium text-[#475569] shadow-2xs transition-colors hover:border-[#BFDBFE] hover:bg-white hover:text-[#2563EB]"
-              >
-                ✦ 一键脱敏润色
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  void handleSendChat("去年拍的照片具体有什么问题？")
-                }
-                className="rounded-full border border-white/90 bg-white/80 px-2.5 py-0.5 text-[10px] font-medium text-[#475569] shadow-2xs transition-colors hover:border-[#BFDBFE] hover:bg-white hover:text-[#2563EB]"
-              >
-                查去年照片问题
-              </button>
+              {buildQuickChatChips(project, version).map((chip) => (
+                <button
+                  key={chip.label}
+                  type="button"
+                  onClick={() => void handleSendChat(chip.prompt)}
+                  className="rounded-full border border-white/90 bg-white/80 px-2.5 py-0.5 text-[10px] font-medium text-[#475569] shadow-2xs transition-colors hover:border-[#BFDBFE] hover:bg-white hover:text-[#2563EB]"
+                >
+                  {chip.label}
+                </button>
+              ))}
             </div>
 
             <div className="flex items-end gap-2 rounded-xl border border-[#CBD5E1]/90 bg-white/95 p-1.5 shadow-2xs focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-[#2563EB]/15">

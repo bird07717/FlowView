@@ -47,6 +47,120 @@ const ASSISTANT_SYSTEM_PROMPT = `你是 FlowView 交付工作台的 AI 副驾助
   ]
 }`;
 
+function sanitizeAssistantPatch(
+  rawPatch: unknown,
+  existing: ProjectVersion
+): Partial<ProjectVersion> | undefined {
+  if (!rawPatch || typeof rawPatch !== "object") return undefined;
+  const p = rawPatch as Record<string, unknown>;
+  const clean: Partial<ProjectVersion> = {};
+
+  const strFields = [
+    "docHeaderBrand",
+    "docTitle",
+    "docSubtitle",
+    "introText",
+    "footerNote",
+    "wechatReplyDraft",
+  ] as const;
+
+  for (const field of strFields) {
+    if (typeof p[field] === "string") {
+      clean[field] = p[field] as string;
+    }
+  }
+
+  if (p.printOrientation === "portrait" || p.printOrientation === "landscape") {
+    clean.printOrientation = p.printOrientation;
+  }
+
+  if (Array.isArray(p.sections)) {
+    const validSections = p.sections
+      .filter((s): s is Record<string, unknown> => Boolean(s && typeof s === "object"))
+      .map((s, idx) => {
+        const heading = typeof s.heading === "string" ? s.heading : "";
+        const body = typeof s.body === "string" ? s.body : "";
+        const rawId = typeof s.id === "string" ? s.id.trim() : "";
+        const fallbackId =
+          existing.sections[idx]?.id ||
+          `sec-ai-${Date.now().toString(36)}-${idx}`;
+        return {
+          id: rawId || fallbackId,
+          heading: heading || existing.sections[idx]?.heading || `补充说明 ${idx + 1}`,
+          body,
+        };
+      })
+      .filter((s) => s.heading.trim().length > 0 || s.body.trim().length > 0);
+
+    if (validSections.length > 0) {
+      clean.sections = validSections;
+    }
+  }
+
+  if (Array.isArray(p.quoteItems)) {
+    const validItems = p.quoteItems
+      .filter((q): q is Record<string, unknown> => Boolean(q && typeof q === "object"))
+      .map((q, idx) => {
+        const rawQty = Number(q.qty);
+        const qty =
+          Number.isFinite(rawQty) && rawQty > 0 ? Math.floor(rawQty) : 1;
+        const unitPrice =
+          q.unitPrice === null
+            ? null
+            : typeof q.unitPrice === "number" &&
+                Number.isFinite(q.unitPrice) &&
+                q.unitPrice >= 0
+              ? q.unitPrice
+              : 0;
+        const rawId = typeof q.id === "string" ? q.id.trim() : "";
+        return {
+          id:
+            rawId ||
+            existing.quoteItems?.[idx]?.id ||
+            `q-ai-${Date.now().toString(36)}-${idx}`,
+          name: typeof q.name === "string" && q.name.trim() ? q.name.trim() : "未命名项",
+          spec: typeof q.spec === "string" ? q.spec : "",
+          qty,
+          unitPrice,
+          pendingNote:
+            typeof q.pendingNote === "string" && q.pendingNote.trim()
+              ? q.pendingNote.trim()
+              : undefined,
+        };
+      });
+
+    if (validItems.length > 0) {
+      clean.quoteItems = validItems;
+    }
+  }
+
+  if (p.genericTable && typeof p.genericTable === "object") {
+    const t = p.genericTable as Record<string, unknown>;
+    const columns = Array.isArray(t.columns)
+      ? t.columns.map((c) => String(c ?? "").trim()).filter(Boolean)
+      : [];
+    if (columns.length > 0 && Array.isArray(t.rows)) {
+      const rows = t.rows
+        .filter((r): r is unknown[] => Array.isArray(r))
+        .map((r) => columns.map((_, idx) => String(r[idx] ?? "")));
+      clean.genericTable = {
+        id:
+          (typeof t.id === "string" && t.id.trim()) ||
+          existing.genericTable?.id ||
+          `tbl-ai-${Date.now().toString(36)}`,
+        title:
+          (typeof t.title === "string" && t.title.trim()) ||
+          existing.genericTable?.title ||
+          "明细表格",
+        columns,
+        rows,
+      };
+    }
+  }
+
+  return Object.keys(clean).length > 0 ? clean : undefined;
+}
+
 export async function POST(req: Request) {
   let body: { message?: string; project?: Project; version?: ProjectVersion };
   try {
@@ -145,9 +259,11 @@ export async function POST(req: Request) {
         sourceRef: r.sourceRef || "助手对话指令新增",
       }));
 
-    const citations = (Array.isArray(raw.citations) ? raw.citations : [])
+  const citations = (Array.isArray(raw.citations) ? raw.citations : [])
       .filter((c) => c.title && c.quote)
       .map((c) => ({ title: c.title!, quote: c.quote! }));
+
+    const cleanPatch = sanitizeAssistantPatch(raw.patchedVersion, version);
 
     return NextResponse.json({
       engine: "deepseek",
@@ -156,7 +272,7 @@ export async function POST(req: Request) {
       intent: raw.intent === "edit" ? "edit" : "query",
       reply: raw.reply || "已完成处理。",
       appliedSummary: raw.appliedSummary,
-      patchedVersion: raw.patchedVersion,
+      patchedVersion: cleanPatch,
       addedRules,
       citations,
     });

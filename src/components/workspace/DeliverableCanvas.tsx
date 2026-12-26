@@ -64,7 +64,10 @@ interface DeliverableCanvasProps {
   localVideo?: SharedLocalVideo | null;
   onMountLocalVideo?: (file: File) => void;
   onClearLocalVideo?: () => void;
-  onPatchVersion: (patch: Partial<ProjectVersion>) => void;
+  onPatchVersion: (
+    patch: Partial<ProjectVersion>,
+    opts?: { skipDirty?: boolean }
+  ) => void;
   onSelectIssue?: (issue: AuditIssue) => void;
   onUpdateOpportunity: (
     oppId: string,
@@ -142,17 +145,20 @@ export function DeliverableCanvas({
   };
 
   const switchToLandscape = () => {
-    onPatchVersion({
-      printOrientation: "landscape",
-      issues: version.issues.map((iss) =>
-        iss.category === "layout_overflow" ? { ...iss, resolved: true } : iss
-      ),
-    });
+    onPatchVersion(
+      {
+        printOrientation: "landscape",
+        issues: version.issues.map((iss) =>
+          iss.category === "layout_overflow" ? { ...iss, resolved: true } : iss
+        ),
+      },
+      { skipDirty: true }
+    );
     toast.success("已切换 A4 横向防截断自适应排版");
   };
 
   const switchToPortrait = () => {
-    onPatchVersion({ printOrientation: "portrait" });
+    onPatchVersion({ printOrientation: "portrait" }, { skipDirty: true });
     toast.info("已切换 A4 纵向排版");
   };
 
@@ -438,15 +444,18 @@ export function DeliverableCanvas({
                           <button
                             type="button"
                             onClick={() => {
-                              onPatchVersion({
-                                videoIndexMode: "compact",
-                                issues: version.issues.map((i) =>
-                                  i.category === "layout_overflow" &&
-                                  i.targetBlockId === "inspectionRows"
-                                    ? { ...i, resolved: true }
-                                    : i
-                                ),
-                              });
+                              onPatchVersion(
+                                {
+                                  videoIndexMode: "compact",
+                                  issues: version.issues.map((i) =>
+                                    i.category === "layout_overflow" &&
+                                    i.targetBlockId === "inspectionRows"
+                                      ? { ...i, resolved: true }
+                                      : i
+                                  ),
+                                },
+                                { skipDirty: true }
+                              );
                               toast.info("已切换为极简打点模式（2 列）");
                             }}
                             className={cn(
@@ -479,18 +488,21 @@ export function DeliverableCanvas({
                           type="button"
                           onClick={() => {
                             onClearLocalVideo?.();
-                            onPatchVersion({
-                              inspectionRows: undefined,
-                              videoIndexTitle: undefined,
-                              videoIndexColumns: undefined,
-                              videoIndexMode: undefined,
-                              issues: version.issues.map((i) =>
-                                i.category === "layout_overflow" &&
-                                i.targetBlockId === "inspectionRows"
-                                  ? { ...i, resolved: true }
-                                  : i
-                              ),
-                            });
+                            onPatchVersion(
+                              {
+                                inspectionRows: undefined,
+                                videoIndexTitle: undefined,
+                                videoIndexColumns: undefined,
+                                videoIndexMode: undefined,
+                                issues: version.issues.map((i) =>
+                                  i.category === "layout_overflow" &&
+                                  i.targetBlockId === "inspectionRows"
+                                    ? { ...i, resolved: true }
+                                    : i
+                                ),
+                              },
+                              { skipDirty: true }
+                            );
                             toast.info("已移除视频画面打点模块");
                           }}
                           className="inline-flex items-center gap-1 rounded-md border border-transparent px-2 py-1 text-[11px] font-medium text-[#94A3B8] transition-colors hover:border-[#FECACA] hover:bg-[#FEF2F2] hover:text-[#DC2626]"
