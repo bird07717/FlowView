@@ -1,3 +1,4 @@
+import { extractSearchTokens } from "@/lib/search-tokens";
 import { hasWideVideoIndex } from "@/lib/video-index-defaults";
 import type {
   AppendRippleResult,
@@ -455,18 +456,32 @@ export function runLocalAssistant(
     };
   }
 
-  // Query intent: keyword search over project materials
-  const tokens = text
-    .replace(/[？?！!，。、：:\s]+/g, " ")
-    .split(" ")
-    .filter((t) => t.length >= 2);
+  // Query intent: Chinese-aware keyword search over project deadline, gaps & materials
+  const tokens = extractSearchTokens(text);
+  const matchesLine = (str: string) =>
+    tokens.some((tok) => str.toLowerCase().includes(tok.toLowerCase()));
   const citations: { title: string; quote: string }[] = [];
 
+  if (project.deadline && matchesLine(project.deadline)) {
+    citations.push({ title: "项目截止时间", quote: project.deadline });
+  }
+
+  for (const g of project.gaps) {
+    if (matchesLine(`${g.text} ${g.sourceRef}`)) {
+      citations.push({
+        title: g.resolved ? "已核销待办" : "待确认事项",
+        quote: g.sourceRef || g.text,
+      });
+      if (citations.length >= 4) break;
+    }
+  }
+
   for (const mat of project.materials) {
+    if (citations.length >= 4) break;
     const lines = mat.content.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
     for (const line of lines) {
       const hit =
-        tokens.some((tok) => line.includes(tok)) ||
+        matchesLine(line) ||
         (text.includes("差旅") && line.includes("差旅")) ||
         (text.includes("配件") && line.includes("配件")) ||
         (text.includes("去年") && line.includes("去年")) ||
@@ -478,7 +493,6 @@ export function runLocalAssistant(
         if (citations.length >= 4) break;
       }
     }
-    if (citations.length >= 4) break;
   }
 
   if (citations.length === 0) {

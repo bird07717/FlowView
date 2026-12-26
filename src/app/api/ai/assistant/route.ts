@@ -29,9 +29,9 @@ const ASSISTANT_SYSTEM_PROMPT = `你是 FlowView 交付工作台的 AI 副驾助
    - 在 patchedVersion 中**仅返回需要修改的字段**（可选字段：docHeaderBrand, docTitle, docSubtitle, introText, footerNote, printOrientation, sections, quoteItems, wechatReplyDraft）。
    - 若用户提出新的禁提词或约束，同时在 addedRules 返回新增规则对象。
    - appliedSummary 用一句话概括改动点。
-2. intent = "query"：用户向项目原始物料提问（如“去年照片有什么问题”“6.8万包差旅吗”“配件几点提的”）。
-   - 严格基于传入的 materials 事实作答，**严禁编造物料中不存在的数据**；若未提及，明确回答“现有物料中尚未确认，属于待补缺口”。
-   - citations 返回引用的物料标题与精确原话摘录。
+2. intent = "query"：用户向项目原始资料、截止时间（deadline）或待确认事项（openGaps）提问（如“周一要交什么”“去年照片有什么问题”“6.8万包差旅吗”“配件几点提的”）。
+   - 严格基于传入的 projectMeta（含 deadline 与 openGaps）、materials 与 activeVersion 事实作答，**严禁编造资料中不存在的数据**；若未提及，才回答“现有物料中尚未确认，属于待补缺口”。
+   - citations 返回引用的资料/待办标题与精确原话摘录。
 
 必须返回如下 JSON 结构：
 {
@@ -206,9 +206,27 @@ export async function POST(req: Request) {
     });
   }
 
+  const isLikelyEdit =
+    /(改成|修改|润色|脱敏|去掉|删掉|清除|剥离|加上|加进|加入|补入|新增规则|切换横向|横向排版|别提|禁提)/.test(
+      message
+    );
+
+  const dynamicFocusHint = isLikelyEdit
+    ? "本次用户输入偏向【改稿与规则更新】：请优先精确输出 patchedVersion（仅改必要字段）与 addedRules，遵守受众权限边界。"
+    : "本次用户输入偏向【资料溯源、排期截止或待办提问】：请优先检索 projectMeta（deadline/openGaps）与 materials 原文作答，务必给出准确出处引用。";
+
   const userPrompt = JSON.stringify(
     {
+      focusHint: dynamicFocusHint,
       userMessage: message,
+      projectMeta: {
+        code: project.code,
+        name: project.name,
+        deadline: project.deadline,
+        openGaps: project.gaps
+          .filter((g) => !g.resolved)
+          .map((g) => ({ text: g.text, sourceRef: g.sourceRef })),
+      },
       activeVersion: {
         name: version.name,
         role: version.role,

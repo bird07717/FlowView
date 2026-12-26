@@ -261,6 +261,7 @@ export function WorkspaceBanner({
       });
       const data = (await res.json()) as {
         engine?: "deepseek" | "local_fallback";
+        routeLabel?: string;
         answer?: string;
         citations?: HubQueryResult["citations"];
         suggestedActions?: HubQueryResult["suggestedActions"];
@@ -272,6 +273,7 @@ export function WorkspaceBanner({
       }
       setHubEngine(data.engine ?? "local_fallback");
       setHubResult({
+        routeLabel: data.routeLabel,
         answer: data.answer || "已完成检索，未发现异常说明。",
         citations: Array.isArray(data.citations) ? data.citations : [],
         suggestedActions: Array.isArray(data.suggestedActions)

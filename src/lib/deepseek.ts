@@ -77,11 +77,12 @@ export async function callDeepSeekJson<T>({
     ],
   });
 
-  const content = completion.choices[0]?.message?.content ?? "";
+  const choice = completion.choices[0];
+  const content = choice?.message?.content ?? "";
   const parsed = safeParseJson<T>(content);
   if (!parsed) {
     throw new Error(
-      `INVALID_JSON_RESPONSE: ${content.slice(0, 120) || "<empty>"}`
+      `INVALID_JSON_RESPONSE (finish=${choice?.finish_reason ?? "unknown"}, tokens=${completion.usage?.completion_tokens ?? "?"}): ${content.slice(0, 120) || "<empty>"}`
     );
   }
   return parsed;

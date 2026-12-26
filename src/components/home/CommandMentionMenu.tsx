@@ -330,8 +330,13 @@ export function HomeHubAnswerCard({
             <Sparkles className="h-3 w-3" />
           </span>
           <span className="truncate text-[12.5px] font-semibold text-[#0F172A]">
-            {loading ? "正在结合项目上下文检索分析…" : queryLabel}
+            {loading ? "正在匹配专属提示词并检索项目上下文…" : queryLabel}
           </span>
+          {!loading && result?.routeLabel ? (
+            <span className="hidden shrink-0 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 text-[10px] font-medium text-[#475569] sm:inline-flex">
+              {result.routeLabel}
+            </span>
+          ) : null}
           {!loading && engine === "deepseek" ? (
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#EFF6FF] px-2 py-0.5 text-[10px] font-semibold text-[#1D4ED8]">
               <Zap className="h-2.5 w-2.5" />

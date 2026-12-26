@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
 import {
+  buildBlockRewritePromptConfig,
+  buildHubQueryPromptConfig,
+  buildMessageCraftPromptConfig,
+} from "@/lib/ai-prompt-router";
+import {
   callDeepSeekJson,
   DEEPSEEK_MODEL,
   hasServerDeepSeekKey,
@@ -29,44 +34,6 @@ import type {
 
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
-
-const HUB_QUERY_SYSTEM_PROMPT = `你是 FlowView 销售项目工作台的「全局项目助手」，负责结合多个项目的原始资料、版本文稿、时间线死线、待办缺口与首页随手记便签回答用户提问。
-要求：
-1. 严格基于传入的客观事实作答，**严禁编造原文中不存在的数字、价格、排期或客户承诺**；如果某信息缺失，明确提示“现有资料未明确提及，属于待确认事项”。
-2. 回答简洁、有条理，方便一线销售 5 秒看懂结论，避免空话套话。
-3. 必须返回合法 JSON 对象：
-{
-  "answer": "清晰简洁的中文回答内容（可用换行和项目符号）",
-  "citations": [
-    { "projectId": "关联项目id或空", "projectName": "关联项目名", "title": "来源标题如聊天记录/便签/待办", "quote": "简短原话摘录" }
-  ],
-  "suggestedActions": [
-    { "label": "建议按钮文字（6~12字）", "type": "open_workspace 或 open_append 或 open_chat", "projectId": "真实存在的项目id" }
-  ]
-}`;
-
-const BLOCK_REWRITE_SYSTEM_PROMPT = `你是 FlowView 文档画布的就地微改助手，负责在不改变核心事实与不虚构信息的前提下，按用户指令或快捷模式精准改写指定段落。
-预设模式说明：
-- soften：去除写死的绝对承诺（如100%、绝对支持、保证上线/清完），保留合理余地（如“待技术团队核实后确认”“按双方最终书面范围推进”）。
-- concise：精简冗长客套，保留核心数据、结论与行动项，提炼为清晰要点。
-- desensitize：彻底剥离暴露内部身份、原厂品牌或内部价格底价的表述（对照 enabledRules 规则与受众角色），改写为合规中性口径。
-- custom：严格按 instruction 的要求改写，并遵守版本 enabledRules 边界。
-
-必须返回合法 JSON 对象：
-{
-  "rewrittenText": "改写后的完整段落正文（保持纯文本与必要换行，勿加多余解释前后缀）",
-  "summary": "10~20字中文修改说明"
-}`;
-
-const MESSAGE_CRAFT_SYSTEM_PROMPT = `你是擅长高情商、克制且不越界承诺的 B2B 销售沟通顾问。请结合真实文稿内容（标题、正文重点章节、报价总额与挂起项或待确认缺口），为销售撰写一条可直接在微信发送的话术。
-语气规范：
-- concise（干练简短）：1~3 句直奔核心，不堆砌虚词套话；
-- polite（礼貌周全）：温暖客气但不卑不亢，留足确认与沟通余地。
-硬性约束：严禁编造正文中未出现的数字或承诺；如果存在未定挂起项，须自然点明“暂留空待确认”。
-必须返回合法 JSON 对象：
-{
-  "message": "可直接复制发送的微信话术全文"
-}`;
 
 const ADAPT_VERSION_SYSTEM_PROMPT = `你是 FlowView 的受众视角派生改写引擎。用户基于已有项目版本，新增了一个面向新收件人角色（client 客户对外 / partner 渠道合作方 / internal 内部推进）的交付版本。
 请严格依据新版本的 targetRole 与 targetNotes 规则边界，对照原始物料重构文档字段：
@@ -200,58 +167,21 @@ export async function POST(req: Request) {
       const stickyNotes = Array.isArray(body.stickyNotes)
         ? (body.stickyNotes as StickyNote[])
         : [];
-      const targetList =
-        selectedIds.length > 0
-          ? projects.filter((p) => selectedIds.includes(p.id))
-          : projects;
       const validIds = new Set(projects.map((p) => p.id));
 
+      const promptConfig = buildHubQueryPromptConfig({
+        query: String(body.query ?? ""),
+        command: (body.command as HubCommand) ?? "auto",
+        projects,
+        selectedProjectIds: selectedIds,
+        stickyNotes,
+      });
+
       const raw = await callDeepSeekJson<Partial<HubQueryResult>>({
-        systemPrompt: HUB_QUERY_SYSTEM_PROMPT,
-        userPrompt: JSON.stringify(
-          {
-            command: body.command ?? "auto",
-            query: clampInputText(String(body.query ?? ""), 1500),
-            selectedProjectIds: selectedIds,
-            projects: targetList.slice(0, 6).map((p) => ({
-              id: p.id,
-              code: p.code,
-              name: p.name,
-              sceneTag: p.sceneTag,
-              status: p.status ?? "active",
-              deadline: p.deadline,
-              openGaps: p.gaps.filter((g) => !g.resolved).map((g) => g.text),
-              versions: p.versions.map((v) => ({
-                name: v.name,
-                role: v.role,
-                docTitle: v.docTitle,
-                openIssueCount: v.issues.filter((i) => !i.resolved).length,
-                highIssueTitles: v.issues
-                  .filter((i) => !i.resolved && i.severity === "high")
-                  .map((i) => i.title),
-                quoteItems: v.quoteItems?.slice(0, 6),
-                sectionsSummary: v.sections
-                  .slice(0, 3)
-                  .map((s) => `${s.heading}：${clampInputText(s.body, 220)}`),
-              })),
-              materials: p.materials.slice(0, 5).map((m) => ({
-                title: m.title,
-                content: clampInputText(m.content, 550),
-              })),
-            })),
-            stickyNotes: stickyNotes
-              .filter((n) => !n.done && n.content.trim())
-              .slice(0, 8)
-              .map((n) => ({
-                content: clampInputText(n.content, 300),
-                updatedAt: n.updatedAt,
-              })),
-          },
-          null,
-          2
-        ),
-        maxTokens: 3072,
-        temperature: 0.2,
+        systemPrompt: promptConfig.systemPrompt,
+        userPrompt: promptConfig.userPrompt,
+        maxTokens: promptConfig.maxTokens,
+        temperature: promptConfig.temperature,
       });
 
       const localBackup = computeLocalFallback() as HubQueryResult;
@@ -284,6 +214,7 @@ export async function POST(req: Request) {
       return NextResponse.json({
         engine: "deepseek",
         model: DEEPSEEK_MODEL,
+        routeLabel: promptConfig.routeLabel,
         rateLimit,
         answer:
           typeof raw.answer === "string" && raw.answer.trim()
@@ -299,40 +230,32 @@ export async function POST(req: Request) {
     }
 
     if (task === "block_rewrite") {
+      const promptConfig = buildBlockRewritePromptConfig({
+        blockId: String(body.blockId ?? ""),
+        blockLabel: String(body.blockLabel ?? ""),
+        text: String(body.text ?? ""),
+        preset: (body.preset as BlockRewritePreset) ?? "soften",
+        instruction: String(body.instruction ?? ""),
+        versionName: String(body.versionName ?? ""),
+        versionRole: (body.versionRole as AudienceRole) ?? "client",
+        enabledRules: Array.isArray(body.enabledRules)
+          ? (body.enabledRules as GuardrailRule[])
+          : [],
+        materialsSummary: String(body.materialsSummary ?? ""),
+      });
+
       const raw = await callDeepSeekJson<Partial<BlockRewriteResult>>({
-        systemPrompt: BLOCK_REWRITE_SYSTEM_PROMPT,
-        userPrompt: JSON.stringify(
-          {
-            blockId: body.blockId,
-            blockLabel: body.blockLabel,
-            preset: body.preset,
-            instruction: clampInputText(String(body.instruction ?? ""), 600),
-            text: clampInputText(String(body.text ?? ""), 4000),
-            versionName: body.versionName,
-            versionRole: body.versionRole,
-            enabledRules: Array.isArray(body.enabledRules)
-              ? (body.enabledRules as GuardrailRule[]).map((r) => ({
-                  label: r.label,
-                  description: r.description,
-                  keywords: r.keywords,
-                }))
-              : [],
-            materialsSummary: clampInputText(
-              String(body.materialsSummary ?? ""),
-              1500
-            ),
-          },
-          null,
-          2
-        ),
-        maxTokens: 3072,
-        temperature: 0.25,
+        systemPrompt: promptConfig.systemPrompt,
+        userPrompt: promptConfig.userPrompt,
+        maxTokens: promptConfig.maxTokens,
+        temperature: promptConfig.temperature,
       });
 
       const localBackup = computeLocalFallback() as BlockRewriteResult;
       return NextResponse.json({
         engine: "deepseek",
         model: DEEPSEEK_MODEL,
+        routeLabel: promptConfig.routeLabel,
         rateLimit,
         rewrittenText:
           typeof raw.rewrittenText === "string" && raw.rewrittenText.trim()
@@ -350,48 +273,26 @@ export async function POST(req: Request) {
       const version = body.version as ProjectVersion | undefined;
       const gap = body.gap as ProjectGap | undefined;
 
+      const promptConfig = buildMessageCraftPromptConfig({
+        kind: body.kind === "followup" ? "followup" : "companion",
+        tone: body.tone === "polite" ? "polite" : "concise",
+        project,
+        version,
+        gap,
+      });
+
       const raw = await callDeepSeekJson<Partial<MessageCraftResult>>({
-        systemPrompt: MESSAGE_CRAFT_SYSTEM_PROMPT,
-        userPrompt: JSON.stringify(
-          {
-            kind: body.kind === "followup" ? "followup" : "companion",
-            tone: body.tone === "polite" ? "polite" : "concise",
-            projectName: project.name,
-            projectCode: project.code,
-            deadline: project.deadline,
-            version: version
-              ? {
-                  name: version.name,
-                  role: version.role,
-                  docTitle: version.docTitle,
-                  introText: clampInputText(version.introText, 400),
-                  sectionHeadings: version.sections.map((s) => s.heading),
-                  sectionsPreview: version.sections
-                    .slice(0, 3)
-                    .map((s) => clampInputText(s.body, 220)),
-                  quoteHeader: version.quoteHeader,
-                  quoteItems: version.quoteItems,
-                  footerNote: clampInputText(version.footerNote, 200),
-                }
-              : undefined,
-            gap: gap
-              ? { text: gap.text, sourceRef: gap.sourceRef }
-              : undefined,
-            materialsSnippet: project.materials
-              .slice(0, 3)
-              .map((m) => ({ title: m.title, content: clampInputText(m.content, 300) })),
-          },
-          null,
-          2
-        ),
-        maxTokens: 3072,
-        temperature: 0.3,
+        systemPrompt: promptConfig.systemPrompt,
+        userPrompt: promptConfig.userPrompt,
+        maxTokens: promptConfig.maxTokens,
+        temperature: promptConfig.temperature,
       });
 
       const localBackup = computeLocalFallback() as MessageCraftResult;
       return NextResponse.json({
         engine: "deepseek",
         model: DEEPSEEK_MODEL,
+        routeLabel: promptConfig.routeLabel,
         rateLimit,
         message:
           typeof raw.message === "string" && raw.message.trim()

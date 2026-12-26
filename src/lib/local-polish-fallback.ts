@@ -7,6 +7,12 @@ import {
   buildGapFollowUpDraft,
   buildOutboundCompanionNote,
 } from "@/lib/sales-collab-kit";
+import {
+  detectHubRouteKey,
+  extractSearchTokens,
+  extractTimeKeywords,
+  HUB_ROUTE_LABELS,
+} from "@/lib/search-tokens";
 import type {
   AudienceRole,
   GuardrailRule,
@@ -47,6 +53,7 @@ export interface HubSuggestedAction {
 }
 
 export interface HubQueryResult {
+  routeLabel?: string;
   answer: string;
   citations: HubCitation[];
   suggestedActions: HubSuggestedAction[];
@@ -395,32 +402,6 @@ export function runLocalAdaptVersion(params: {
   };
 }
 
-function extractQueryTokens(query: string): string[] {
-  const stopWords = new Set([
-    "请问",
-    "帮我",
-    "查看",
-    "查一下",
-    "一下",
-    "有没有",
-    "是什么",
-    "哪些",
-    "怎么",
-    "这个",
-    "这些",
-    "项目",
-    "对比",
-    "比较",
-    "记录",
-  ]);
-
-  return query
-    .replace(/[？?！!，。、：:；;（）()\[\]'"“”/\\@＠\s]+/g, " ")
-    .split(" ")
-    .map((t) => t.trim())
-    .filter((t) => t.length >= 2 && !stopWords.has(t));
-}
-
 export function runLocalHubQuery(params: {
   query: string;
   command?: HubCommand;
@@ -444,26 +425,146 @@ export function runLocalHubQuery(params: {
       : projects.filter((p) => p.status !== "completed");
   const pool = targetProjects.length > 0 ? targetProjects : projects;
 
-  const detectedCmd: HubCommand =
-    params.command && params.command !== "auto"
-      ? params.command
-      : /时间线|截止|死线|哪几个急|最急|排期|日程/.test(query)
-        ? "timeline"
-        : /备忘|便签|随手记/.test(query)
-          ? "memos"
-          : /风险|待办|越界|没改|红线|问题清单/.test(query)
-            ? "risks"
-            : selectedProjects.length >= 2 || /对比|比较|差异|区别/.test(query)
-              ? "compare"
-              : "ask";
-
+  const routeKey = detectHubRouteKey(
+    query,
+    params.command,
+    selectedProjects.length
+  );
+  const routeLabel = HUB_ROUTE_LABELS[routeKey];
   const citations: HubCitation[] = [];
   const suggestedActions: HubSuggestedAction[] = [];
 
-  if (detectedCmd === "timeline") {
-    const sorted = sortProjectsByUrgency(
-      selectedProjects.length > 0 ? selectedProjects : projects
-    );
+  if (routeKey === "schedule_todo") {
+    const timeKeywords = extractTimeKeywords(query);
+    const scopeProjects = selectedProjects.length > 0 ? selectedProjects : projects;
+    const sorted = sortProjectsByUrgency(scopeProjects);
+
+    // 1. If user asked about a specific day/time (e.g. "周一", "明天", "周五"), extract exact matches first
+    if (timeKeywords.length > 0) {
+      const matchedItems: Array<{
+        project: Project;
+        reasons: string[];
+      }> = [];
+
+      for (const p of sorted) {
+        const reasons: string[] = [];
+        if (p.deadline && timeKeywords.some((tk) => p.deadline!.includes(tk))) {
+          reasons.push(`截止节点：${p.deadline}`);
+          citations.push({
+            projectId: p.id,
+            projectName: p.name,
+            title: "项目截止时间",
+            quote: p.deadline,
+          });
+        }
+
+        for (const g of p.gaps) {
+          if (g.resolved) continue;
+          const combinedGap = `${g.text} ${g.sourceRef}`;
+          if (timeKeywords.some((tk) => combinedGap.includes(tk))) {
+            reasons.push(`待确认事项：${g.text}`);
+            citations.push({
+              projectId: p.id,
+              projectName: p.name,
+              title: "待确认事项",
+              quote: g.sourceRef || g.text,
+            });
+          }
+        }
+
+        for (const m of p.materials) {
+          const hitLine = m.content
+            .split(/\r?\n/)
+            .map((l) => l.trim())
+            .find((l) => l && timeKeywords.some((tk) => l.includes(tk)));
+          if (hitLine) {
+            if (reasons.length < 3) {
+              reasons.push(`记录线索（${m.title}）：${hitLine.slice(0, 90)}`);
+            }
+            citations.push({
+              projectId: p.id,
+              projectName: p.name,
+              title: m.title,
+              quote: hitLine.slice(0, 120),
+            });
+            break;
+          }
+        }
+
+        if (reasons.length > 0) {
+          matchedItems.push({ project: p, reasons });
+        }
+      }
+
+      const matchedNotes = stickyNotes.filter(
+        (n) =>
+          !n.done &&
+          n.content.trim() &&
+          timeKeywords.some((tk) => n.content.includes(tk))
+      );
+      for (const n of matchedNotes) {
+        citations.push({
+          title: "首页随手记便签",
+          quote: n.content.trim().slice(0, 120),
+        });
+      }
+
+      if (matchedItems.length > 0 || matchedNotes.length > 0) {
+        const focusLabel = timeKeywords[0];
+        const blocks: string[] = [];
+
+        matchedItems.forEach(({ project: p, reasons }, idx) => {
+          const { highRisks, totalIssues, openGaps } = getProjectIssueCounts(p);
+          const uniqueReasons = Array.from(new Set(reasons));
+          blocks.push(
+            `${idx + 1}. 【${p.name}（${p.code}）】\n${uniqueReasons
+              .map((r) => `   • ${r}`)
+              .join("\n")}\n   • 发前状态：${
+              highRisks > 0
+                ? `尚有 ${highRisks} 项高危问题（共 ${totalIssues} 处待改）和 ${openGaps} 项待办，发送前建议先进工作台处理`
+                : `高危越界已清零（${openGaps} 项待办跟进中）`
+            }`
+          );
+          if (suggestedActions.length < 3) {
+            suggestedActions.push({
+              label: `处理「${p.name.slice(0, 12)}${p.name.length > 12 ? "…" : ""}」`,
+              type: "open_workspace",
+              projectId: p.id,
+            });
+          }
+        });
+
+        if (matchedNotes.length > 0) {
+          blocks.push(
+            `• 关联随手记便签：${matchedNotes.map((n) => n.content.trim()).join("；")}`
+          );
+        }
+
+        const otherUrgent = sorted
+          .filter(
+            (p) =>
+              p.status !== "completed" &&
+              !matchedItems.some((m) => m.project.id === p.id) &&
+              Boolean(p.deadline)
+          )
+          .slice(0, 2);
+        const otherNote =
+          otherUrgent.length > 0
+            ? `\n\n其它在跟项目节点参考：\n${otherUrgent
+                .map((p) => `• ${p.name}（${p.code}）：${p.deadline}`)
+                .join("\n")}`
+            : "";
+
+        return {
+          routeLabel,
+          answer: `针对「${focusLabel}」共命中 ${matchedItems.length} 个重点推进项目：\n${blocks.join("\n")}${otherNote}`,
+          citations: citations.slice(0, 4),
+          suggestedActions,
+        };
+      }
+    }
+
+    // 2. General timeline / urgency overview
     const lines = sorted.map((p) => {
       const tier = getProjectUrgencyTier(p);
       const { highRisks, openGaps } = getProjectIssueCounts(p);
@@ -485,16 +586,17 @@ export function runLocalHubQuery(params: {
     }
 
     return {
+      routeLabel,
       answer:
         lines.length > 0
-          ? `当前共检索到 ${sorted.length} 个项目时间线与紧急度排序：\n${lines.join("\n")}`
+          ? `当前共梳理 ${sorted.length} 个项目时间线与紧急度排序：\n${lines.join("\n")}`
           : "当前工作台暂无项目记录，可切换下方模式至「整理新项目」快速创建。",
-      citations,
+      citations: citations.slice(0, 4),
       suggestedActions,
     };
   }
 
-  if (detectedCmd === "memos") {
+  if (routeKey === "memos_follow") {
     const undone = stickyNotes.filter((n) => !n.done && n.content.trim());
     const openGapEntries = pool.flatMap((p) =>
       p.gaps
@@ -539,13 +641,14 @@ export function runLocalHubQuery(params: {
     }
 
     return {
+      routeLabel,
       answer: lines.join("\n"),
       citations: citations.slice(0, 4),
       suggestedActions,
     };
   }
 
-  if (detectedCmd === "risks") {
+  if (routeKey === "risk_audit_overview") {
     const summaryLines: string[] = [];
     for (const p of pool) {
       const { highRisks, totalIssues, openGaps } = getProjectIssueCounts(p);
@@ -574,6 +677,7 @@ export function runLocalHubQuery(params: {
     }
 
     return {
+      routeLabel,
       answer:
         summaryLines.length > 0
           ? `为您汇总当前尚未清零的发前风险与待办事项：\n${summaryLines.join("\n")}`
@@ -583,10 +687,9 @@ export function runLocalHubQuery(params: {
     };
   }
 
-  // Multi-project compare or specific ask across selected/active projects
-  const tokens = extractQueryTokens(query);
+  const tokens = extractSearchTokens(query);
 
-  if (detectedCmd === "compare" && pool.length >= 2) {
+  if (routeKey === "cross_compare" && pool.length >= 2) {
     const compareLines = pool.slice(0, 4).map((p) => {
       const { highRisks, openGaps } = getProjectIssueCounts(p);
       const quoteTotals = p.versions
@@ -606,14 +709,15 @@ export function runLocalHubQuery(params: {
       return `• ${p.name}（${p.code}）：截止 ${p.deadline || "未设定"}｜${p.versions.length} 个视角版本｜${quoteInfo}｜风险 ${highRisks} / 待办 ${openGaps}`;
     });
 
-    // Also attach matching citations if query has specific keywords
     if (tokens.length > 0) {
       for (const p of pool) {
         for (const m of p.materials) {
           const hitLine = m.content
             .split(/\r?\n/)
             .map((l) => l.trim())
-            .find((l) => l && tokens.some((tok) => l.includes(tok)));
+            .find((l) =>
+              l && tokens.some((tok) => l.toLowerCase().includes(tok.toLowerCase()))
+            );
           if (hitLine) {
             citations.push({
               projectId: p.id,
@@ -636,6 +740,7 @@ export function runLocalHubQuery(params: {
     });
 
     return {
+      routeLabel,
       answer: `已为您对比 ${Math.min(pool.length, 4)} 个关联项目核心状态与口径：\n${compareLines.join("\n")}${
         citations.length > 0
           ? `\n\n围绕「${tokens.slice(0, 3).join("、")}」共检索到 ${citations.length} 条原话依据（见下方溯源引用）。`
@@ -646,15 +751,41 @@ export function runLocalHubQuery(params: {
     };
   }
 
-  // General Q&A over pool (materials, versions, gaps, stickyNotes)
+  // deep_qa: full search across deadlines, gaps, materials, versions & stickyNotes using Chinese tokens
+  const matchesTokens = (haystack: string) => {
+    const lower = haystack.toLowerCase();
+    return tokens.some((tok) => lower.includes(tok.toLowerCase()));
+  };
+
   for (const p of pool) {
+    if (tokens.length > 0 && p.deadline && matchesTokens(p.deadline)) {
+      citations.push({
+        projectId: p.id,
+        projectName: p.name,
+        title: "项目截止时间",
+        quote: p.deadline,
+      });
+    }
+
+    for (const g of p.gaps) {
+      if (tokens.length > 0 && matchesTokens(`${g.text} ${g.sourceRef}`)) {
+        citations.push({
+          projectId: p.id,
+          projectName: p.name,
+          title: g.resolved ? "已核销待办" : "待确认事项",
+          quote: g.sourceRef || g.text,
+        });
+      }
+      if (citations.length >= 5) break;
+    }
+
     for (const m of p.materials) {
       const lines = m.content
         .split(/\r?\n/)
         .map((l) => l.trim())
         .filter(Boolean);
       for (const line of lines) {
-        if (tokens.length > 0 && tokens.some((tok) => line.includes(tok))) {
+        if (tokens.length > 0 && matchesTokens(line)) {
           citations.push({
             projectId: p.id,
             projectName: p.name,
@@ -664,28 +795,33 @@ export function runLocalHubQuery(params: {
           break;
         }
       }
-      if (citations.length >= 4) break;
+      if (citations.length >= 5) break;
     }
 
-    for (const g of p.gaps) {
-      if (tokens.length > 0 && tokens.some((tok) => g.text.includes(tok))) {
+    for (const v of p.versions) {
+      if (citations.length >= 5) break;
+      const versionSnippets = [
+        v.introText,
+        v.footerNote,
+        ...v.sections.map((s) => `${s.heading}：${s.body}`),
+      ];
+      const hitVer = versionSnippets.find(
+        (txt) => tokens.length > 0 && matchesTokens(txt)
+      );
+      if (hitVer) {
         citations.push({
           projectId: p.id,
           projectName: p.name,
-          title: "待确认事项",
-          quote: g.text,
+          title: `${v.name}文稿`,
+          quote: hitVer.replace(/\s+/g, " ").slice(0, 120),
         });
       }
     }
-    if (citations.length >= 4) break;
+    if (citations.length >= 5) break;
   }
 
   for (const n of stickyNotes) {
-    if (
-      n.content.trim() &&
-      tokens.length > 0 &&
-      tokens.some((tok) => n.content.includes(tok))
-    ) {
+    if (n.content.trim() && tokens.length > 0 && matchesTokens(n.content)) {
       citations.push({
         title: "首页随手记便签",
         quote: n.content.trim().slice(0, 120),
@@ -716,6 +852,7 @@ export function runLocalHubQuery(params: {
       .join("\n");
 
     return {
+      routeLabel,
       answer: `在 ${scopeText} 的现有原始记录与便签中，未检索到与“${query || "该问题"}”直接匹配的原文细节（说明可能属于待补充信息缺口）。\n当前项目概况：\n${fallbackOverview}`,
       citations: [],
       suggestedActions,
@@ -723,6 +860,7 @@ export function runLocalHubQuery(params: {
   }
 
   return {
+    routeLabel,
     answer: `已为您从关联资料中检索到 ${citations.length} 条关键依据：\n${citations
       .slice(0, 4)
       .map(
