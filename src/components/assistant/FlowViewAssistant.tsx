@@ -13,6 +13,7 @@ import { ChatQueryTab } from "@/components/assistant/ChatQueryTab";
 import { MaterialsGapsTab } from "@/components/assistant/MaterialsGapsTab";
 import { SourceMaterialsDrawer } from "@/components/assistant/SourceMaterialsDrawer";
 import { AppendMaterialModal } from "@/components/assistant/AppendMaterialModal";
+import { mergeLocalAuditIssues } from "@/lib/local-audit-fallback";
 import type {
   AppendRippleResult,
   AppliedFixRecord,
@@ -33,11 +34,13 @@ interface FlowViewAssistantProps {
   activeTab: string;
   focusedIssueId?: string | null;
   recentFixes?: AppliedFixRecord[];
+  latestUndoLabel?: string | null;
+  onUndoProjectAction?: () => void;
   isDirty?: boolean;
   onTabChange: (tab: string) => void;
   onPatchVersion: (
     patch: Partial<ProjectVersion>,
-    opts?: { skipDirty?: boolean; aiFlash?: boolean }
+    opts?: { skipDirty?: boolean; aiFlash?: boolean; undoLabel?: string }
   ) => void;
   onAuditCompleted?: (versionId: string) => void;
   onOpenPreview?: () => void;
@@ -129,6 +132,8 @@ export function FlowViewAssistant({
   activeTab,
   focusedIssueId,
   recentFixes = [],
+  latestUndoLabel = null,
+  onUndoProjectAction,
   isDirty = false,
   onTabChange,
   onPatchVersion,
@@ -269,8 +274,38 @@ export function FlowViewAssistant({
         const nextEngine = data.engine ?? "local_fallback";
         setEngine(nextEngine);
 
+        let auditStatusNote: ChatMessage["auditStatusNote"] = undefined;
         if (data.intent === "edit" && data.patchedVersion) {
-          onPatchVersion(data.patchedVersion, { aiFlash: true });
+          const candidateVersion: ProjectVersion = {
+            ...version,
+            ...data.patchedVersion,
+          };
+          const mergedIssues = mergeLocalAuditIssues(
+            candidateVersion,
+            project.materials
+          );
+          const nextPatch: Partial<ProjectVersion> = mergedIssues
+            ? { ...data.patchedVersion, issues: mergedIssues }
+            : data.patchedVersion;
+          onPatchVersion(nextPatch, {
+            aiFlash: true,
+            undoLabel: "AI 对话改稿",
+          });
+
+          const finalIssues = mergedIssues ?? candidateVersion.issues;
+          const openCount = finalIssues.filter((i) => !i.resolved).length;
+          auditStatusNote =
+            openCount === 0
+              ? {
+                  passed: true,
+                  unresolvedCount: 0,
+                  message: "实时初检无明显风险，建议复检确认后外发",
+                }
+              : {
+                  passed: false,
+                  unresolvedCount: openCount,
+                  message: `实时初检仍有 ${openCount} 处待处理风险`,
+                };
         }
         if (Array.isArray(data.addedRules) && data.addedRules.length > 0) {
           data.addedRules.forEach((rule) => onAddRule(rule));
@@ -283,6 +318,7 @@ export function FlowViewAssistant({
           engine: nextEngine,
           content: data.reply || "已完成处理。",
           appliedSummary: data.appliedSummary,
+          auditStatusNote,
           citations: data.citations,
           timestamp: nowTime(),
         });
@@ -440,7 +476,15 @@ export function FlowViewAssistant({
             <ChatQueryTab
               messages={project.chatHistory}
               isLoading={isChatting}
+              canUndo={Boolean(latestUndoLabel && onUndoProjectAction)}
+              latestUndoLabel={latestUndoLabel}
               onOpenSource={openSourceDrawer}
+              onSwitchToAudit={() => onTabChange("audit")}
+              onRunAudit={() => {
+                onTabChange("audit");
+                void handleRunAudit();
+              }}
+              onUndoLastEdit={onUndoProjectAction}
             />
           </div>
 

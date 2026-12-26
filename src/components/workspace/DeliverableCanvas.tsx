@@ -14,6 +14,7 @@ import {
   Plus,
   Printer,
   Receipt,
+  RotateCcw,
   Scissors,
   Sparkles,
   Stamp,
@@ -75,9 +76,13 @@ interface DeliverableCanvasProps {
   localVideo?: SharedLocalVideo | null;
   onMountLocalVideo?: (file: File) => void;
   onClearLocalVideo?: () => void;
+  latestUndoLabel?: string | null;
+  onUndoProjectAction?: () => void;
+  isDirty?: boolean;
+  onGoToAudit?: () => void;
   onPatchVersion: (
     patch: Partial<ProjectVersion>,
-    opts?: { skipDirty?: boolean }
+    opts?: { skipDirty?: boolean; undoLabel?: string }
   ) => void;
   onSelectIssue?: (issue: AuditIssue) => void;
   onUpdateOpportunity: (
@@ -103,6 +108,10 @@ export function DeliverableCanvas({
   localVideo,
   onMountLocalVideo,
   onClearLocalVideo,
+  latestUndoLabel = null,
+  onUndoProjectAction,
+  isDirty = false,
+  onGoToAudit,
   onPatchVersion,
   onSelectIssue,
   onUpdateOpportunity,
@@ -291,44 +300,60 @@ export function DeliverableCanvas({
           ]}
         />
 
-        {viewMode === "editor" ? (
-          <GlassSlidingTabs
-            value={version.printOrientation}
-            onValueChange={(next) =>
-              next === "landscape" ? switchToLandscape() : switchToPortrait()
-            }
-            variant="crystal"
-            size="xs"
-            ariaLabel="A4 纸张方向切换"
-            options={[
-              {
-                value: "portrait",
-                label: (
-                  <span
-                    className={cn(
-                      isOverflowing && "font-semibold text-[#DC2626]"
-                    )}
-                  >
-                    A4 纵向{isOverflowing ? " · 缺列" : ""}
-                  </span>
-                ),
-              },
-              {
-                value: "landscape",
-                label: (
-                  <span
-                    className={cn(
-                      version.printOrientation === "landscape" &&
-                        "font-semibold text-[#047857]"
-                    )}
-                  >
-                    A4 横向 (宽表1页)
-                  </span>
-                ),
-              },
-            ]}
-          />
-        ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          {latestUndoLabel && onUndoProjectAction ? (
+            <button
+              type="button"
+              onClick={onUndoProjectAction}
+              title={`一键撤销上一步：${latestUndoLabel}`}
+              className="inline-flex h-7 items-center gap-1 rounded-full border border-[#CBD5E1] bg-white/95 px-2.5 text-[11px] font-medium text-[#334155] shadow-2xs transition-colors hover:border-[#2563EB] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
+            >
+              <RotateCcw className="h-3 w-3" />
+              <span className="max-w-[120px] truncate">
+                撤销 · {latestUndoLabel}
+              </span>
+            </button>
+          ) : null}
+
+          {viewMode === "editor" ? (
+            <GlassSlidingTabs
+              value={version.printOrientation}
+              onValueChange={(next) =>
+                next === "landscape" ? switchToLandscape() : switchToPortrait()
+              }
+              variant="crystal"
+              size="xs"
+              ariaLabel="A4 纸张方向切换"
+              options={[
+                {
+                  value: "portrait",
+                  label: (
+                    <span
+                      className={cn(
+                        isOverflowing && "font-semibold text-[#DC2626]"
+                      )}
+                    >
+                      A4 纵向{isOverflowing ? " · 缺列" : ""}
+                    </span>
+                  ),
+                },
+                {
+                  value: "landscape",
+                  label: (
+                    <span
+                      className={cn(
+                        version.printOrientation === "landscape" &&
+                          "font-semibold text-[#047857]"
+                      )}
+                    >
+                      A4 横向 (宽表1页)
+                    </span>
+                  ),
+                },
+              ]}
+            />
+          ) : null}
+        </div>
       </div>
 
       {viewMode === "matrix" ? (
@@ -650,9 +675,12 @@ export function DeliverableCanvas({
                                     : i
                                 ),
                               },
-                              { skipDirty: true }
+                              {
+                                skipDirty: true,
+                                undoLabel: "移除模块",
+                              }
                             );
-                            toast.info("已移除视频画面打点模块");
+                            toast.info("已移除视频画面打点模块（可在顶栏撤销）");
                           }}
                           className="inline-flex items-center gap-1 rounded-md border border-transparent px-2 py-1 text-[11px] font-medium text-[#94A3B8] transition-colors hover:border-[#FECACA] hover:bg-[#FEF2F2] hover:text-[#DC2626]"
                         >
@@ -759,8 +787,11 @@ export function DeliverableCanvas({
                           onPatchVersion({ genericTable })
                         }
                         onRemoveBlock={() => {
-                          onPatchVersion({ genericTable: undefined });
-                          toast.info("已移除明细表格模块");
+                          onPatchVersion(
+                            { genericTable: undefined },
+                            { undoLabel: "移除模块" }
+                          );
+                          toast.info("已移除明细表格模块（可在顶栏撤销）");
                         }}
                       />
                     </div>
@@ -788,12 +819,15 @@ export function DeliverableCanvas({
                         onPatchVersion({ wechatReplyDraft })
                       }
                       onRemoveBlock={() => {
-                        onPatchVersion({
-                          quoteItems: undefined,
-                          quoteHeader: undefined,
-                          wechatReplyDraft: undefined,
-                        });
-                        toast.info("已移除分项报价单模块");
+                        onPatchVersion(
+                          {
+                            quoteItems: undefined,
+                            quoteHeader: undefined,
+                            wechatReplyDraft: undefined,
+                          },
+                          { undoLabel: "移除模块" }
+                        );
+                        toast.info("已移除分项报价单模块（可在顶栏撤销）");
                       }}
                     />
                   </div>
@@ -883,13 +917,17 @@ export function DeliverableCanvas({
                           />
                           <button
                             type="button"
-                            onClick={() =>
-                              onPatchVersion({
-                                sections: version.sections.filter(
-                                  (s) => s.id !== sec.id
-                                ),
-                              })
-                            }
+                            onClick={() => {
+                              onPatchVersion(
+                                {
+                                  sections: version.sections.filter(
+                                    (s) => s.id !== sec.id
+                                  ),
+                                },
+                                { undoLabel: "删除段落" }
+                              );
+                              toast.info("已删除正文段落（可在顶栏撤销）");
+                            }}
                             aria-label="删除段落"
                             className="rounded p-1 text-[#94A3B8] opacity-0 transition-opacity group-hover:opacity-100 hover:bg-[#FEF2F2] hover:text-[#DC2626]"
                           >
@@ -1153,11 +1191,23 @@ export function DeliverableCanvas({
                       宽表最右列超出纵向纸面 · 点击切为 A4 横向
                     </button>
                   ) : (
-                    <span className="tabular-nums-sans inline-flex items-center gap-1 font-medium text-[#047857]">
-                      <FileCheck2 className="h-3.5 w-3.5 text-[#059669]" />
-                      篇幅预估：共 {estimatedPages} 页 A4
-                      {estimatedPages === 1 ? "（符合一页纸交付要求）" : ""}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {isDirty && onGoToAudit ? (
+                        <button
+                          type="button"
+                          onClick={onGoToAudit}
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#FDE68A] bg-[#FFFBEB] px-2 py-0.5 text-[10.5px] font-semibold text-[#B45309] transition-colors hover:bg-[#FEF3C7]"
+                        >
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#D97706]" />
+                          文稿已变动 · 去发前复检
+                        </button>
+                      ) : null}
+                      <span className="tabular-nums-sans inline-flex items-center gap-1 font-medium text-[#047857]">
+                        <FileCheck2 className="h-3.5 w-3.5 text-[#059669]" />
+                        篇幅预估：共 {estimatedPages} 页 A4
+                        {estimatedPages === 1 ? "（符合一页纸交付要求）" : ""}
+                      </span>
+                    </div>
                   )}
                 </div>
               </div>

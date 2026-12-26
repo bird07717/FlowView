@@ -5,7 +5,6 @@ import {
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
-  Copy,
   Eye,
   FileText,
   Loader2,
@@ -287,27 +286,15 @@ export function AuditTab({
                     </Button>
                   ) : null}
                   {onQuickExport ? (
-                    <>
-                      <Button
-                        type="button"
-                        size="xs"
-                        onClick={() => onQuickExport("pdf")}
-                        className="h-7 gap-1 bg-[#059669] text-[11px] font-semibold text-white hover:bg-[#047857]"
-                      >
-                        <FileText className="h-3 w-3" />
-                        导出 PDF
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="xs"
-                        onClick={() => onQuickExport("wechat")}
-                        className="h-7 gap-1 border-[#CBD5E1] bg-white text-[11px] font-medium text-[#334155] hover:border-[#059669] hover:text-[#047857]"
-                      >
-                        <Copy className="h-3 w-3" />
-                        复制微信文本
-                      </Button>
-                    </>
+                    <Button
+                      type="button"
+                      size="xs"
+                      onClick={() => onQuickExport("pdf")}
+                      className="h-7 gap-1 bg-[#059669] text-[11px] font-semibold text-white hover:bg-[#047857]"
+                    >
+                      <FileText className="h-3 w-3" />
+                      导出 PDF
+                    </Button>
                   ) : null}
                 </div>
               ) : null}

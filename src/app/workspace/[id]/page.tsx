@@ -8,7 +8,10 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { WorkspaceHeader } from "@/components/workspace/WorkspaceHeader";
 import { DeliverableCanvas } from "@/components/workspace/DeliverableCanvas";
-import { ExportConfirmModal } from "@/components/workspace/ExportConfirmModal";
+import {
+  ExportConfirmModal,
+  type ExportActionResult,
+} from "@/components/workspace/ExportConfirmModal";
 import { IsolatedClientPreviewPage } from "@/components/workspace/IsolatedClientPreviewPage";
 import { PostExportCompanionModal } from "@/components/workspace/PostExportCompanionModal";
 import { SharePreviewModal } from "@/components/workspace/SharePreviewModal";
@@ -28,8 +31,19 @@ import type {
   AuditIssue,
   ExportHistoryItem,
   HiddenOpportunity,
+  ProjectGap,
   ProjectVersion,
+  SourceMaterial,
 } from "@/types/flowview";
+
+interface ProjectUndoSnapshot {
+  id: string;
+  label: string;
+  versions: ProjectVersion[];
+  activeVersionId: string;
+  gaps: ProjectGap[];
+  materials: SourceMaterial[];
+}
 
 function exportTimeLabel(): string {
   const d = new Date();
@@ -60,6 +74,9 @@ export default function WorkspacePage() {
   const addRule = useFlowViewStore((s) => s.addRule);
   const removeRule = useFlowViewStore((s) => s.removeRule);
   const toggleGap = useFlowViewStore((s) => s.toggleGap);
+  const restoreProjectSnapshot = useFlowViewStore(
+    (s) => s.restoreProjectSnapshot
+  );
   const applyCrossViewAppend = useFlowViewStore((s) => s.applyCrossViewAppend);
   const addChatMessage = useFlowViewStore((s) => s.addChatMessage);
   const addExportHistory = useFlowViewStore((s) => s.addExportHistory);
@@ -119,6 +136,9 @@ export default function WorkspacePage() {
     version: null,
     compliancePassed: true,
   });
+  const [projectUndoStack, setProjectUndoStack] = useState<
+    ProjectUndoSnapshot[]
+  >([]);
   const [undoRecordsByVersion, setUndoRecordsByVersion] = useState<
     Record<
       string,
@@ -141,6 +161,42 @@ export default function WorkspacePage() {
   >({});
   const highlightTimerRef = useRef<number | null>(null);
   const focusedIssueTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setProjectUndoStack([]);
+  }, [projectId]);
+
+  const pushProjectUndo = useCallback(
+    (label: string) => {
+      if (!projectId) return;
+      const latestProj = useFlowViewStore
+        .getState()
+        .projects.find((p) => p.id === projectId);
+      if (!latestProj) return;
+      const snap: ProjectUndoSnapshot = {
+        id: `undo-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+        label,
+        versions: JSON.parse(JSON.stringify(latestProj.versions)) as ProjectVersion[],
+        activeVersionId: latestProj.activeVersionId,
+        gaps: JSON.parse(JSON.stringify(latestProj.gaps)) as ProjectGap[],
+        materials: JSON.parse(JSON.stringify(latestProj.materials)) as SourceMaterial[],
+      };
+      setProjectUndoStack((prev) => [snap, ...prev].slice(0, 10));
+    },
+    [projectId]
+  );
+
+  const handleUndoProjectAction = useCallback(() => {
+    if (!projectId) return;
+    setProjectUndoStack((prev) => {
+      if (prev.length === 0) return prev;
+      const [latest, ...rest] = prev;
+      restoreProjectSnapshot(projectId, latest);
+      setRecentlyUpdatedVersionIds([]);
+      toast.info(`已撤销「${latest.label}」，恢复至修改前状态`);
+      return rest;
+    });
+  }, [projectId, restoreProjectSnapshot]);
 
   // Page-level in-memory local video map shared between canvas & SharePreviewModal (never saved to localStorage)
   const [localVideosByVersion, setLocalVideosByVersion] = useState<
@@ -464,10 +520,13 @@ export default function WorkspacePage() {
 
   const handlePatchVersion = (
     patch: Partial<ProjectVersion>,
-    opts?: { skipDirty?: boolean; aiFlash?: boolean }
+    opts?: { skipDirty?: boolean; aiFlash?: boolean; undoLabel?: string }
   ) => {
     const pid = project.id;
     const vid = activeVersion.id;
+    if (opts?.undoLabel) {
+      pushProjectUndo(opts.undoLabel);
+    }
     if (opts?.aiFlash) {
       const changedIds = detectChangedBlockIds(activeVersion, patch);
       if (changedIds.length > 0) {
@@ -613,6 +672,7 @@ export default function WorkspacePage() {
   };
 
   const handleApplyAllFixes = () => {
+    pushProjectUndo("一键修复风险");
     const restoreSnapshot = captureRestoreSnapshot(activeVersion);
     const unresolvedTextIssues = activeVersion.issues.filter(
       (i) =>
@@ -650,8 +710,11 @@ export default function WorkspacePage() {
   const handleFixAllForVersion = (targetVersionId: string) => {
     const target = project.versions.find((v) => v.id === targetVersionId);
     if (!target) return;
+    pushProjectUndo("一键修复风险");
     const patch = computeAllFixesPatch(target);
-    updateVersion(project.id, target.id, patch);
+    runWithCrossGapSyncToast(project.id, () =>
+      updateVersion(project.id, target.id, patch)
+    );
     toast.success(`已一键完成「${target.name}」合规隔离`);
   };
 
@@ -663,8 +726,9 @@ export default function WorkspacePage() {
     format: "pdf" | "docx" | "wechat",
     versionToExport: ProjectVersion,
     compliancePassed: boolean,
-    customFileName?: string
-  ) => {
+    customFileName?: string,
+    opts?: { notifyToastAction?: boolean }
+  ): Promise<ExportActionResult | null> => {
     const snapshotText = buildWechatText(project.name, versionToExport);
     let exportedFileName: string | undefined;
     try {
@@ -696,7 +760,22 @@ export default function WorkspacePage() {
         });
       } else {
         await copyVersionToWechat(project.name, versionToExport);
-        toast.success("微信排版纯文本已复制至剪贴板");
+        if (opts?.notifyToastAction) {
+          toast.success("微信排版纯文本已复制至剪贴板", {
+            action: {
+              label: "附带开场话术",
+              onClick: () =>
+                setPostExportState({
+                  open: true,
+                  format: "wechat",
+                  version: versionToExport,
+                  compliancePassed,
+                }),
+            },
+          });
+        } else {
+          toast.success("微信排版纯文本已复制至剪贴板");
+        }
       }
 
       addExportHistory({
@@ -714,17 +793,18 @@ export default function WorkspacePage() {
         versionSnapshot: JSON.parse(JSON.stringify(versionToExport)) as ProjectVersion,
       });
 
-      setPostExportState({
-        open: true,
-        format,
+      return {
+        ok: true,
+        fileName: exportedFileName,
         version: versionToExport,
         compliancePassed,
-      });
+      };
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "导出失败，请重试",
         { id: "export-task" }
       );
+      return null;
     }
   };
 
@@ -747,7 +827,9 @@ export default function WorkspacePage() {
       setPendingExportFormat(format);
       return;
     }
-    void executeExport(format, activeVersion, true);
+    void executeExport(format, activeVersion, true, undefined, {
+      notifyToastAction: true,
+    });
   };
 
   const handleUpdateOpportunity = (
@@ -851,6 +933,10 @@ export default function WorkspacePage() {
               handleMountLocalVideo(activeVersion.id, file)
             }
             onClearLocalVideo={() => handleClearLocalVideo(activeVersion.id)}
+            latestUndoLabel={projectUndoStack[0]?.label ?? null}
+            onUndoProjectAction={handleUndoProjectAction}
+            isDirty={Boolean(dirtyByVersion[activeVersion.id])}
+            onGoToAudit={() => setAssistantTab("audit")}
             onPatchVersion={handlePatchVersion}
             onSelectIssue={handleSelectIssueFromCanvas}
             onUpdateOpportunity={handleUpdateOpportunity}
@@ -867,6 +953,8 @@ export default function WorkspacePage() {
             activeTab={assistantTab}
             focusedIssueId={focusedIssueId}
             recentFixes={undoRecordsByVersion[activeVersion.id] ?? []}
+            latestUndoLabel={projectUndoStack[0]?.label ?? null}
+            onUndoProjectAction={handleUndoProjectAction}
             isDirty={Boolean(dirtyByVersion[activeVersion.id])}
             onTabChange={setAssistantTab}
             onPatchVersion={handlePatchVersion}
@@ -889,7 +977,10 @@ export default function WorkspacePage() {
             onToggleGap={(gapId) => toggleGap(project.id, gapId)}
             onAddChatMessage={(msg) => addChatMessage(project.id, msg)}
             onApplyCrossViewAppend={(mat, ripple) => {
-              applyCrossViewAppend(project.id, mat, ripple);
+              pushProjectUndo("新进展联动同步");
+              runWithCrossGapSyncToast(project.id, () =>
+                applyCrossViewAppend(project.id, mat, ripple)
+              );
               const impacted = ripple.versionDispatches.filter((d) => d.impacted);
               setRecentlyUpdatedVersionIds(impacted.map((d) => d.versionId));
               setDirtyByVersion((prev) => {
@@ -954,6 +1045,7 @@ export default function WorkspacePage() {
         onOpenChange={(open) => {
           if (!open) setPendingExportFormat(null);
         }}
+        project={project}
         projectName={project.name}
         updatedAt={project.updatedAt}
         version={activeVersion}
@@ -962,30 +1054,30 @@ export default function WorkspacePage() {
         onToggleSampleStamp={(next) =>
           handlePatchVersion({ showSampleStamp: next }, { skipDirty: true })
         }
-        onConfirmCleanExport={(customFileName) => {
+        onConfirmCleanExport={async (customFileName) => {
           const fmt = pendingExportFormat;
-          if (!fmt) return;
-          setPendingExportFormat(null);
-          void executeExport(fmt, activeVersion, true, customFileName);
+          if (!fmt) return null;
+          return executeExport(fmt, activeVersion, true, customFileName);
         }}
         onGoToAudit={() => {
           setPendingExportFormat(null);
           setAssistantTab("audit");
         }}
-        onFixAndExport={(customFileName) => {
+        onFixAndExport={async (customFileName) => {
           const fmt = pendingExportFormat;
-          if (!fmt) return;
+          if (!fmt) return null;
+          pushProjectUndo("一键修复风险");
           const patch = computeAllFixesPatch(activeVersion);
           const fixedVersion: ProjectVersion = { ...activeVersion, ...patch };
-          updateVersion(project.id, activeVersion.id, patch);
-          setPendingExportFormat(null);
-          void executeExport(fmt, fixedVersion, true, customFileName);
+          runWithCrossGapSyncToast(project.id, () =>
+            updateVersion(project.id, activeVersion.id, patch)
+          );
+          return executeExport(fmt, fixedVersion, true, customFileName);
         }}
-        onForceExport={(customFileName) => {
+        onForceExport={async (customFileName) => {
           const fmt = pendingExportFormat;
-          if (!fmt) return;
-          setPendingExportFormat(null);
-          void executeExport(fmt, activeVersion, false, customFileName);
+          if (!fmt) return null;
+          return executeExport(fmt, activeVersion, false, customFileName);
         }}
       />
 

@@ -3,16 +3,21 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
+  Copy,
   Download,
   FileText,
   FileType2,
+  Loader2,
+  MessageSquareQuote,
   RotateCcw,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
   Stamp,
 } from "lucide-react";
+import { toast } from "sonner";
 import {
   Dialog,
   DialogContent,
@@ -22,33 +27,50 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { MessageCraftToolbar } from "@/components/workspace/MessageCraftToolbar";
 import {
   buildSafeExportFileName,
   estimateA4PageCount,
   isSampleStampEnabled,
   sanitizeFileBaseName,
 } from "@/lib/export-naming";
+import { buildOutboundCompanionNote } from "@/lib/sales-collab-kit";
 import { cn } from "@/lib/utils";
-import type { AuditIssue, ProjectVersion } from "@/types/flowview";
+import type { AuditIssue, Project, ProjectVersion } from "@/types/flowview";
+
+export interface ExportActionResult {
+  ok: boolean;
+  fileName?: string;
+  version: ProjectVersion;
+  compliancePassed: boolean;
+}
 
 interface ExportConfirmModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  project: Project;
   projectName: string;
   updatedAt?: string;
   version: ProjectVersion;
   format: "pdf" | "docx" | "wechat";
   issues: AuditIssue[];
   onToggleSampleStamp?: (next: boolean) => void;
-  onConfirmCleanExport: (customFileName?: string) => void;
-  onFixAndExport: (customFileName?: string) => void;
+  onConfirmCleanExport: (
+    customFileName?: string
+  ) => Promise<ExportActionResult | null>;
+  onFixAndExport: (
+    customFileName?: string
+  ) => Promise<ExportActionResult | null>;
   onGoToAudit: () => void;
-  onForceExport: (customFileName?: string) => void;
+  onForceExport: (
+    customFileName?: string
+  ) => Promise<ExportActionResult | null>;
 }
 
 export function ExportConfirmModal({
   open,
   onOpenChange,
+  project,
   projectName,
   updatedAt,
   version,
@@ -81,11 +103,23 @@ export function ExportConfirmModal({
     safeNaming.defaultBaseName
   );
   const [hasUserEditedName, setHasUserEditedName] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+  const [completedExport, setCompletedExport] = useState<{
+    format: "pdf" | "docx" | "wechat";
+    fileName?: string;
+    version: ProjectVersion;
+    compliancePassed: boolean;
+  } | null>(null);
+  const [companionDraft, setCompanionDraft] = useState("");
+  const [copiedCompanion, setCopiedCompanion] = useState(false);
 
   useEffect(() => {
     if (open) {
       setFileNameDraft(safeNaming.defaultBaseName);
       setHasUserEditedName(false);
+      setIsExporting(false);
+      setCompletedExport(null);
+      setCopiedCompanion(false);
     }
   }, [open, version.id, format, safeNaming.defaultBaseName]);
 
@@ -95,8 +129,173 @@ export function ExportConfirmModal({
 
   const hasRisks = issues.length > 0;
 
+  const runExportAction = async (
+    action: (name?: string) => Promise<ExportActionResult | null>
+  ) => {
+    if (isExporting) return;
+    setIsExporting(true);
+    try {
+      const res = await action(resolvedBaseName);
+      if (res?.ok) {
+        const companion = buildOutboundCompanionNote(project, res.version);
+        setCompanionDraft(companion.message);
+        setCopiedCompanion(false);
+        setCompletedExport({
+          format,
+          fileName: res.fileName,
+          version: res.version,
+          compliancePassed: res.compliancePassed,
+        });
+      }
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleCopyCompanion = async () => {
+    try {
+      await navigator.clipboard.writeText(companionDraft);
+      setCopiedCompanion(true);
+      toast.success(`已复制发给「${version.name}」的微信话术`);
+      window.setTimeout(() => setCopiedCompanion(false), 1800);
+    } catch {
+      toast.error("复制失败，请手动选中文本复制");
+    }
+  };
+
+  if (completedExport) {
+    const doneCompanion = buildOutboundCompanionNote(
+      project,
+      completedExport.version
+    );
+    const doneTitle =
+      completedExport.format === "pdf"
+        ? "PDF 文件已生成并下载"
+        : completedExport.format === "docx"
+          ? "Word (.docx) 已生成并下载"
+          : "微信排版正文已复制到剪贴板";
+    const doneIcon =
+      completedExport.format === "pdf" ? (
+        <FileText className="h-4.5 w-4.5 text-[#DC2626]" />
+      ) : (
+        <FileType2 className="h-4.5 w-4.5 text-[#2563EB]" />
+      );
+
+    return (
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          if (!next) setCompletedExport(null);
+          onOpenChange(next);
+        }}
+      >
+        <DialogContent className="sm:max-w-[560px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-[16px] font-semibold text-[#0F172A]">
+              <CheckCircle2 className="h-5 w-5 text-[#059669]" />
+              <span>{doneTitle}</span>
+            </DialogTitle>
+            <DialogDescription className="text-[12px] text-[#475569]">
+              {completedExport.fileName ? (
+                <>
+                  已保存为{" "}
+                  <strong className="font-mono text-[#0F172A]">
+                    {completedExport.fileName}
+                  </strong>
+                  ，发送时可顺手复制下方微信话术搭配发出。
+                </>
+              ) : (
+                "正文已可直接粘贴发送；若需搭配开场白说明，可顺手复制下方微信话术。"
+              )}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 py-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#DBEAFE] bg-[#EFF6FF]/70 px-3 py-2 text-[11.5px]">
+              <div className="flex items-center gap-1.5 font-semibold text-[#1D4ED8]">
+                {doneIcon}
+                <span>{doneCompanion.recipientBadge}</span>
+              </div>
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold",
+                  completedExport.compliancePassed
+                    ? "bg-[#ECFDF5] text-[#047857]"
+                    : "bg-[#FFFBEB] text-[#B45309]"
+                )}
+              >
+                <ShieldCheck className="h-3 w-3" />
+                {completedExport.compliancePassed
+                  ? "已通过发前检查"
+                  : "按现状强制导出"}
+              </span>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#64748B]">
+                <span className="inline-flex items-center gap-1 font-medium text-[#334155]">
+                  <MessageSquareQuote className="h-3.5 w-3.5 text-[#4F46E5]" />
+                  伴随微信话术（可微调）
+                </span>
+                <MessageCraftToolbar
+                  kind="companion"
+                  project={project}
+                  version={completedExport.version}
+                  compact
+                  onResult={(msg) => setCompanionDraft(msg)}
+                />
+              </div>
+              <div className="truncate text-[10.5px] text-[#64748B]">
+                {doneCompanion.guardrailNote}
+              </div>
+              <textarea
+                value={companionDraft}
+                onChange={(e) => setCompanionDraft(e.target.value)}
+                rows={4}
+                className="w-full resize-none rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] p-3 text-[12.5px] leading-relaxed text-[#1E293B] outline-none transition-colors focus:border-[#2563EB] focus:bg-white"
+              />
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2 sm:justify-between">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setCompletedExport(null);
+                onOpenChange(false);
+              }}
+              className="text-[12px] text-[#64748B]"
+            >
+              完成关闭
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => void handleCopyCompanion()}
+              className="gap-1.5 bg-gradient-to-r from-[#2563EB] to-[#4F46E5] text-[12px] font-semibold text-white hover:opacity-95"
+            >
+              {copiedCompanion ? (
+                <Check className="h-3.5 w-3.5" />
+              ) : (
+                <Copy className="h-3.5 w-3.5" />
+              )}
+              {copiedCompanion ? "已复制微信话术" : "复制发给对方的微信话术"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!isExporting) onOpenChange(next);
+      }}
+    >
       <DialogContent className="sm:max-w-[560px]">
         <DialogHeader>
           {hasRisks ? (
@@ -154,9 +353,9 @@ export function ExportConfirmModal({
                     setHasUserEditedName(true);
                   }}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter" && !hasRisks) {
+                    if (e.key === "Enter" && !hasRisks && !isExporting) {
                       e.preventDefault();
-                      onConfirmCleanExport(resolvedBaseName);
+                      void runExportAction(onConfirmCleanExport);
                     }
                   }}
                   placeholder={safeNaming.defaultBaseName}
@@ -267,7 +466,8 @@ export function ExportConfirmModal({
               type="button"
               variant="ghost"
               size="sm"
-              onClick={() => onForceExport(resolvedBaseName)}
+              disabled={isExporting}
+              onClick={() => void runExportAction(onForceExport)}
               className="text-[12px] text-[#64748B] hover:bg-[#FFFBEB] hover:text-[#B45309]"
             >
               仍按现状导出
@@ -277,6 +477,7 @@ export function ExportConfirmModal({
                 type="button"
                 variant="outline"
                 size="sm"
+                disabled={isExporting}
                 onClick={onGoToAudit}
                 className="text-[12px] text-[#334155]"
               >
@@ -285,11 +486,16 @@ export function ExportConfirmModal({
               <Button
                 type="button"
                 size="sm"
-                onClick={() => onFixAndExport(resolvedBaseName)}
+                disabled={isExporting}
+                onClick={() => void runExportAction(onFixAndExport)}
                 className="gap-1.5 bg-[#059669] text-[12px] font-medium text-white hover:bg-[#047857]"
               >
-                <Sparkles className="h-3.5 w-3.5" />
-                一键处理风险并导出
+                {isExporting ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5" />
+                )}
+                {isExporting ? "正在导出..." : "一键处理风险并导出"}
               </Button>
             </div>
           </DialogFooter>
@@ -299,6 +505,7 @@ export function ExportConfirmModal({
               type="button"
               variant="outline"
               size="sm"
+              disabled={isExporting}
               onClick={() => onOpenChange(false)}
               className="text-[12px] text-[#475569]"
             >
@@ -307,11 +514,16 @@ export function ExportConfirmModal({
             <Button
               type="button"
               size="sm"
-              onClick={() => onConfirmCleanExport(resolvedBaseName)}
+              disabled={isExporting}
+              onClick={() => void runExportAction(onConfirmCleanExport)}
               className="gap-1.5 bg-[#2563EB] text-[12px] font-medium text-white hover:bg-[#1D4ED8]"
             >
-              <Download className="h-3.5 w-3.5" />
-              确认导出 {ext}
+              {isExporting ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Download className="h-3.5 w-3.5" />
+              )}
+              {isExporting ? "正在导出..." : `确认导出 ${ext}`}
             </Button>
           </DialogFooter>
         )}

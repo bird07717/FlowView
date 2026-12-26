@@ -157,6 +157,11 @@ export interface ChatMessage {
   content: string;
   citations?: { title: string; quote: string }[];
   appliedSummary?: string;
+  auditStatusNote?: {
+    passed: boolean;
+    unresolvedCount: number;
+    message: string;
+  };
   timestamp: string;
 }
 

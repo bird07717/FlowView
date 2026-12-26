@@ -1,20 +1,38 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { CheckCircle2, Paperclip, Shield, Zap } from "lucide-react";
+import {
+  CheckCircle2,
+  Paperclip,
+  RefreshCw,
+  RotateCcw,
+  Shield,
+  ShieldAlert,
+  Zap,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ChatMessage } from "@/types/flowview";
 
 interface ChatQueryTabProps {
   messages: ChatMessage[];
   isLoading: boolean;
+  canUndo?: boolean;
+  latestUndoLabel?: string | null;
   onOpenSource: (sourceRef?: string) => void;
+  onSwitchToAudit?: () => void;
+  onRunAudit?: () => void;
+  onUndoLastEdit?: () => void;
 }
 
 export function ChatQueryTab({
   messages,
   isLoading,
+  canUndo = false,
+  latestUndoLabel,
   onOpenSource,
+  onSwitchToAudit,
+  onRunAudit,
+  onUndoLastEdit,
 }: ChatQueryTabProps) {
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -22,10 +40,21 @@ export function ChatQueryTab({
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages.length, isLoading]);
 
+  let lastAssistantEditId: string | null = null;
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const m = messages[i];
+    if (m.role === "assistant" && m.intent === "edit") {
+      lastAssistantEditId = m.id;
+      break;
+    }
+  }
+
   return (
     <div className="space-y-3">
       {messages.map((msg) => {
         const isUser = msg.role === "user";
+        const showUndoHere =
+          !isUser && canUndo && msg.id === lastAssistantEditId && onUndoLastEdit;
         return (
           <div
             key={msg.id}
@@ -63,9 +92,69 @@ export function ChatQueryTab({
               </div>
 
               {msg.appliedSummary ? (
-                <div className="mt-2 flex items-center gap-1.5 rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 py-1.5 text-[11px] font-medium text-[#047857]">
-                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                  <span>画布已热更新：{msg.appliedSummary}</span>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 py-1.5 text-[11px] font-medium text-[#047857]">
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                    <span className="break-words">
+                      已同步改稿：{msg.appliedSummary}
+                    </span>
+                  </span>
+                  {showUndoHere ? (
+                    <button
+                      type="button"
+                      onClick={onUndoLastEdit}
+                      title={
+                        latestUndoLabel
+                          ? `撤回「${latestUndoLabel}」`
+                          : "撤回本次改稿"
+                      }
+                      className="inline-flex shrink-0 items-center gap-1 rounded border border-[#A7F3D0] bg-white px-1.5 py-0.5 text-[10px] font-semibold text-[#047857] transition-colors hover:bg-[#D1FAE5]"
+                    >
+                      <RotateCcw className="h-2.5 w-2.5" />
+                      撤回此次改稿
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {msg.auditStatusNote ? (
+                <div
+                  className={cn(
+                    "mt-1.5 flex flex-wrap items-center justify-between gap-1.5 rounded-lg border px-2.5 py-1.5 text-[10.5px]",
+                    msg.auditStatusNote.passed
+                      ? "border-[#DBEAFE] bg-[#EFF6FF]/85 text-[#1E3A8A]"
+                      : "border-[#FECACA] bg-[#FEF2F2]/90 text-[#991B1B]"
+                  )}
+                >
+                  <span className="inline-flex min-w-0 items-center gap-1 font-medium">
+                    {msg.auditStatusNote.passed ? (
+                      <CheckCircle2 className="h-3 w-3 shrink-0 text-[#059669]" />
+                    ) : (
+                      <ShieldAlert className="h-3 w-3 shrink-0 text-[#DC2626]" />
+                    )}
+                    <span>{msg.auditStatusNote.message}</span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-1">
+                    {onSwitchToAudit ? (
+                      <button
+                        type="button"
+                        onClick={onSwitchToAudit}
+                        className="rounded border border-current/25 bg-white px-1.5 py-0.5 text-[10px] font-semibold transition-opacity hover:opacity-80"
+                      >
+                        去发前纠错
+                      </button>
+                    ) : null}
+                    {onRunAudit ? (
+                      <button
+                        type="button"
+                        onClick={onRunAudit}
+                        className="inline-flex items-center gap-0.5 rounded bg-white px-1.5 py-0.5 text-[10px] font-semibold text-[#1D4ED8] border border-[#BFDBFE] hover:bg-[#DBEAFE]"
+                      >
+                        <RefreshCw className="h-2.5 w-2.5" />
+                        AI 复检
+                      </button>
+                    ) : null}
+                  </span>
                 </div>
               ) : null}
 
