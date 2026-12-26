@@ -98,6 +98,7 @@ export function buildOutboundCompanionNote(
 
 /**
  * 针对待确认信息缺口（Gap），遵循「对外绝不瞎承诺、对内高效拉协同」原则，自动拟定追问消息。
+ * 优先从当前项目原始物料中识别真实干系人称呼；新项目无对应人名时自动使用跨行业通用称呼。
  */
 export function buildGapFollowUpDraft(
   project: Project,
@@ -108,20 +109,26 @@ export function buildGapFollowUpDraft(
   draft: string;
 } {
   const t = `${gap.text} ${gap.sourceRef}`;
+  const allMaterialText = project.materials.map((m) => m.content).join("\n");
+  const hasYan = allMaterialText.includes("闫姐");
+  const hasWei = allMaterialText.includes("魏巍");
+  const hasHe = allMaterialText.includes("贺旭") || allMaterialText.includes("贺工");
 
-  if (/闫姐|单桥|核定|48\s*万|CRM|差旅|底价|拆单/.test(t)) {
-    const isBridge = /望桐|6\.8|单桥/.test(t);
+  if (/闫姐|核定|底价|拆单|差旅|CRM|总预算|人天/.test(t)) {
+    const bizName = hasYan ? "闫姐" : "商务负责人";
+    const isBridge = hasYan && /望桐|6\.8|单桥/.test(t);
     return {
-      targetLabel: "追问商务 · 闫姐",
+      targetLabel: `追问商务 · ${bizName}`,
       targetTone: "internal_biz",
       draft: isBridge
         ? `闫姐，【${project.code} ${project.name}】之前 6.8 万是按望桐+南渡两座桥打包口头估的（未含差旅）。现在客户先只看望桐桥单桥样例，咱们只跑望桐一趟的服务费+往返差旅底价按多少掌握？您核定后我再同步渠道贺工。`
-        : `闫姐，同步核对下【${project.code} ${project.name}】商务口径：${gap.text}。我先把对外报价按分阶段拆分稳住客户，内部 CRM 预测金额建议同步下调纠偏。`,
+        : `${bizName}您好，同步核对下【${project.code} ${project.name}】商务口径：${gap.text}。对外版本我已先按稳妥拆分口径处理，麻烦您确认最终底价与预算口径后再更新回填。`,
     };
   }
 
-  if (/魏巍|研发|固件|时间戳|Python|机械爪|爪子|悬停|工程/.test(t)) {
-    if (/固件|时间戳/.test(t)) {
+  if (/魏巍|研发|产研|技术|固件|接口|时间戳|Python|机械爪|爪子|悬停|ERP|漏检|排期|实测/.test(t)) {
+    const rdName = hasWei ? "魏巍" : "研发/技术同事";
+    if (hasWei && /固件|时间戳/.test(t)) {
       return {
         targetLabel: "追问产研 · 魏巍",
         targetTone: "internal_rd",
@@ -130,25 +137,26 @@ export function buildGapFollowUpDraft(
     }
     if (/爪子|机械爪/.test(t)) {
       return {
-        targetLabel: "追问产研 · 研发工程组",
+        targetLabel: `追问产研 · ${rdName}`,
         targetTone: "internal_rd",
-        draft: `研发同事好，【${project.code} ${project.name}】水库进水口缠了旧网/杂物，代理商提到咱们展会上演示过的“夹瓶子轻型机械爪”。想请教下那个夹爪能不能处理水下缠绕杂物、水深边界是多少？没确认前我在报价单里先留空不乱承诺。`,
+        draft: `${rdName}您好，【${project.code} ${project.name}】进水口缠了旧网/杂物，代理商提到展会上演示过的轻型机械爪。想请教下那个夹爪能不能处理水下缠绕杂物、水深边界是多少？没确认前我在报价单里先留空不乱承诺。`,
       };
     }
     return {
-      targetLabel: "追问产研 · 技术评估",
+      targetLabel: `追问产研 · ${rdName}`,
       targetTone: "internal_rd",
-      draft: `研发同事好，【${project.name}】有一项技术边界需核实：${gap.text}。对外文档我已先行留白防过度承诺，麻烦评估后同步下准确口径。`,
+      draft: `${rdName}您好，【${project.code} ${project.name}】有一项技术/排期边界需核实：${gap.text}。对外方案我已先行留白防过度承诺，麻烦评估后同步下准确口径与可执行排期。`,
     };
   }
 
-  if (/贺旭|贺工|配件|最右列|PDF/.test(t)) {
+  if (/贺旭|贺工|渠道|配件|代理|最右列|PDF/.test(t)) {
+    const partnerName = hasHe ? "贺工" : "合作伙伴";
     return {
-      targetLabel: "追问渠道 · 贺旭",
+      targetLabel: `追问合作方 · ${partnerName}`,
       targetTone: "external_confirm",
-      draft: /配件/.test(t)
-        ? `贺工，跟您确认下：工程部现场师傅那边提到的 S2 选配附件定下来具体哪款了吗？给沅砺的独立报价单我已留好待补槽位，您一确认型号我马上补入总价发您。`
-        : `贺工，关于「${gap.text}」我这边已跟进处理，望桐桥一页样例已标好「样例」并做好横向防截断检查，随时可发您审阅。`,
+      draft: /配件|选配/.test(t)
+        ? `${partnerName}您好，跟您确认下之前提到的选配项具体型号或配置定下来了吗？独立报价单我已留好待补槽位，您一确认我马上补入总价发您。`
+        : `${partnerName}您好，关于「${gap.text}」我这边已跟进核对，更新版已做好检查并留好确认空间，方便时请核实反馈。`,
     };
   }
 
@@ -237,7 +245,25 @@ export function buildProjectFromOpportunity(
   const d = new Date();
   const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 
-  const isEquipmentPurchase = /S2|购机|自购|第二台|设备/.test(opp.title);
+  const isEquipmentPurchase = /购机|自购|第二台|设备|标准包|硬件|系统/.test(opp.title);
+  // Dynamically inherit company署名 from parent non-client versions instead of hardcoding a brand
+  const brandSource = parentProject.versions.find(
+    (v) => v.role !== "client" && v.docHeaderBrand.includes("·")
+  );
+  const orgPrefix = brandSource
+    ? brandSource.docHeaderBrand.split("·")[0].trim()
+    : "";
+  const partnerBrandHeader = orgPrefix
+    ? `${orgPrefix} · 商务合作部`
+    : "商务合作部 · 方案草稿";
+  const internalBrandHeader = orgPrefix
+    ? `${orgPrefix} · 内部商机协同单`
+    : "内部商机协同单";
+
+  // Try to inherit reference base price if parent partner version already has one matching
+  const parentBaseItem = parentProject.versions
+    .find((v) => v.role === "partner" && v.quoteItems?.some((q) => q.unitPrice !== null))
+    ?.quoteItems?.find((q) => q.unitPrice !== null);
 
   return {
     id: candidateId,
@@ -275,7 +301,7 @@ export function buildProjectFromOpportunity(
         role: "partner",
         tags: ["衍生商机", "待补配置"],
         notes: `围绕「${opp.title}」生成的独立报价/方案视角；未确认的选配附件先保持留空挂起。`,
-        docHeaderBrand: "沧汀水下科技 · 商务合作部",
+        docHeaderBrand: partnerBrandHeader,
         docTitle: `${opp.title} · 初步方案与报价单`,
         docSubtitle: `衍生商机编号 ${candidateCode}（拆自 ${parentProject.code}）`,
         introText: `结合前期项目（${parentProject.name}）沟通线索，现将本项需求独立立项跟进。以下为初步配置与预估参考，选配细节待双方确认后正式锁定。`,
@@ -283,22 +309,25 @@ export function buildProjectFromOpportunity(
           {
             id: `sec-${candidateId}-1`,
             heading: "一、立项背景与原始依据",
-            body: `1. 需求依据：${opp.evidence}\n2. 预估规模：${opp.estimatedValue}\n3. 产品边界：标准包仅含主机、控制端、照明及可见光相机；声呐/定位信标/定制工具须按需选配并由研发评估。`,
+            body: `1. 需求依据：${opp.evidence}\n2. 预估规模：${opp.estimatedValue}\n3. 交付边界：未确认的选配项、定制接口或现场实施排期均需相关团队评估确认，暂不作绝对承诺。`,
           },
         ],
         quoteItems: isEquipmentPurchase
           ? [
               {
                 id: `q-${candidateId}-std`,
-                name: "汐眼 S2 标准包（参考）",
-                spec: "主机 + 地面控制端 + 水下照明 + 高清可见光相机",
+                name: parentBaseItem?.name || `${opp.title.slice(0, 18)} · 核心基础方案`,
+                spec: parentBaseItem?.spec || "基础标准配置（待按最终清单确认）",
                 qty: 1,
-                unitPrice: 168000,
+                unitPrice: parentBaseItem?.unitPrice ?? null,
+                pendingNote: parentBaseItem?.unitPrice
+                  ? undefined
+                  : "⏳ 待核定基础配置单价后补入",
               },
               {
                 id: `q-${candidateId}-opt`,
-                name: "选配附件（待确认）",
-                spec: "需客户确认实际工况后再行补入",
+                name: "选配/扩展项（待确认）",
+                spec: "需客户确认实际工况或需求后再行补入",
                 qty: 1,
                 unitPrice: null,
                 pendingNote: "⏳ 待确认具体选配需求后补入",
@@ -325,7 +354,7 @@ export function buildProjectFromOpportunity(
         role: "internal",
         tags: ["内部可见", "核价跟进"],
         notes: "内部跟踪本衍生商机的预算确认、负责人与排期风险。",
-        docHeaderBrand: "沧汀水下科技 · 内部商机协同单",
+        docHeaderBrand: internalBrandHeader,
         docTitle: `${candidateCode} · 内部跟进与推进要点`,
         docSubtitle: `源自母项目 ${parentProject.code} 拆分`,
         introText: `本商机已从「${parentProject.name}」拆分独立管理，避免与原项目金额混记导致预测失真。`,

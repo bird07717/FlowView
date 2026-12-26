@@ -58,22 +58,23 @@ const VERSION_PRESETS: Record<
   Omit<VersionDraftConfig, "id">
 > = {
   client: {
-    name: "业主白标版",
+    name: "客户 / 业主对外版",
     role: "client",
-    tags: ["白标脱敏", "禁报价"],
-    notes: "严禁出现我方原厂公司名与任何价格数字，面向最终业主突出交付规范与可读性。",
+    tags: ["白标脱敏", "禁越界承诺", "禁底价"],
+    notes:
+      "严禁泄露敏感品牌身份、内部底价或客户拒绝的宣传介绍；凡未核实的技术指标、兼容范围与交付排期不得写死绝对承诺。",
   },
   partner: {
-    name: "渠道报价版",
+    name: "渠道 / 合作方报价版",
     role: "partner",
     tags: ["锁定抬头", "渠道专供"],
-    notes: "抬头须锁定为代理单位名称，待确认选配项显式留空挂起，不与业主版本混发。",
+    notes: "抬头须锁定为合作单位名称，待确认选配项显式留空挂起，不与最终客户版本混发。",
   },
   internal: {
-    name: "内部推进版",
+    name: "内部推进与评估版",
     role: "internal",
-    tags: ["核价Diff", "内部可见"],
-    notes: "仅限内部使用，重点汇总价格差异、信息缺口与潜在延伸商机。",
+    tags: ["核价Diff", "商机拆分", "内部可见"],
+    notes: "仅限内部使用，重点汇总预期/核价差异、待研发核实缺口与潜在延伸商机。",
   },
   custom: {
     name: "自定义版本",
@@ -486,7 +487,7 @@ export function CreateProjectModal({
                 <Input
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="例如：澄浦港 3 号泊位码头桩基水下复检"
+                  placeholder="例如：星河制造产线 AI 质检部署 / 某设备渠道报价项目"
                   className="h-9 text-[13px]"
                 />
               </div>
@@ -498,7 +499,7 @@ export function CreateProjectModal({
                 <Input
                   value={sceneTag}
                   onChange={(e) => setSceneTag(e.target.value)}
-                  placeholder="例如：港口码头 · 渠道协同"
+                  placeholder="例如：工业软件 · 直客交付 / 智能硬件 · 渠道"
                   className="h-9 text-[13px]"
                 />
               </div>

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { callDeepSeekJson, DEEPSEEK_MODEL, hasServerDeepSeekKey } from "@/lib/deepseek";
-import { runLocalAppendParse } from "@/lib/local-audit-fallback";
+import { runLocalAppendParse, runLocalAudit } from "@/lib/local-audit-fallback";
 import {
   buildLocalProjectFromDraft,
   type CreateProjectDraftInput,
@@ -49,8 +49,14 @@ const APPEND_SYSTEM_PROMPT = `你是 FlowView 的跨视角增量物料分发引�
   ]
 }`;
 
-const CREATE_SYSTEM_PROMPT = `你是 FlowView 的项目初始化解析引擎。根据项目名称、各受众版本配置（名称/角色/注意事项）以及导入的原始文本物料，为每个版本生成专业、克制、符合角色边界的交付文档初稿（docHeaderBrand, docTitle, docSubtitle, introText, sections, footerNote）以及项目全局缺口 gaps。
-严禁编造原文中不存在的金额数字。必须仅返回合法 JSON 对象：
+const CREATE_SYSTEM_PROMPT = `你是 FlowView 的通用 B2B 项目初始化解析引擎（适用于任何行业：智能硬件、工程服务、工业软件、医疗器械、企业服务等）。
+请严格贯彻三大核心原则：
+1. 对外防泄密：client/partner 版本遵守各自注意事项与白标/报价隔离边界；
+2. 对外防乱承诺：凡原始记录中标注“待核实/待评估/需排期/不确定/选配”的事项，严禁在对外稿中写死绝对承诺；
+3. 对内防漏事：提取全局待确认缺口 gaps，并为 internal 版本生成核价/预期偏差 Diff 与隐藏延伸商机。
+
+根据项目名称、各受众版本配置（名称/角色/注意事项）以及导入的原始文本物料，为每个版本生成专业、克制、符合角色边界的交付文档初稿。
+严禁编造原文中不存在的金额数字（未知单价请设为 null 并填写 pendingNote）。必须仅返回合法 JSON 对象：
 {
   "versions": [
     {
@@ -60,10 +66,18 @@ const CREATE_SYSTEM_PROMPT = `你是 FlowView 的项目初始化解析引擎。�
       "docSubtitle": "副标题",
       "introText": "导语",
       "sections": [{ "heading": "一、...", "body": "..." }],
-      "footerNote": "页脚备注"
+      "footerNote": "页脚备注",
+      "quoteHeader": "仅 partner 角色可选：锁定的合作单位抬头",
+      "quoteItems": [{ "name": "仅 partner 角色可选：分项名", "spec": "规格说明", "qty": 1, "unitPrice": 100000, "pendingNote": "unitPrice 为 null 时填写待确认原因" }],
+      "internalDealBoard": {
+        "originalBaseline": "仅 internal 角色可选：原商机/预算基线",
+        "revisedPlan": "最新诉求或纠偏计划",
+        "pricingAskNote": "核价依据或待办提醒",
+        "hiddenOpportunities": [{ "title": "潜在延伸商机标题", "estimatedValue": "预估规模", "evidence": "原文依据" }]
+      }
     }
   ],
-  "gaps": [{ "text": "待确认缺口", "sourceRef": "导入物料" }]
+  "gaps": [{ "text": "待确认缺口（区分需追问商务/产研/客户）", "sourceRef": "导入物料来源" }]
 }`;
 
 export async function POST(req: Request) {
@@ -348,6 +362,24 @@ export async function POST(req: Request) {
         introText?: string;
         sections?: Array<{ heading?: string; body?: string }>;
         footerNote?: string;
+        quoteHeader?: string;
+        quoteItems?: Array<{
+          name?: string;
+          spec?: string;
+          qty?: number;
+          unitPrice?: number | null;
+          pendingNote?: string;
+        }>;
+        internalDealBoard?: {
+          originalBaseline?: string;
+          revisedPlan?: string;
+          pricingAskNote?: string;
+          hiddenOpportunities?: Array<{
+            title?: string;
+            estimatedValue?: string;
+            evidence?: string;
+          }>;
+        };
       }>;
       gaps?: Array<{ text?: string; sourceRef?: string }>;
     }>({
@@ -379,13 +411,75 @@ export async function POST(req: Request) {
     const mergedVersions = baseProject.versions.map((v) => {
       const match = aiVersions.find((av) => av.id === v.id);
       if (!match) return v;
-      return {
+
+      const mergedQuoteItems =
+        v.role === "partner" &&
+        Array.isArray(match.quoteItems) &&
+        match.quoteItems.length > 0
+          ? match.quoteItems
+              .filter((qi) => qi && typeof qi.name === "string" && qi.name.trim())
+              .map((qi, qIdx) => ({
+                id: `q-ai-${Date.now().toString(36)}-${qIdx}`,
+                name: qi.name!.trim(),
+                spec: typeof qi.spec === "string" ? qi.spec : "待补充规格",
+                qty: typeof qi.qty === "number" && qi.qty > 0 ? qi.qty : 1,
+                unitPrice:
+                  typeof qi.unitPrice === "number" && Number.isFinite(qi.unitPrice)
+                    ? qi.unitPrice
+                    : null,
+                pendingNote:
+                  typeof qi.unitPrice === "number"
+                    ? undefined
+                    : qi.pendingNote || "⏳ 待确认单价后补入",
+              }))
+          : v.quoteItems;
+
+      const mergedDealBoard =
+        v.role === "internal" &&
+        match.internalDealBoard &&
+        typeof match.internalDealBoard === "object"
+          ? {
+              originalBaseline:
+                match.internalDealBoard.originalBaseline ||
+                v.internalDealBoard?.originalBaseline ||
+                "待录入原商机或预算基线",
+              revisedPlan:
+                match.internalDealBoard.revisedPlan ||
+                v.internalDealBoard?.revisedPlan ||
+                "结合最新沟通拆分核定推进方案",
+              pricingAskNote:
+                match.internalDealBoard.pricingAskNote ||
+                v.internalDealBoard?.pricingAskNote ||
+                "请内部复核待确认项后再对外锁定",
+              hiddenOpportunities: Array.isArray(
+                match.internalDealBoard.hiddenOpportunities
+              )
+                ? match.internalDealBoard.hiddenOpportunities
+                    .filter((o) => o && typeof o.title === "string" && o.title.trim())
+                    .map((o, oIdx) => ({
+                      id: `opp-ai-${Date.now().toString(36)}-${oIdx}`,
+                      title: o.title!.trim(),
+                      estimatedValue: o.estimatedValue || "待评估规模",
+                      evidence: o.evidence || "源自导入沟通记录",
+                      status: "pending" as const,
+                    }))
+                : v.internalDealBoard?.hiddenOpportunities ?? [],
+            }
+          : v.internalDealBoard;
+
+      const nextVer: ProjectVersion = {
         ...v,
         docHeaderBrand: match.docHeaderBrand || v.docHeaderBrand,
         docTitle: match.docTitle || v.docTitle,
         docSubtitle: match.docSubtitle || v.docSubtitle,
         introText: match.introText || v.introText,
         footerNote: match.footerNote || v.footerNote,
+        quoteHeader:
+          v.role === "partner" && typeof match.quoteHeader === "string" && match.quoteHeader.trim()
+            ? match.quoteHeader.trim()
+            : v.quoteHeader,
+        quoteItems: mergedQuoteItems,
+        internalDealBoard: mergedDealBoard,
         sections:
           Array.isArray(match.sections) && match.sections.length > 0
             ? match.sections.map((s, idx) => ({
@@ -394,6 +488,13 @@ export async function POST(req: Request) {
                 body: s.body || "",
               }))
             : v.sections,
+      };
+
+      // First-pass deterministic pre-send audit so new projects immediately surface risks
+      const auditResult = runLocalAudit(nextVer, baseProject.materials);
+      return {
+        ...nextVer,
+        issues: auditResult.issues,
       };
     });
 
@@ -419,7 +520,7 @@ export async function POST(req: Request) {
           role: "assistant",
           intent: "query",
           engine: "deepseek",
-          content: `已通过 **DeepSeek Flash 实时推理** 完成「${baseProject.name}」建项解析，生成 **${mergedVersions.length} 个受众版本**、提取 **${mergedGaps.length} 项待补缺口**。可直接在右侧点击「重新语义审校」复检合规风险。`,
+          content: `已为您整理好「${baseProject.name}」的原始记录，生成 **${mergedVersions.length} 个收件人版本**、提取 **${mergedGaps.length} 项待确认事项**。您可以在上方「发前纠错」查看首轮风险核查结果，或点击「重检」执行深度 AI 检查。`,
           timestamp: baseProject.updatedAt.slice(11),
         },
       ],

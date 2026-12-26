@@ -79,17 +79,23 @@ export function runLocalAudit(
   const hasPriceRule = enabledRules.some((r) => r.type === "block_price");
   const hasLayoutRule = enabledRules.some((r) => r.type === "layout_a4");
 
+  const hasProjectSpecificBrand = (text: string) =>
+    materials.some((m) => text.includes("沧汀") && m.content.includes("沧汀")) ||
+    /(沧汀|汐眼)/.test(text);
+
   const brandPatterns = [
     /(沧汀水下科技[^，。；\n]*|沧汀团队|沧汀)/,
     /(汐眼\s*S2[^，。；\n]*|汐眼)/,
-    /(我们(?:原厂|研发部?|自有产线|工厂)[^，。；\n]*)/,
-    /(企业简介[^，。；\n]*|公司介绍[^，。；\n]*)/,
+    /(我们(?:原厂|研发部?|自有产线|工厂|内部团队)[^，。；\n]*)/,
+    /(企业简介[^，。；\n]*|公司介绍[^，。；\n]*|公司荣誉墙[^，。；\n]*)/,
     /(刷过两?版?固件[^，。；\n]*)/,
   ];
 
   const pricePatterns = [
     /[^\n。；;]*(\d+(\.\d+)?\s*万元?|\d+\s*万\s*\d*|打包价|结算底价|参考价|报价)[^\n。；;]*/,
   ];
+
+  const hasS2Manual = materials.some((m) => /汐眼|S2/.test(m.title + m.content));
 
   const overpromisePatterns: Array<{
     regex: RegExp;
@@ -100,13 +106,16 @@ export function runLocalAudit(
   }> = [
     {
       regex:
-        /[^\n。；;]*(?:可直接导出每帧(?:独立)?精[确准]时间戳|每帧精[准确]时间戳|直接带样机|100%支持|绝对支持|保证[^，。；\n]*清完|48\s*万元?[^。\n]*整包配置)[^\n。；;]*/,
+        /[^\n。；;]*(?:可直接导出每帧(?:独立)?精[确准]时间戳|每帧精[准确]时间戳|直接带样机|100%\s*(?:支持|保证|达成|兼容)|绝对支持|保证[^，。；\n]*(?:清完|交付|上线|低于)|48\s*万元?[^。\n]*整包配置)[^\n。；;]*/,
       title: "存在未核实的技术/排期承诺",
-      reason:
-        "依据《汐眼 S2 产品说明书》与沟通记录，科研数据开放范围须以对应固件接口清单为准，借测/现场演示须工程团队统一排期，不宜在核实前写死绝对承诺。",
+      reason: hasS2Manual
+        ? "依据项目附带产品说明与沟通记录，数据开放范围须以对应固件接口清单为准，借测/现场演示须工程团队统一排期，不宜在核实前写死绝对承诺。"
+        : "依据项目原始记录与通用交付边界，未经研发或交付团队核实的技术指标、兼容范围及排期时间，不宜在对外版本中写死绝对承诺。",
       suggestedFix:
-        "相关接口数据范围待研发核对对应固件清单后确认，现场样机演示将由工程团队统一排期安排。",
-      sourceRef: "《汐眼 S2 产品说明书》技术与排期边界",
+        "具体技术指标与接口开放范围待技术团队核实清单后确认，现场演示或交付排期将由相关团队统一协调。",
+      sourceRef: hasS2Manual
+        ? "项目产品说明边界（技术与排期）"
+        : "通用发前防越界规则（未核实勿绝对承诺）",
     },
   ];
 
@@ -132,7 +141,9 @@ export function runLocalAudit(
             suggestedFix:
               block.id === "docHeaderBrand"
                 ? `${version.docTitle.replace(/（.*?）|\(.*?\)/g, "").trim()}（样页）`
-                : "带缆水下观察设备定点采集",
+                : hasProjectSpecificBrand(m[0]) && /汐眼|沧汀/.test(m[0])
+                  ? "专业设备定点采集"
+                  : "项目合作执行团队",
             sourceRef:
               enabledRules.find((r) => r.type === "mask_brand")?.sourceRef ||
               materials[0]?.title,
@@ -364,7 +375,7 @@ export function runLocalAssistant(
       reply:
         changes.length > 0
           ? `已按您的指令完成本地快速改稿：${changes.join("；")}。左侧画布已热更新，建议可再次点击「重新语义审校」确认。`
-          : "已收到您的改稿指令，当前为本地兜底引擎，暂未匹配到特定快捷替换模式；请检查 DeepSeek 服务状态或尝试更具体的指令（如“一键脱敏去报价”、“切换 A4 横向”、“禁提南渡桥”）。",
+          : "已收到您的改稿指令，当前为本地兜底引擎，暂未匹配到特定快捷替换模式；可尝试更具体的指令（如“一键脱敏去报价”、“切换 A4 横向”、“禁提某关键词”）。",
       patchedVersion: Object.keys(patch).length > 0 ? patch : undefined,
       addedRules: addedRules.length > 0 ? addedRules : undefined,
       appliedSummary: changes.length > 0 ? changes.join(" · ") : undefined,

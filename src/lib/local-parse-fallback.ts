@@ -40,6 +40,18 @@ function nowStamp(): string {
   return `${d.getFullYear()}-${mm}-${dd} ${hh}:${min}`;
 }
 
+function extractBannedTermsFromNotes(notes: string): string[] {
+  const terms = new Set<string>();
+  const matches = notes.matchAll(
+    /(?:别放|别提|禁提|严禁出现|不要出现|勿提)[“"'「]?([^”"'」，。；、\s]{2,12})[”"'」]?/g
+  );
+  for (const m of matches) {
+    const t = m[1]?.trim().replace(/(?:公司名|产品名|等|字样)$/g, "").trim();
+    if (t && t.length >= 2) terms.add(t);
+  }
+  return Array.from(terms);
+}
+
 function deriveRulesFromNotes(
   versionId: string,
   role: AudienceRole,
@@ -48,10 +60,11 @@ function deriveRulesFromNotes(
 ): GuardrailRule[] {
   const rules: GuardrailRule[] = [];
   const combined = `${notes} ${tags.join(" ")}`;
+  const dynamicBanned = extractBannedTermsFromNotes(combined);
 
   if (
     role === "client" ||
-    /白标|公司名|原厂|脱敏|品牌|沧汀|宣传|公司介绍/.test(combined)
+    /白标|公司名|原厂|脱敏|品牌|宣传|公司介绍|荣誉墙/.test(combined)
   ) {
     rules.push({
       id: `${versionId}-rule-brand`,
@@ -60,9 +73,24 @@ function deriveRulesFromNotes(
       enabled: true,
       description:
         notes.trim() ||
-        "面向业主或外部审阅者时，严禁出现原厂公司名、产品型号或研发身份暗示。",
-      keywords: ["沧汀", "汐眼", "原厂", "企业简介", "公司介绍"],
+        "面向客户或最终业主时，严禁出现敏感原厂身份、内部角色称谓或客户明确拒绝的宣传介绍。",
+      keywords: Array.from(
+        new Set(["原厂", "企业简介", "公司介绍", "公司荣誉墙", "内部底价", ...dynamicBanned])
+      ),
       sourceRef: "新建版本注意事项",
+    });
+  }
+
+  if (role === "client" || /未核实|排期|承诺|指标|边界|评估|暂未确认/.test(combined)) {
+    rules.push({
+      id: `${versionId}-rule-overpromise`,
+      label: "防越界承诺：未核实项勿写死",
+      type: "custom_semantic",
+      enabled: true,
+      description:
+        "凡原始沟通记录或产品说明中尚待研发/工程团队确认的技术指标、兼容范围或交付排期，严禁在对外版本中写死绝对承诺。",
+      keywords: ["100%保证", "绝对支持", "保证上线", "直接带样机"],
+      sourceRef: "通用发前防越界原则",
     });
   }
 
@@ -176,19 +204,25 @@ function detectInitialIssues(
   const hasPriceRule = version.rules.some((r) => r.enabled && r.type === "block_price");
   const hasLayoutRule = version.rules.some((r) => r.enabled && r.type === "layout_a4");
 
-  if (hasBrandRule && /(沧汀|汐眼)/.test(version.docHeaderBrand)) {
-    issues.push({
-      id: makeId("iss-brand"),
-      severity: "high",
-      category: "brand_leak",
-      title: "页眉含待脱敏原厂信息",
-      reason: "当前版本开启了白标/脱敏规则，页眉中仍包含原厂品牌字样。",
-      targetBlockId: "docHeaderBrand",
-      matchedText: version.docHeaderBrand,
-      suggestedFix: `${version.docTitle.replace(/（.*?）|\(.*?\)/g, "").trim()} · 审阅样页`,
-      sourceRef: "本地规则初筛（接入 DeepSeek 后将执行三层语义复检）",
-      resolved: false,
-    });
+  if (hasBrandRule) {
+    const brandRule = version.rules.find((r) => r.enabled && r.type === "mask_brand");
+    const hitKw = (brandRule?.keywords ?? []).find(
+      (kw) => kw.length >= 2 && version.docHeaderBrand.includes(kw)
+    );
+    if (hitKw) {
+      issues.push({
+        id: makeId("iss-brand"),
+        severity: "high",
+        category: "brand_leak",
+        title: "页眉含待脱敏品牌或宣传信息",
+        reason: `当前版本开启了白标/脱敏规则，页眉中仍包含敏感词「${hitKw}」。`,
+        targetBlockId: "docHeaderBrand",
+        matchedText: version.docHeaderBrand,
+        suggestedFix: `${version.docTitle.replace(/（.*?）|\(.*?\)/g, "").trim()} · 审阅样页`,
+        sourceRef: "新建项目本地初筛",
+        resolved: false,
+      });
+    }
   }
 
   if (hasPriceRule) {
@@ -412,7 +446,7 @@ export function buildLocalProjectFromDraft(
         role: "assistant",
         intent: "query",
         engine: "local_fallback",
-        content: `已通过 **本地初筛引擎** 完成「${input.name.trim()}」建项解析，生成 **${versions.length} 个受众版本**、提取 **${gaps.length} 项待补缺口**。配置 DeepSeek API Key 并进入 Phase 3 后，即可体验三层语义审校与自然语言改稿。`,
+        content: `已为您整理好「${input.name.trim()}」的原始记录，生成 **${versions.length} 个收件人版本**并提取 **${gaps.length} 项待确认事项**。建议先在上方「发前纠错」核查敏感信息、未核实承诺与排版边界，也可以直接在这里向我提问或提改稿要求。`,
         timestamp: timestamp.slice(11),
       },
     ],

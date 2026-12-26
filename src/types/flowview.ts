@@ -13,7 +13,7 @@ export interface GuardrailRule {
   enabled: boolean;
   description: string; // 直接拼入 DeepSeek 审校 Prompt 的语义规则描述
   keywords?: string[]; // 辅助本地毫秒级高亮与兜底检测
-  sourceRef?: string; // 如 "贺旭 13:49 微信"
+  sourceRef?: string; // 如 "客户沟通记录 13:49"
 }
 
 export interface AuditIssue {
@@ -94,7 +94,9 @@ export interface ProjectVersion {
   printOrientation: "portrait" | "landscape";
 
   // 场景化增强交互块（按需挂载，有则渲染专项高光交互）
-  inspectionRows?: InspectionRow[]; // 挂载时激活「索引宽表 + 照片↔视频时间轴跳秒播放器」
+  inspectionRows?: InspectionRow[]; // 挂载时激活「通用视频时间码索引表 + 原片/仿真跳秒播放器」
+  videoIndexTitle?: string; // 可选自定义视频索引表标题
+  videoIndexColumns?: [string, string, string, string, string, string, string]; // 可选自定义 7 列表头
   quoteHeader?: string; // 挂载时激活「锁定抬头报价单 + 待补配件挂起槽」
   quoteItems?: QuoteItem[];
   wechatReplyDraft?: string;
@@ -109,7 +111,7 @@ export interface ProjectVersion {
 
 export interface SourceMaterial {
   id: string;
-  type: "crm_card" | "transcript" | "note" | "wechat" | "excel" | "appended";
+  type: "crm_card" | "transcript" | "note" | "wechat" | "excel" | "manual" | "appended";
   title: string;
   timestamp: string;
   content: string;
@@ -165,8 +167,9 @@ export interface Project {
   id: string;
   code: string;
   name: string;
-  sceneTag: string; // 如 "桥梁巡查 · 渠道三方"
-  isFeaturedDemo?: boolean; // 标记场景 B 主攻标杆卡
+  sceneTag: string; // 如 "工程巡查 · 渠道三方"
+  status?: "active" | "completed";
+  isFeaturedDemo?: boolean; // 标记首页主攻标杆卡
   statusHighlight?: ProjectStatusHighlight; // 无高危越界时首页卡片展示的关键状态提示
   deadline?: string;
   updatedAt: string;
@@ -183,6 +186,14 @@ export interface AppliedFixRecord {
   targetBlockId?: string;
   beforeText: string;
   afterText: string;
+}
+
+export interface StickyNote {
+  id: string;
+  content: string;
+  color: "amber" | "blue" | "emerald" | "violet";
+  done: boolean;
+  updatedAt: string;
 }
 
 export interface ExportHistoryItem {

@@ -13,20 +13,66 @@ export function CrossProjectAlertBar({ projects }: CrossProjectAlertBarProps) {
   const [dismissed, setDismissed] = useState(false);
   if (dismissed) return null;
 
-  const bridgeProject = projects.find((p) => p.id === "ct-26110");
-  const damProject = projects.find((p) => p.id === "ct-26114");
+  const activeProjects = projects.filter((p) => p.status !== "completed");
 
-  const hasBridgeOverflow = Boolean(
-    bridgeProject?.versions.some((v) =>
-      v.issues.some((i) => !i.resolved && i.category === "layout_overflow")
-    )
-  );
-  const crossGap = damProject?.gaps.find(
-    (g) => !g.resolved && g.linkedProjectId === "ct-26110"
-  );
+  // Data-driven cross-project linked gap detection (works for any project pair)
+  let linkedAlert: {
+    sourceProject: Project;
+    targetProject: Project;
+    text: string;
+    href: string;
+    ctaLabel: string;
+  } | null = null;
 
-  // Priority 1: Original CT-26114 -> CT-26110 cross-project print overflow clue
-  if (bridgeProject && crossGap && hasBridgeOverflow) {
+  for (const sourceProject of activeProjects) {
+    for (const gap of sourceProject.gaps) {
+      if (gap.resolved || !gap.linkedProjectId) continue;
+      const targetProject = activeProjects.find(
+        (p) => p.id === gap.linkedProjectId
+      );
+      if (!targetProject) continue;
+
+      const isPrintGap =
+        gap.linkedTargetBlock === "inspectionRows" ||
+        /打印|右列|裁切|横向/.test(gap.text);
+
+      const targetStillNeedsFix = isPrintGap
+        ? targetProject.versions.some((v) =>
+            v.issues.some((i) => !i.resolved && i.category === "layout_overflow")
+          )
+        : targetProject.versions.some((v) =>
+            v.issues.some((i) => !i.resolved)
+          );
+
+      if (!targetStillNeedsFix) continue;
+
+      const targetVersion =
+        targetProject.versions.find((v) =>
+          v.issues.some(
+            (i) =>
+              !i.resolved &&
+              (isPrintGap ? i.category === "layout_overflow" : true)
+          )
+        ) ?? targetProject.versions[0];
+
+      const params = new URLSearchParams();
+      if (targetVersion?.id) params.set("version", targetVersion.id);
+      if (gap.linkedTargetBlock) params.set("locate", gap.linkedTargetBlock);
+      if (isPrintGap) params.set("printCheck", "1");
+
+      linkedAlert = {
+        sourceProject,
+        targetProject,
+        text: gap.text,
+        href: `/workspace/${targetProject.id}?${params.toString()}`,
+        ctaLabel: gap.linkedActionLabel || `前往「${targetProject.code}」处理`,
+      };
+      break;
+    }
+    if (linkedAlert) break;
+  }
+
+  if (linkedAlert) {
     return (
       <div className="flowview-glass-panel flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[#C7D2FE]/90 bg-[#EEF2FF]/70 px-4 py-2.5 text-[12px] text-[#312E81]">
         <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -35,16 +81,16 @@ export function CrossProjectAlertBar({ projects }: CrossProjectAlertBarProps) {
             跨项目提醒
           </span>
           <span className="truncate font-medium">
-            贺旭在「砚湖水库」沟通中提到：望桐桥 7 号墩 PDF 打印最右列被裁切，请调为横向后再发。
+            关联「{linkedAlert.sourceProject.name}」：{linkedAlert.text}
           </span>
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
           <Link
-            href="/workspace/ct-26110?version=ver-b-client&locate=inspectionRows&printCheck=1"
+            href={linkedAlert.href}
             className="inline-flex items-center gap-1 rounded-lg bg-[#4F46E5] px-3 py-1 text-[11.5px] font-semibold text-white shadow-2xs transition-colors hover:bg-[#4338CA]"
           >
-            立即去望桐桥修复
+            {linkedAlert.ctaLabel}
             <ArrowRight className="h-3 w-3" />
           </Link>
           <button
@@ -60,8 +106,8 @@ export function CrossProjectAlertBar({ projects }: CrossProjectAlertBarProps) {
     );
   }
 
-  // Fallback: concise summary of remaining high-risk drafts across projects
-  const riskyProjects = projects.filter((p) =>
+  // Fallback: concise summary of remaining high-risk active drafts
+  const riskyProjects = activeProjects.filter((p) =>
     p.versions.some((v) =>
       v.issues.some((i) => !i.resolved && i.severity === "high")
     )
@@ -89,7 +135,7 @@ export function CrossProjectAlertBar({ projects }: CrossProjectAlertBarProps) {
           发前待办
         </span>
         <span className="truncate font-medium">
-          当前共有 {riskyProjects.length} 个项目、{totalHigh} 处发前风险待处理，建议优先核对「{firstRisk.name}」。
+          当前共有 {riskyProjects.length} 个进行中项目、{totalHigh} 处发前风险待处理，建议优先核对「{firstRisk.name}」。
         </span>
       </div>
 

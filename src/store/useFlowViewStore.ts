@@ -393,7 +393,7 @@ export const useFlowViewStore = create<FlowViewState>()(
         }),
     }),
     {
-      name: "flowview-workspace-v2",
+      name: "flowview-workspace-v3",
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({
         projects: state.projects,

@@ -135,7 +135,7 @@ export function RuleSettingsTab({
         <Input
           value={label}
           onChange={(e) => setLabel(e.target.value)}
-          placeholder="规则短名，如：禁提南渡桥"
+          placeholder="规则短名，如：禁提内部底价 / 未定交期"
           className="h-8 bg-white text-[12px]"
         />
         <Input

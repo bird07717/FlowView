@@ -35,9 +35,9 @@ interface AppendMaterialModalProps {
 }
 
 function getQuickExamplesForProject(
-  projectId: string
+  project: Project
 ): { label: string; text: string }[] {
-  if (projectId === "ct-26107") {
+  if (project.id === "ct-26107") {
     return [
       {
         label: "示例 1：研发核实固件时间戳 + 禁写死双机交期",
@@ -49,28 +49,60 @@ function getQuickExamplesForProject(
       },
     ];
   }
-  if (projectId === "ct-26114") {
+  if (project.id === "ct-26114") {
     return [
       {
         label: "示例 1：确认水深 6.5m 渔网工况 + 禁承诺机械爪清网",
         text: "现场补充确认：进水口水深约 6.5 米，缠绕物为废弃尼龙渔网；研发反馈展会轻型夹爪夹不动渔网，给邱主任的协同单里别提能顺带清理渔网，给贺工的清理项继续保持留空待特种工装核价。",
       },
       {
-        label: "示例 2：跨项目反馈望桐 7 号墩宽表打印丢列",
+        label: "示例 2：反馈宽表打印丢列需改横向排版",
         text: "补充反馈：上次那种多列宽表竖版打印出来最右边一列没了，后续含宽表版本统一调整为 A4 横向防截断排版。",
       },
     ];
   }
-  return [
-    {
-      label: "示例 1：确认配件 1.5 万补入渠道价 + 业主页禁提南渡桥",
-      text: "刚确认一线作业人员需求：选配确定加一个「水下定位信标附件」（按目录价 1.5 万算进沅砺那份渠道报价里）。另外周一给袁工看的那页样例里，千万别提“南渡桥”三个字，中心这次只批了望桐桥专项经费。",
-    },
-    {
-      label: "示例 2：反馈宽表打印丢列 + 内部核定单桥底价 3.8 万",
-      text: "望桐 7 号墩那张表打印出来最右边一列被裁掉了，需调成横向防截断；另外闫姐刚核完单跑望桐桥服务含往返差旅内部底价按 3.8 万掌握（仅内部留底，别放对外版本里）。",
-    },
-  ];
+  if (project.id === "ct-26110") {
+    return [
+      {
+        label: "示例 1：确认配件 1.5 万补入渠道价 + 业主页禁提南渡桥",
+        text: "刚确认一线作业人员需求：选配确定加一个「水下定位信标附件」（按目录价 1.5 万算进沅砺那份渠道报价里）。另外周一给袁工看的那页样例里，千万别提“南渡桥”三个字，中心这次只批了望桐桥专项经费。",
+      },
+      {
+        label: "示例 2：反馈宽表打印丢列 + 内部核定单桥底价 3.8 万",
+        text: "望桐 7 号墩那张表打印出来最右边一列被裁掉了，需调成横向防截断；另外闫姐刚核完单跑望桐桥服务含往返差旅内部底价按 3.8 万掌握（仅内部留底，别放对外版本里）。",
+      },
+    ];
+  }
+
+  // Generic dynamic suggestions for ANY new user/company project
+  const openGap = project.gaps.find((g) => !g.resolved);
+  const clientVer = project.versions.find((v) => v.role === "client");
+  const partnerVer = project.versions.find((v) => v.role === "partner");
+  const internalVer = project.versions.find((v) => v.role === "internal");
+
+  const suggestions: { label: string; text: string }[] = [];
+  if (openGap) {
+    suggestions.push({
+      label: `补充待确认项：${openGap.text.slice(0, 16)}${openGap.text.length > 16 ? "…" : ""}`,
+      text: `最新沟通已确认「${openGap.text}」：具体参数待双方最终书面核对；${clientVer ? `发给「${clientVer.name}」的版本里请先保持审慎口径勿写死绝对承诺` : "对外版本保持审慎表述"}${internalVer ? `，请同步记录到「${internalVer.name}」跟进。` : "。"}`,
+    });
+  } else {
+    suggestions.push({
+      label: "补充最新技术/交付边界确认",
+      text: `技术团队刚反馈：核心功能按标准版先交付，定制项仍需评估工期；${clientVer ? `在「${clientVer.name}」中补充分阶段说明，勿提前承诺未定交付日期。` : "请同步更新至各受众版本。"}`,
+    });
+  }
+
+  suggestions.push({
+    label: partnerVer
+      ? "补充报价变更与内部底价（自动隔离对外版）"
+      : "补充内部核价结论与新增禁提红线",
+    text: partnerVer
+      ? `商务刚确认选配项参考价 2 万元（写入「${partnerVer.name}」待复核，严禁泄露至业主对外版）；另外对外沟通中请勿提及未确认的二期总预算。`
+      : "内部复核补充：本项目实施成本底价仅限内部留底，严禁出现在给客户的版本里；并补充记录客户希望下周先看一页核心摘要。",
+  });
+
+  return suggestions;
 }
 
 export function AppendMaterialModal({
@@ -83,7 +115,7 @@ export function AppendMaterialModal({
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<AppendRippleResult | null>(null);
 
-  const examples = getQuickExamplesForProject(project.id);
+  const examples = getQuickExamplesForProject(project);
 
   const handleAnalyze = async () => {
     if (!text.trim()) {

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  BookOpen,
   FileSpreadsheet,
   FileText,
   MessageSquareText,
@@ -49,6 +50,10 @@ const MATERIAL_META: Record<
   excel: {
     label: "表格附件",
     icon: <FileSpreadsheet className="h-3.5 w-3.5 text-[#0284C7]" />,
+  },
+  manual: {
+    label: "产品说明",
+    icon: <BookOpen className="h-3.5 w-3.5 text-[#4F46E5]" />,
   },
   appended: {
     label: "追加物料",

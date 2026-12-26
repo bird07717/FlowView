@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
+  BookOpen,
   Check,
   Copy,
   ExternalLink,
@@ -41,6 +42,8 @@ function getMaterialIcon(type: SourceMaterial["type"]) {
       return <Mic className="h-3.5 w-3.5 shrink-0 text-[#7C3AED]" />;
     case "note":
       return <NotebookPen className="h-3.5 w-3.5 shrink-0 text-[#D97706]" />;
+    case "manual":
+      return <BookOpen className="h-3.5 w-3.5 shrink-0 text-[#4F46E5]" />;
     default:
       return <FileText className="h-3.5 w-3.5 shrink-0 text-[#475569]" />;
   }
