@@ -91,6 +91,25 @@ export function runLocalAudit(
     /[^\n。；;]*(\d+(\.\d+)?\s*万元?|\d+\s*万\s*\d*|打包价|结算底价|参考价|报价)[^\n。；;]*/,
   ];
 
+  const overpromisePatterns: Array<{
+    regex: RegExp;
+    title: string;
+    reason: string;
+    suggestedFix: string;
+    sourceRef: string;
+  }> = [
+    {
+      regex:
+        /[^\n。；;]*(?:可直接导出每帧(?:独立)?精[确准]时间戳|每帧精[准确]时间戳|直接带样机|100%支持|绝对支持|保证[^，。；\n]*清完|48\s*万元?[^。\n]*整包配置)[^\n。；;]*/,
+      title: "存在未核实的技术/排期承诺",
+      reason:
+        "依据《汐眼 S2 产品说明书》与沟通记录，科研数据开放范围须以对应固件接口清单为准，借测/现场演示须工程团队统一排期，不宜在核实前写死绝对承诺。",
+      suggestedFix:
+        "相关接口数据范围待研发核对对应固件清单后确认，现场样机演示将由工程团队统一排期安排。",
+      sourceRef: "《汐眼 S2 产品说明书》技术与排期边界",
+    },
+  ];
+
   for (const block of blocks) {
     if (!block.text.trim()) continue;
 
@@ -146,6 +165,27 @@ export function runLocalAudit(
             resolved: false,
           });
           break;
+        }
+      }
+    }
+
+    // L4 Product manual overpromise boundary checks (client/partner versions)
+    if (version.role !== "internal") {
+      for (const ruleDef of overpromisePatterns) {
+        const m = block.text.match(ruleDef.regex);
+        if (m?.[0]) {
+          pushIssue({
+            id: makeId("iss-overpromise"),
+            severity: "high",
+            category: "overpromise",
+            title: ruleDef.title,
+            reason: ruleDef.reason,
+            targetBlockId: block.id,
+            matchedText: m[0].trim(),
+            suggestedFix: ruleDef.suggestedFix,
+            sourceRef: ruleDef.sourceRef,
+            resolved: false,
+          });
         }
       }
     }

@@ -328,7 +328,7 @@ export const useFlowViewStore = create<FlowViewState>()(
         }),
     }),
     {
-      name: "flowview-workspace-v1",
+      name: "flowview-workspace-v2",
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({
         projects: state.projects,

@@ -24,7 +24,8 @@ export interface AuditIssue {
     | "price_leak"
     | "header_mismatch"
     | "layout_overflow"
-    | "semantic_risk";
+    | "semantic_risk"
+    | "overpromise";
   title: string;
   reason: string;
   targetBlockId?: string; // 精确指向左侧命中的内容块 ID，支持一键滚动定位
@@ -70,6 +71,7 @@ export interface HiddenOpportunity {
   estimatedValue: string;
   evidence: string;
   status: "pending" | "converted" | "dismissed";
+  convertedProjectId?: string;
 }
 
 export interface ProjectVersion {
@@ -119,6 +121,9 @@ export interface ProjectGap {
   text: string;
   sourceRef: string;
   resolved: boolean;
+  linkedProjectId?: string;
+  linkedTargetBlock?: string;
+  linkedActionLabel?: string;
 }
 
 export interface VersionRippleAction {

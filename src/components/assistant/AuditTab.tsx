@@ -215,11 +215,13 @@ export function AuditTab({
             const isFocused = focusedIssueId === iss.id;
 
             const badgeLabel =
-              iss.category === "semantic_risk"
-                ? "隐性泄密"
-                : isLayout
-                  ? "排版溢出"
-                  : "敏感词";
+              iss.category === "overpromise"
+                ? "未核实承诺"
+                : iss.category === "semantic_risk"
+                  ? "隐性泄密"
+                  : isLayout
+                    ? "排版溢出"
+                    : "敏感词";
 
             return (
               <div
