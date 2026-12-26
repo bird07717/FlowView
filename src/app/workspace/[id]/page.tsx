@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { WorkspaceHeader } from "@/components/workspace/WorkspaceHeader";
 import { DeliverableCanvas } from "@/components/workspace/DeliverableCanvas";
 import { ExportConfirmModal } from "@/components/workspace/ExportConfirmModal";
+import { PostExportCompanionModal } from "@/components/workspace/PostExportCompanionModal";
 import { SharePreviewModal } from "@/components/workspace/SharePreviewModal";
 import { FlowViewAssistant } from "@/components/assistant/FlowViewAssistant";
 import { useFlowViewStore } from "@/store/useFlowViewStore";
@@ -17,7 +18,6 @@ import { computeAllFixesPatch, computeIssueFixPatch } from "@/lib/apply-issue-fi
 import { exportVersionToPdf } from "@/lib/export-pdf";
 import { exportVersionToDocx } from "@/lib/export-docx";
 import { buildWechatText, copyVersionToWechat } from "@/lib/export-wechat";
-import { buildOutboundCompanionNote } from "@/lib/sales-collab-kit";
 import type {
   AppliedFixRecord,
   AuditIssue,
@@ -76,6 +76,17 @@ export default function WorkspacePage() {
   const [pendingExportFormat, setPendingExportFormat] = useState<
     "pdf" | "docx" | "wechat" | null
   >(null);
+  const [postExportState, setPostExportState] = useState<{
+    open: boolean;
+    format: "pdf" | "docx" | "wechat";
+    version: ProjectVersion | null;
+    compliancePassed: boolean;
+  }>({
+    open: false,
+    format: "pdf",
+    version: null,
+    compliancePassed: true,
+  });
   const [undoRecordsByVersion, setUndoRecordsByVersion] = useState<
     Record<
       string,
@@ -357,39 +368,20 @@ export default function WorkspacePage() {
     compliancePassed: boolean
   ) => {
     const snapshotText = buildWechatText(project.name, versionToExport);
-    const companion = buildOutboundCompanionNote(project, versionToExport);
     try {
       if (format === "pdf") {
         toast.loading("正在生成防截断高清 PDF...", { id: "export-task" });
         await exportVersionToPdf(project.name, versionToExport);
-        toast.success("PDF 已下载 · 可顺手复制伴随话术发给对方", {
-          id: "export-task",
-          action: {
-            label: "复制伴随话术",
-            onClick: () => {
-              void navigator.clipboard.writeText(companion.message);
-              toast.success("已复制防串台伴随发送话术");
-            },
-          },
-        });
+        toast.success("PDF 已下载完成", { id: "export-task" });
       } else if (format === "docx") {
         toast.loading("正在生成自适应中文 Word (.docx)...", {
           id: "export-task",
         });
         await exportVersionToDocx(project.name, versionToExport);
-        toast.success("Word 已下载 · 可顺手复制伴随话术发给对方", {
-          id: "export-task",
-          action: {
-            label: "复制伴随话术",
-            onClick: () => {
-              void navigator.clipboard.writeText(companion.message);
-              toast.success("已复制防串台伴随发送话术");
-            },
-          },
-        });
+        toast.success("Word (.docx) 已下载完成", { id: "export-task" });
       } else {
         await copyVersionToWechat(project.name, versionToExport);
-        toast.success("微信排版纯文本已复制至剪贴板（已归档至首页历史）");
+        toast.success("微信排版纯文本已复制至剪贴板");
       }
 
       addExportHistory({
@@ -404,6 +396,13 @@ export default function WorkspacePage() {
         compliancePassed,
         snapshotText,
         versionSnapshot: JSON.parse(JSON.stringify(versionToExport)) as ProjectVersion,
+      });
+
+      setPostExportState({
+        open: true,
+        format,
+        version: versionToExport,
+        compliancePassed,
       });
     } catch (error) {
       toast.error(
@@ -536,8 +535,13 @@ export default function WorkspacePage() {
         onOpenChange={(open) => {
           if (!open) setPendingExportFormat(null);
         }}
+        versionName={activeVersion.name}
         format={pendingExportFormat ?? "pdf"}
         issues={pendingExportFormat ? blockingIssues(pendingExportFormat) : []}
+        onGoToAudit={() => {
+          setPendingExportFormat(null);
+          setAssistantTab("audit");
+        }}
         onFixAndExport={() => {
           const fmt = pendingExportFormat;
           if (!fmt) return;
@@ -553,6 +557,18 @@ export default function WorkspacePage() {
           setPendingExportFormat(null);
           void executeExport(fmt, activeVersion, false);
         }}
+      />
+
+      {/* Post-export companion WeChat message modal */}
+      <PostExportCompanionModal
+        open={postExportState.open}
+        onOpenChange={(open) =>
+          setPostExportState((prev) => ({ ...prev, open }))
+        }
+        project={project}
+        version={postExportState.version}
+        format={postExportState.format}
+        compliancePassed={postExportState.compliancePassed}
       />
 
       {/* Clean White-Label Share Preview Modal */}
