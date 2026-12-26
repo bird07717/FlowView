@@ -49,6 +49,7 @@ interface FlowViewAssistantProps {
   ) => void;
   onSelectVersion?: (versionId: string) => void;
   externalSourceTrigger?: { nonce: number; ref?: string } | null;
+  externalAppendTrigger?: { nonce: number; text: string } | null;
 }
 
 function nowTime(): string {
@@ -78,6 +79,7 @@ export function FlowViewAssistant({
   onApplyCrossViewAppend,
   onSelectVersion,
   externalSourceTrigger,
+  externalAppendTrigger,
 }: FlowViewAssistantProps) {
   const [engine, setEngine] = useState<"deepseek" | "local_fallback" | null>(
     null
@@ -90,6 +92,7 @@ export function FlowViewAssistant({
   const [materialsOpen, setMaterialsOpen] = useState(false);
   const [highlightRef, setHighlightRef] = useState<string | null>(null);
   const [appendOpen, setAppendOpen] = useState(false);
+  const [appendInitText, setAppendInitText] = useState<string>("");
 
   const currentTab: AssistantTabKey =
     activeTab === "chat" || activeTab === "materials" ? activeTab : "audit";
@@ -134,6 +137,12 @@ export function FlowViewAssistant({
     setHighlightRef(externalSourceTrigger.ref ?? null);
     setMaterialsOpen(true);
   }, [externalSourceTrigger]);
+
+  useEffect(() => {
+    if (!externalAppendTrigger) return;
+    setAppendInitText(externalAppendTrigger.text);
+    setAppendOpen(true);
+  }, [externalAppendTrigger]);
 
   const handleRunAudit = async (overrideVersion?: ProjectVersion) => {
     const targetVersion = overrideVersion ?? version;
@@ -412,8 +421,12 @@ export function FlowViewAssistant({
 
       <AppendMaterialModal
         open={appendOpen}
-        onOpenChange={setAppendOpen}
+        onOpenChange={(next) => {
+          setAppendOpen(next);
+          if (!next) setAppendInitText("");
+        }}
         project={project}
+        initialText={appendInitText}
         onApplyRipple={(rawText, result) => {
           const material: SourceMaterial = {
             id: `mat-app-${Date.now().toString(36)}`,

@@ -10,6 +10,7 @@ import type {
   Project,
   ProjectVersion,
   SourceMaterial,
+  StickyNote,
   ChatMessage,
 } from "@/types/flowview";
 import { SEED_EXPORT_HISTORY, SEED_PROJECTS } from "@/data/seed-projects";
@@ -19,9 +20,27 @@ function cloneData<T>(data: T): T {
   return JSON.parse(JSON.stringify(data)) as T;
 }
 
+const SEED_STICKY_NOTES: StickyNote[] = [
+  {
+    id: "sticky-1",
+    content: "刚接完客户电话：下周方案先不塞公司介绍，内部核价底价和对外报价记得拆两份发。",
+    color: "amber",
+    done: false,
+    updatedAt: "今天",
+  },
+  {
+    id: "sticky-2",
+    content: "待向研发同事确认：接口开放范围和现场演示排期，没确认前对外文档先留白。",
+    color: "blue",
+    done: false,
+    updatedAt: "今天",
+  },
+];
+
 interface FlowViewState {
   projects: Project[];
   exportHistory: ExportHistoryItem[];
+  stickyNotes: StickyNote[];
   customApiKey: string;
   tourDismissed: boolean;
 
@@ -61,6 +80,10 @@ interface FlowViewState {
   addChatMessage: (projectId: string, msg: ChatMessage) => void;
   addExportHistory: (item: ExportHistoryItem) => void;
   deleteExportHistory: (id: string) => void;
+  addStickyNote: (color?: StickyNote["color"]) => void;
+  updateStickyNote: (id: string, content: string) => void;
+  toggleStickyNoteDone: (id: string) => void;
+  deleteStickyNote: (id: string) => void;
   setCustomApiKey: (key: string) => void;
   setTourDismissed: (dismissed: boolean) => void;
   resetDemoData: () => void;
@@ -96,6 +119,7 @@ export const useFlowViewStore = create<FlowViewState>()(
     (set) => ({
       projects: cloneData(SEED_PROJECTS),
       exportHistory: cloneData(SEED_EXPORT_HISTORY),
+      stickyNotes: cloneData(SEED_STICKY_NOTES),
       customApiKey: "",
       tourDismissed: false,
 
@@ -395,6 +419,47 @@ export const useFlowViewStore = create<FlowViewState>()(
           exportHistory: state.exportHistory.filter((item) => item.id !== id),
         })),
 
+      addStickyNote: (color) =>
+        set((state) => {
+          const palette: StickyNote["color"][] = [
+            "amber",
+            "blue",
+            "emerald",
+            "violet",
+          ];
+          const nextColor =
+            color ?? palette[state.stickyNotes.length % palette.length];
+          const note: StickyNote = {
+            id: `sticky-${Date.now().toString(36)}`,
+            content: "",
+            color: nextColor,
+            done: false,
+            updatedAt: nowStamp().slice(11),
+          };
+          return { stickyNotes: [note, ...state.stickyNotes] };
+        }),
+
+      updateStickyNote: (id, content) =>
+        set((state) => ({
+          stickyNotes: state.stickyNotes.map((n) =>
+            n.id === id
+              ? { ...n, content, updatedAt: nowStamp().slice(11) }
+              : n
+          ),
+        })),
+
+      toggleStickyNoteDone: (id) =>
+        set((state) => ({
+          stickyNotes: state.stickyNotes.map((n) =>
+            n.id === id ? { ...n, done: !n.done } : n
+          ),
+        })),
+
+      deleteStickyNote: (id) =>
+        set((state) => ({
+          stickyNotes: state.stickyNotes.filter((n) => n.id !== id),
+        })),
+
       setCustomApiKey: (key) => set({ customApiKey: key.trim() }),
 
       setTourDismissed: (dismissed) => set({ tourDismissed: dismissed }),
@@ -403,6 +468,7 @@ export const useFlowViewStore = create<FlowViewState>()(
         set({
           projects: cloneData(SEED_PROJECTS),
           exportHistory: cloneData(SEED_EXPORT_HISTORY),
+          stickyNotes: cloneData(SEED_STICKY_NOTES),
           tourDismissed: false,
         }),
     }),
@@ -412,6 +478,7 @@ export const useFlowViewStore = create<FlowViewState>()(
       partialize: (state) => ({
         projects: state.projects,
         exportHistory: state.exportHistory,
+        stickyNotes: state.stickyNotes,
         customApiKey: state.customApiKey,
         tourDismissed: state.tourDismissed,
       }),

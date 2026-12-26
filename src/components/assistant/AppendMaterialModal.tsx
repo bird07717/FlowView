@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowRight,
   CheckCircle2,
@@ -31,6 +31,7 @@ interface AppendMaterialModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   project: Project;
+  initialText?: string;
   onApplyRipple: (rawText: string, result: AppendRippleResult) => void;
 }
 
@@ -109,11 +110,19 @@ export function AppendMaterialModal({
   open,
   onOpenChange,
   project,
+  initialText,
   onApplyRipple,
 }: AppendMaterialModalProps) {
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<AppendRippleResult | null>(null);
+
+  useEffect(() => {
+    if (open && initialText && initialText.trim()) {
+      setText(initialText.trim());
+      setResult(null);
+    }
+  }, [open, initialText]);
 
   const examples = getQuickExamplesForProject(project);
 

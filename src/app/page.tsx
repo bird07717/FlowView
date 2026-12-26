@@ -10,6 +10,7 @@ import { ExportHistorySidebar } from "@/components/home/ExportHistorySidebar";
 import { WorkspaceBanner } from "@/components/home/WorkspaceBanner";
 import { CrossProjectAlertBar } from "@/components/home/CrossProjectAlertBar";
 import { ProjectGridRow } from "@/components/home/ProjectGridRow";
+import { StickyNotesBar } from "@/components/home/StickyNotesBar";
 import { QuickTourBanner } from "@/components/home/QuickTourBanner";
 import { AllProjectsDrawer } from "@/components/home/AllProjectsDrawer";
 import { CreateProjectModal } from "@/components/home/CreateProjectModal";
@@ -50,12 +51,17 @@ export default function HomePage() {
   const hydrated = useHydrated();
   const projects = useFlowViewStore((s) => s.projects);
   const exportHistory = useFlowViewStore((s) => s.exportHistory);
+  const stickyNotes = useFlowViewStore((s) => s.stickyNotes);
   const tourDismissed = useFlowViewStore((s) => s.tourDismissed);
   const addProject = useFlowViewStore((s) => s.addProject);
   const deleteProject = useFlowViewStore((s) => s.deleteProject);
   const toggleProjectCompleted = useFlowViewStore(
     (s) => s.toggleProjectCompleted
   );
+  const addStickyNote = useFlowViewStore((s) => s.addStickyNote);
+  const updateStickyNote = useFlowViewStore((s) => s.updateStickyNote);
+  const toggleStickyNoteDone = useFlowViewStore((s) => s.toggleStickyNoteDone);
+  const deleteStickyNote = useFlowViewStore((s) => s.deleteStickyNote);
   const setTourDismissed = useFlowViewStore((s) => s.setTourDismissed);
   const resetDemoData = useFlowViewStore((s) => s.resetDemoData);
 
@@ -233,6 +239,18 @@ export default function HomePage() {
               onOpenAllDrawer={() => setDrawerOpen(true)}
               onDeleteProject={handleDeleteProject}
               onToggleComplete={handleToggleComplete}
+            />
+
+            <StickyNotesBar
+              notes={stickyNotes}
+              projects={projects}
+              onAdd={() => addStickyNote()}
+              onUpdate={updateStickyNote}
+              onToggleDone={toggleStickyNoteDone}
+              onDelete={deleteStickyNote}
+              onCreateProjectFromNote={(content) =>
+                openPromptCreate({ prompt: content, files: [] })
+              }
             />
 
             {!tourDismissed ? (

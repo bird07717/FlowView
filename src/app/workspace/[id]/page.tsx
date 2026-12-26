@@ -76,6 +76,10 @@ export default function WorkspacePage() {
     nonce: number;
     ref?: string;
   } | null>(null);
+  const [externalAppendTrigger, setExternalAppendTrigger] = useState<{
+    nonce: number;
+    text: string;
+  } | null>(null);
   const [highlightedBlockId, setHighlightedBlockId] = useState<string | null>(
     null
   );
@@ -151,8 +155,9 @@ export default function WorkspacePage() {
     const locateParam = sp.get("locate");
     const printCheckParam = sp.get("printCheck");
     const previewParam = sp.get("preview");
+    const appendNoteParam = sp.get("appendNote");
 
-    if (!vParam && !locateParam && !printCheckParam && !previewParam) return;
+    if (!vParam && !locateParam && !printCheckParam && !previewParam && !appendNoteParam) return;
     urlHandledRef.current = true;
 
     if (vParam && project.versions.some((v) => v.id === vParam)) {
@@ -163,6 +168,14 @@ export default function WorkspacePage() {
     }
     if (printCheckParam === "1") {
       setForcePrintCheckNonce((n) => n + 1);
+    }
+    if (appendNoteParam && appendNoteParam.trim()) {
+      setAssistantTab("materials");
+      setExternalAppendTrigger({
+        nonce: Date.now(),
+        text: appendNoteParam.trim(),
+      });
+      toast.info("已带入首页随手记便签，点击「生成跨视角分发路线图」即可同步更新");
     }
     if (locateParam) {
       window.setTimeout(() => {
@@ -177,7 +190,7 @@ export default function WorkspacePage() {
       toast.info("已自动展开 A4 打印边界检查");
     }
 
-    if (locateParam || printCheckParam) {
+    if (locateParam || printCheckParam || appendNoteParam) {
       const cleanUrl = window.location.pathname + (previewParam === "1" ? "?preview=1" : "");
       window.history.replaceState({}, "", cleanUrl);
     }
@@ -592,6 +605,7 @@ export default function WorkspacePage() {
               setViewMode("editor");
             }}
             externalSourceTrigger={externalSourceTrigger}
+            externalAppendTrigger={externalAppendTrigger}
           />
         </aside>
       </main>
