@@ -124,7 +124,7 @@ function summarizePriceIsolation(ver: ProjectVersion): {
     const opps = ver.internalDealBoard.hiddenOpportunities;
     return {
       tone: "internal",
-      badge: "📊 拆单核价 Diff + 商机",
+      badge: "📊 拆单核价对比 + 新商机",
       detail:
         opps.length > 0
           ? `对比原商机核价差异，并捕获 ${opps.length} 项隐藏新商机（${opps[0]?.estimatedValue ?? "待评估"}）`
@@ -165,8 +165,8 @@ function summarizeDeliverableShape(ver: ProjectVersion): {
     }
     const layoutNote =
       ver.printOrientation === "landscape"
-        ? "A4 横向防截断已就绪"
-        : "A4 竖版宽表待切横向";
+        ? "A4 横向 1 页完整容纳"
+        : "A4 纵向宽表待切横向";
     return {
       icon: "video",
       label: `${ver.videoIndexTitle || DEFAULT_VIDEO_INDEX_TITLE}（${ver.inspectionRows.length} 条锚点）`,
@@ -183,7 +183,7 @@ function summarizeDeliverableShape(ver: ProjectVersion): {
   if (ver.internalDealBoard) {
     return {
       icon: "internal",
-      label: "CRM 原商机核价 Diff + 隐藏延伸商机拆分板",
+      label: "原项目卡核价对比 + 潜在新商机跟进面板",
       subtext: `${ver.sections.length} 个内部推进段落 · 仅限内部流转`,
     };
   }

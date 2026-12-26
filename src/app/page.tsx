@@ -11,7 +11,7 @@ import { WorkspaceBanner } from "@/components/home/WorkspaceBanner";
 import { CrossProjectAlertBar } from "@/components/home/CrossProjectAlertBar";
 import { ProjectGridRow } from "@/components/home/ProjectGridRow";
 import { StickyNotesBar } from "@/components/home/StickyNotesBar";
-import { QuickTourBanner } from "@/components/home/QuickTourBanner";
+import { ScenarioStoryGuide } from "@/components/home/ScenarioStoryGuide";
 import { AllProjectsDrawer } from "@/components/home/AllProjectsDrawer";
 import { CreateProjectModal } from "@/components/home/CreateProjectModal";
 import { HistoryPreviewModal } from "@/components/home/HistoryPreviewModal";
@@ -52,7 +52,6 @@ export default function HomePage() {
   const projects = useFlowViewStore((s) => s.projects);
   const exportHistory = useFlowViewStore((s) => s.exportHistory);
   const stickyNotes = useFlowViewStore((s) => s.stickyNotes);
-  const tourDismissed = useFlowViewStore((s) => s.tourDismissed);
   const addProject = useFlowViewStore((s) => s.addProject);
   const deleteProject = useFlowViewStore((s) => s.deleteProject);
   const toggleProjectCompleted = useFlowViewStore(
@@ -62,7 +61,6 @@ export default function HomePage() {
   const updateStickyNote = useFlowViewStore((s) => s.updateStickyNote);
   const toggleStickyNoteDone = useFlowViewStore((s) => s.toggleStickyNoteDone);
   const deleteStickyNote = useFlowViewStore((s) => s.deleteStickyNote);
-  const setTourDismissed = useFlowViewStore((s) => s.setTourDismissed);
   const resetDemoData = useFlowViewStore((s) => s.resetDemoData);
 
   const [hasServerKey, setHasServerKey] = useState(false);
@@ -264,13 +262,11 @@ export default function HomePage() {
                 openPromptCreate({ prompt: content, files: [] })
               }
             />
-
-            {!tourDismissed ? (
-              <QuickTourBanner onDismiss={() => setTourDismissed(true)} />
-            ) : null}
           </div>
         </main>
       </div>
+
+      <ScenarioStoryGuide />
 
       {/* Modals & Drawers */}
       <CreateProjectModal

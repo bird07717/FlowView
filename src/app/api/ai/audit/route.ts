@@ -248,8 +248,8 @@ export async function POST(req: Request) {
       summary:
         raw.summary ||
         (verifiedIssues.length === 0
-          ? "DeepSeek 三层语义审校通过，未发现串台或隐性越界风险。"
-          : `DeepSeek 检测到 ${verifiedIssues.length} 项风险提示，请逐项处理后再导出。`),
+          ? "发前检查通过，当前版本未发现敏感身份外露、价格混淆或过度承诺风险。"
+          : `发前检查发现 ${verifiedIssues.length} 项待处理风险，建议修改核对后再外发。`),
       issues: verifiedIssues,
     });
   } catch (error) {

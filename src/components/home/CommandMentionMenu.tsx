@@ -78,7 +78,7 @@ export const SLASH_COMMAND_OPTIONS: SlashCommandOption[] = [
     id: "append",
     slashDisplay: "/补充进展",
     label: "向项目补充新进展",
-    desc: "带入输入内容打开指定 @ 项目的跨视角分发路线图",
+    desc: "带入新消息打开指定 @ 项目的多版本同步更新预览",
     category: "project_action",
   },
   {

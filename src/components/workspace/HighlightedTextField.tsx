@@ -153,7 +153,7 @@ export function HighlightedTextField({
                 onClickHighlight(seg.issue);
               }
             }}
-            title={`${seg.issue.title}（点击查看下方红绿 Diff 或采纳改写）`}
+            title={`${seg.issue.title}（点击在右侧查看修改建议）`}
             className={cn(
               "mx-0.5 cursor-pointer rounded px-1 py-0.5 font-medium underline decoration-wavy underline-offset-4 transition-all",
               isHigh

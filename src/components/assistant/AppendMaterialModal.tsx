@@ -382,7 +382,7 @@ export function AppendMaterialModal({
 
       const nextResult: AppendRippleResult = {
         engine: data.engine ?? "local_fallback",
-        summary: data.summary ?? "已完成跨视角分发路线规划。",
+        summary: data.summary ?? "已完成各版本同步更新方案规划。",
         newGaps: Array.isArray(data.newGaps) ? data.newGaps : [],
         resolvedGapIds: Array.from(resolvedSet),
         versionDispatches: dispatches,
@@ -398,7 +398,7 @@ export function AppendMaterialModal({
       setSelectedVersions(initChecked);
       setExpandedDiffIds(initExpanded);
     } catch {
-      toast.error("跨视角解析请求失败，请重试");
+      toast.error("新进展解析请求失败，请重试");
     } finally {
       setLoading(false);
     }
@@ -585,7 +585,7 @@ export function AppendMaterialModal({
                     <GitBranch className="h-3 w-3" />
                   </span>
                   <span className="text-[13px] font-bold text-[#0F172A]">
-                    2. 跨视角联动分发路线图（勾选确认改动范围）
+                    2. 各版本按权限同步更新清单（勾选确认改动范围）
                   </span>
                 </div>
 
@@ -820,7 +820,7 @@ export function AppendMaterialModal({
               ) : (
                 <MessageSquarePlus className="h-3.5 w-3.5" />
               )}
-              {loading ? "正在规划多视角分发路线..." : "生成跨视角分发路线图"}
+              {loading ? "正在分析各版本更新范围..." : "生成各版本更新预览"}
             </Button>
           )}
         </DialogFooter>

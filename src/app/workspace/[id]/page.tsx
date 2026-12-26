@@ -13,6 +13,7 @@ import { IsolatedClientPreviewPage } from "@/components/workspace/IsolatedClient
 import { PostExportCompanionModal } from "@/components/workspace/PostExportCompanionModal";
 import { SharePreviewModal } from "@/components/workspace/SharePreviewModal";
 import { HistoryPreviewModal } from "@/components/home/HistoryPreviewModal";
+import { ScenarioStoryGuide } from "@/components/home/ScenarioStoryGuide";
 import { FlowViewAssistant } from "@/components/assistant/FlowViewAssistant";
 import { useFlowViewStore } from "@/store/useFlowViewStore";
 import { useHydrated } from "@/lib/use-hydrated";
@@ -223,6 +224,7 @@ export default function WorkspacePage() {
     const previewParam = sp.get("preview");
     const appendNoteParam = sp.get("appendNote");
     const openAppendParam = sp.get("openAppend");
+    const openMaterialsParam = sp.get("openMaterials");
     const aiPromptParam = sp.get("aiPrompt");
     const openChatParam = sp.get("openChat");
 
@@ -233,6 +235,7 @@ export default function WorkspacePage() {
       !previewParam &&
       !appendNoteParam &&
       !openAppendParam &&
+      !openMaterialsParam &&
       !aiPromptParam &&
       !openChatParam
     ) {
@@ -250,13 +253,16 @@ export default function WorkspacePage() {
     if (printCheckParam === "1") {
       setForcePrintCheckNonce((n) => n + 1);
     }
+    if (openMaterialsParam === "1") {
+      setExternalSourceTrigger({ nonce: Date.now() });
+    }
     if (appendNoteParam && appendNoteParam.trim()) {
       setAssistantTab("materials");
       setExternalAppendTrigger({
         nonce: Date.now(),
         text: appendNoteParam.trim(),
       });
-      toast.info("已带入补充内容，点击「生成跨视角分发路线图」即可同步更新");
+      toast.info("已带入新进展内容，点击「生成各版本更新预览」即可同步分流");
     } else if (openAppendParam === "1") {
       setAssistantTab("materials");
       setExternalAppendTrigger({
@@ -291,6 +297,7 @@ export default function WorkspacePage() {
       printCheckParam ||
       appendNoteParam ||
       openAppendParam ||
+      openMaterialsParam ||
       aiPromptParam ||
       openChatParam
     ) {
@@ -494,8 +501,8 @@ export default function WorkspacePage() {
 
     toast.success(
       issue.category === "layout_overflow"
-        ? "已切换 A4 横向防截断自适应排版"
-        : `已采纳脱敏改写「${issue.title}」（可在画布下方一键撤回）`
+        ? "已切换为 A4 横向纸张，宽表全部列完整容纳"
+        : `已采纳修改「${issue.title}」（可在右侧一键撤回）`
     );
   };
 
@@ -960,6 +967,33 @@ export default function WorkspacePage() {
       <HistoryPreviewModal
         item={previewHistoryItem}
         onClose={() => setPreviewHistoryItem(null)}
+      />
+      <ScenarioStoryGuide
+        inFeaturedWorkspace={project.id === "ct-26110"}
+        onStepOpenMaterials={() => {
+          setViewMode("matrix");
+          openMaterialsWithRef();
+        }}
+        onStepFocusClientAudit={() => {
+          setActiveVersion(project.id, "ver-b-client");
+          setViewMode("editor");
+          setAssistantTab("audit");
+        }}
+        onStepSimulateEveningWechat={(msgText) => {
+          setAssistantTab("materials");
+          setExternalAppendTrigger({
+            nonce: Date.now(),
+            text: msgText,
+          });
+        }}
+        onStepInspectPrintAndShare={() => {
+          setActiveVersion(project.id, "ver-b-client");
+          setViewMode("editor");
+          setForcePrintCheckNonce((n) => n + 1);
+          window.setTimeout(() => {
+            locateBlock("inspectionRows", "宽表纸张核对");
+          }, 80);
+        }}
       />
     </div>
   );
