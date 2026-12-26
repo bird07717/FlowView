@@ -29,6 +29,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { AiStageProgress } from "@/components/ui/ai-stage-progress";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -1037,6 +1038,15 @@ export function CreateProjectModal({
               </div>
             </div>
           </div>
+
+          <AiStageProgress
+            active={isSubmitting}
+            stages={[
+              "梳理受众版本权限边界与红线规则...",
+              "调用 DeepSeek Flash 分视角归纳起草...",
+              "执行首轮本地发前检查与待办提取...",
+            ]}
+          />
         </div>
 
         <DialogFooter className="items-center justify-between gap-3 border-t border-[#F1F5F9] bg-white px-6 py-3.5 sm:justify-between">

@@ -23,6 +23,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { AiStageProgress } from "@/components/ui/ai-stage-progress";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { getRoleMeta } from "@/lib/role-meta";
@@ -486,6 +487,16 @@ export function AppendMaterialModal({
               </div>
             ) : null}
           </div>
+
+          {/* Multi-stage progress while analyzing cross-view dispatch */}
+          <AiStageProgress
+            active={loading}
+            stages={[
+              "提取最新进展要点与待办核销线索...",
+              "评估客户 / 合作方 / 内部版本隔离边界...",
+              "生成改前改后字段对比与分发路线图...",
+            ]}
+          />
 
           {/* Step 2: Visual Cross-View Dispatch Roadmap */}
           {result ? (

@@ -90,6 +90,10 @@ export default function WorkspacePage() {
     null
   );
   const [highlightedLabel, setHighlightedLabel] = useState<string | null>(null);
+  const [aiFlashTrigger, setAiFlashTrigger] = useState<{
+    nonce: number;
+    blockIds: string[];
+  } | null>(null);
   const [forcePrintCheckNonce, setForcePrintCheckNonce] = useState(0);
   const [focusedIssueId, setFocusedIssueId] = useState<string | null>(null);
   const [sharePreviewOpen, setSharePreviewOpen] = useState(false);
@@ -333,12 +337,59 @@ export default function WorkspacePage() {
 
   if (!activeVersion) return null;
 
+  const detectChangedBlockIds = (
+    prevVer: ProjectVersion,
+    patch: Partial<ProjectVersion>
+  ): string[] => {
+    const ids: string[] = [];
+    if (patch.docHeaderBrand && patch.docHeaderBrand !== prevVer.docHeaderBrand) {
+      ids.push("docHeaderBrand");
+    }
+    if (patch.docTitle && patch.docTitle !== prevVer.docTitle) {
+      ids.push("docTitle");
+    }
+    if (patch.introText && patch.introText !== prevVer.introText) {
+      ids.push("introText");
+    }
+    if (patch.footerNote && patch.footerNote !== prevVer.footerNote) {
+      ids.push("footerNote");
+    }
+    if (patch.quoteHeader && patch.quoteHeader !== prevVer.quoteHeader) {
+      ids.push("quoteHeader");
+    }
+    if (patch.quoteItems) {
+      ids.push("quoteHeader");
+    }
+    if (patch.genericTable) {
+      ids.push("genericTable");
+    }
+    if (patch.internalDealBoard) {
+      ids.push("internalDealBoard");
+    }
+    if (Array.isArray(patch.sections)) {
+      const oldMap = new Map(prevVer.sections.map((s) => [s.id, s]));
+      for (const sec of patch.sections) {
+        const prev = oldMap.get(sec.id);
+        if (!prev || prev.body !== sec.body || prev.heading !== sec.heading) {
+          ids.push(sec.id);
+        }
+      }
+    }
+    return ids;
+  };
+
   const handlePatchVersion = (
     patch: Partial<ProjectVersion>,
-    opts?: { skipDirty?: boolean }
+    opts?: { skipDirty?: boolean; aiFlash?: boolean }
   ) => {
     const pid = project.id;
     const vid = activeVersion.id;
+    if (opts?.aiFlash) {
+      const changedIds = detectChangedBlockIds(activeVersion, patch);
+      if (changedIds.length > 0) {
+        setAiFlashTrigger({ nonce: Date.now(), blockIds: changedIds });
+      }
+    }
     updateVersion(pid, vid, patch);
 
     const isIssuesOnly =
@@ -385,6 +436,11 @@ export default function WorkspacePage() {
         i.id === issue.id ? { ...i, resolved: true } : i
       ),
     });
+
+    const fixedBlocks = detectChangedBlockIds(activeVersion, patch);
+    if (fixedBlocks.length > 0) {
+      setAiFlashTrigger({ nonce: Date.now(), blockIds: fixedBlocks });
+    }
 
     if (
       issue.category !== "layout_overflow" &&
@@ -480,7 +536,11 @@ export default function WorkspacePage() {
         Boolean(i.matchedText)
     );
     const patch = computeAllFixesPatch(activeVersion);
+    const fixedBlocks = detectChangedBlockIds(activeVersion, patch);
     updateVersion(project.id, activeVersion.id, patch);
+    if (fixedBlocks.length > 0) {
+      setAiFlashTrigger({ nonce: Date.now(), blockIds: fixedBlocks });
+    }
 
     if (unresolvedTextIssues.length > 0) {
       setUndoRecordsByVersion((prev) => ({
@@ -667,6 +727,7 @@ export default function WorkspacePage() {
             onFixAllVersion={handleFixAllForVersion}
             highlightedBlockId={highlightedBlockId}
             highlightedLabel={highlightedLabel}
+            aiFlashTrigger={aiFlashTrigger}
             forcePrintCheckNonce={forcePrintCheckNonce}
             localVideo={localVideosByVersion[activeVersion.id] ?? null}
             onMountLocalVideo={(file) =>
@@ -695,6 +756,8 @@ export default function WorkspacePage() {
             onAuditCompleted={(versionId) => {
               setDirtyByVersion((prev) => ({ ...prev, [versionId]: false }));
             }}
+            onOpenPreview={() => setSharePreviewOpen(true)}
+            onQuickExport={handleRequestExport}
             onApplyIssueFix={handleApplyIssueFix}
             onApplyAllFixes={handleApplyAllFixes}
             onUndoIssueFix={handleUndoIssueFix}
@@ -724,19 +787,32 @@ export default function WorkspacePage() {
                 (d) => d.versionId === activeVersion.id
               );
               if (currentDispatch) {
-                const targetBlock = currentDispatch.patch?.genericTable
-                  ? "genericTable"
-                  : currentDispatch.patch?.sections?.[0]?.id
-                    ? currentDispatch.patch.sections[0].id
-                    : currentDispatch.patch?.quoteItems
-                      ? "quoteHeader"
-                      : currentDispatch.patch?.internalDealBoard
-                        ? "internalDealBoard"
-                        : currentDispatch.patch?.introText
-                          ? "introText"
-                          : currentDispatch.patch?.footerNote
-                            ? "footerNote"
-                            : undefined;
+                const flashedIds = currentDispatch.patch
+                  ? detectChangedBlockIds(activeVersion, currentDispatch.patch)
+                  : [];
+                if (flashedIds.length > 0) {
+                  window.setTimeout(() => {
+                    setAiFlashTrigger({
+                      nonce: Date.now(),
+                      blockIds: flashedIds,
+                    });
+                  }, 120);
+                }
+                const targetBlock =
+                  flashedIds[0] ??
+                  (currentDispatch.patch?.genericTable
+                    ? "genericTable"
+                    : currentDispatch.patch?.sections?.[0]?.id
+                      ? currentDispatch.patch.sections[0].id
+                      : currentDispatch.patch?.quoteItems
+                        ? "quoteHeader"
+                        : currentDispatch.patch?.internalDealBoard
+                          ? "internalDealBoard"
+                          : currentDispatch.patch?.introText
+                            ? "introText"
+                            : currentDispatch.patch?.footerNote
+                              ? "footerNote"
+                              : undefined);
                 if (targetBlock) {
                   window.setTimeout(() => {
                     locateBlock(targetBlock, "已联动更新");

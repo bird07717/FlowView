@@ -5,6 +5,9 @@ import {
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
+  Copy,
+  Eye,
+  FileText,
   Loader2,
   MapPin,
   Paperclip,
@@ -14,6 +17,7 @@ import {
   ShieldAlert,
   Sparkles,
 } from "lucide-react";
+import { AiStageProgress } from "@/components/ui/ai-stage-progress";
 import { Button } from "@/components/ui/button";
 import { RuleSettingsTab } from "@/components/assistant/RuleSettingsTab";
 import { cn } from "@/lib/utils";
@@ -41,6 +45,8 @@ interface AuditTabProps {
   onToggleRule: (ruleId: string) => void;
   onAddRule: (rule: GuardrailRule) => void;
   onRemoveRule: (ruleId: string) => void;
+  onOpenPreview?: () => void;
+  onQuickExport?: (format: "pdf" | "docx" | "wechat") => void;
 }
 
 export function AuditTab({
@@ -60,6 +66,8 @@ export function AuditTab({
   onToggleRule,
   onAddRule,
   onRemoveRule,
+  onOpenPreview,
+  onQuickExport,
 }: AuditTabProps) {
   const [showRules, setShowRules] = useState(false);
   const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -212,6 +220,17 @@ export function AuditTab({
         </div>
       </div>
 
+      {/* Multi-stage progress when DeepSeek semantic audit is running */}
+      <AiStageProgress
+        active={isAuditing}
+        compact
+        stages={[
+          "扫描正文块与已启用检查规则...",
+          "DeepSeek 核查隐性泄密与未核实承诺...",
+          "生成定位标签与一键脱敏建议...",
+        ]}
+      />
+
       {/* Single Primary Home for Issue Diff Cards */}
       <div className="space-y-2.5">
         {unresolvedIssues.length === 0 ? (
@@ -240,14 +259,58 @@ export function AuditTab({
               </div>
             </div>
           ) : (
-            <div className="flex items-start gap-2 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5]/70 p-3 text-[12px] text-[#047857]">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-              <div>
-                <div className="font-semibold">当前版本可以放心发出</div>
-                <p className="mt-0.5 text-[11px] leading-relaxed opacity-90">
-                  如修改了正文内容，可随时点击上方「重检」再次核查敏感词与隐性泄密表述。
-                </p>
+            <div className="flowview-tab-enter space-y-2.5 rounded-xl border border-[#A7F3D0] bg-gradient-to-br from-[#ECFDF5]/85 via-white to-[#EFF6FF]/60 p-3 text-[12px] text-[#047857] shadow-2xs">
+              <div className="flex items-start gap-2">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#059669]" />
+                <div>
+                  <div className="font-semibold text-[#065F46]">
+                    已通过发前检查 · 可以放心外发
+                  </div>
+                  <p className="mt-0.5 text-[11px] leading-relaxed text-[#047857]/90">
+                    当前版本未检出越界风险或排版截断，可直接预览对方看到的效果或一步导出。
+                  </p>
+                </div>
               </div>
+
+              {onOpenPreview || onQuickExport ? (
+                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  {onOpenPreview ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      onClick={onOpenPreview}
+                      className="h-7 gap-1 border-[#A7F3D0] bg-white text-[11px] font-semibold text-[#047857] hover:border-[#059669] hover:bg-[#059669] hover:text-white"
+                    >
+                      <Eye className="h-3 w-3" />
+                      预览收件人效果
+                    </Button>
+                  ) : null}
+                  {onQuickExport ? (
+                    <>
+                      <Button
+                        type="button"
+                        size="xs"
+                        onClick={() => onQuickExport("pdf")}
+                        className="h-7 gap-1 bg-[#059669] text-[11px] font-semibold text-white hover:bg-[#047857]"
+                      >
+                        <FileText className="h-3 w-3" />
+                        导出 PDF
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        onClick={() => onQuickExport("wechat")}
+                        className="h-7 gap-1 border-[#CBD5E1] bg-white text-[11px] font-medium text-[#334155] hover:border-[#059669] hover:text-[#047857]"
+                      >
+                        <Copy className="h-3 w-3" />
+                        复制微信文本
+                      </Button>
+                    </>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
           )
         ) : (

@@ -37,9 +37,11 @@ interface FlowViewAssistantProps {
   onTabChange: (tab: string) => void;
   onPatchVersion: (
     patch: Partial<ProjectVersion>,
-    opts?: { skipDirty?: boolean }
+    opts?: { skipDirty?: boolean; aiFlash?: boolean }
   ) => void;
   onAuditCompleted?: (versionId: string) => void;
+  onOpenPreview?: () => void;
+  onQuickExport?: (format: "pdf" | "docx" | "wechat") => void;
   onApplyIssueFix: (issue: AuditIssue) => void;
   onApplyAllFixes: () => void;
   onUndoIssueFix?: (issueId: string) => void;
@@ -123,6 +125,8 @@ export function FlowViewAssistant({
   onTabChange,
   onPatchVersion,
   onAuditCompleted,
+  onOpenPreview,
+  onQuickExport,
   onApplyIssueFix,
   onApplyAllFixes,
   onUndoIssueFix,
@@ -252,7 +256,7 @@ export function FlowViewAssistant({
         setEngine(nextEngine);
 
         if (data.intent === "edit" && data.patchedVersion) {
-          onPatchVersion(data.patchedVersion);
+          onPatchVersion(data.patchedVersion, { aiFlash: true });
         }
         if (Array.isArray(data.addedRules) && data.addedRules.length > 0) {
           data.addedRules.forEach((rule) => onAddRule(rule));
@@ -398,6 +402,8 @@ export function FlowViewAssistant({
             onToggleRule={onToggleRule}
             onAddRule={onAddRule}
             onRemoveRule={onRemoveRule}
+            onOpenPreview={onOpenPreview}
+            onQuickExport={onQuickExport}
           />
         </div>
       ) : currentTab === "chat" ? (
