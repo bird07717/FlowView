@@ -452,127 +452,130 @@ export function CreateProjectModal({
         if (!isSubmitting) onOpenChange(nextOpen);
       }}
     >
-      <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-[700px]">
-        <DialogHeader className="border-b border-[#E2E8F0] px-6 pt-5 pb-4">
-          <DialogTitle className="flex items-center gap-2 text-[17px] font-semibold text-[#0F172A]">
-            <Sparkles className="h-4.5 w-4.5 text-[#2563EB]" />
+      <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-[740px]">
+        <DialogHeader className="border-b border-[#E2E8F0] px-5 pt-4 pb-3">
+          <DialogTitle className="flex items-center gap-2 text-[16px] font-semibold text-[#0F172A]">
+            <Sparkles className="h-4 w-4 text-[#2563EB]" />
             新建项目并配置收件人版本
           </DialogTitle>
-          <DialogDescription className="text-[12px] text-[#64748B]">
-            设定受众版本与注意事项（直接转化为 AI 审校红线），再粘贴聊天记录或拖入 Excel 表格自动建项。
+          <DialogDescription className="text-[11.5px] text-[#64748B]">
+            先核对各收件人版本与注意事项（自动转化为发前检查规则），再粘贴聊天记录或拖入表格即可生成草稿。
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
+        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
           {prefilledBannerNote ? (
-            <div className="rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] px-3.5 py-2.5 text-[12px] leading-relaxed text-[#1E40AF]">
+            <div className="rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] px-3 py-2 text-[11.5px] leading-relaxed text-[#1E40AF]">
               ✨ {prefilledBannerNote}
             </div>
           ) : null}
 
           {/* Step 1: Basic Info */}
-          <div className="space-y-3">
+          <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <h3 className="text-[13px] font-semibold text-[#0F172A]">
+              <h3 className="text-[12.5px] font-semibold text-[#0F172A]">
                 1. 项目基本信息
               </h3>
-              <span className="text-[11px] text-[#64748B]">带 * 为必填</span>
+              <span className="text-[10.5px] text-[#64748B]">带 * 为必填</span>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="sm:col-span-2">
-                <label className="mb-1 block text-[12px] font-medium text-[#334155]">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
+              <div className="sm:col-span-6">
+                <label className="mb-1 block text-[11.5px] font-medium text-[#334155]">
                   项目名称 <span className="text-[#DC2626]">*</span>
                 </label>
                 <Input
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="例如：星河制造产线 AI 质检部署 / 某设备渠道报价项目"
-                  className="h-9 text-[13px]"
+                  placeholder="例如：星河制造产线 AI 质检部署"
+                  className="h-8 text-[12.5px]"
                 />
               </div>
 
-              <div>
-                <label className="mb-1 block text-[12px] font-medium text-[#334155]">
-                  业务场景标签（可选）
+              <div className="sm:col-span-3">
+                <label className="mb-1 block text-[11.5px] font-medium text-[#334155]">
+                  业务场景标签
                 </label>
                 <Input
                   value={sceneTag}
                   onChange={(e) => setSceneTag(e.target.value)}
-                  placeholder="例如：工业软件 · 直客交付 / 智能硬件 · 渠道"
-                  className="h-9 text-[13px]"
+                  placeholder="例如：工业软件 · 直客"
+                  className="h-8 text-[12px]"
                 />
               </div>
 
-              <div>
-                <label className="mb-1 block text-[12px] font-medium text-[#334155]">
-                  交付死线提醒（可选）
+              <div className="sm:col-span-3">
+                <label className="mb-1 block text-[11.5px] font-medium text-[#334155]">
+                  交付死线提醒
                 </label>
                 <Input
                   value={deadline}
                   onChange={(e) => setDeadline(e.target.value)}
-                  placeholder="例如：下周三 18:00 前发业主"
-                  className="h-9 text-[13px]"
+                  placeholder="例如：下周三 18:00 前"
+                  className="h-8 text-[12px]"
                 />
               </div>
             </div>
           </div>
 
           {/* Step 2: Versions & Rules */}
-          <div className="space-y-3">
+          <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-[13px] font-semibold text-[#0F172A]">
-                2. 受众版本与红线注意事项 ({versions.length})
+              <h3 className="text-[12.5px] font-semibold text-[#0F172A]">
+                2. 收件人版本与注意事项 ({versions.length})
               </h3>
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1">
                 <button
                   type="button"
                   onClick={() => handleAddPreset("client")}
-                  className="inline-flex items-center gap-1 rounded-full border border-[#BAE6FD] bg-[#E0F2FE] px-2.5 py-0.5 text-[11px] font-medium text-[#0284C7] hover:bg-[#BAE6FD]/60"
+                  className="inline-flex items-center gap-0.5 rounded-full border border-[#BAE6FD] bg-[#E0F2FE] px-2 py-0.5 text-[10.5px] font-medium text-[#0284C7] hover:bg-[#BAE6FD]/60"
                 >
-                  <Plus className="h-3 w-3" /> 业主白标版
+                  <Plus className="h-2.5 w-2.5" /> 客户对外版
                 </button>
                 <button
                   type="button"
                   onClick={() => handleAddPreset("partner")}
-                  className="inline-flex items-center gap-1 rounded-full border border-[#FDE68A] bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-medium text-[#B45309] hover:bg-[#FDE68A]/60"
+                  className="inline-flex items-center gap-0.5 rounded-full border border-[#FDE68A] bg-[#FEF3C7] px-2 py-0.5 text-[10.5px] font-medium text-[#B45309] hover:bg-[#FDE68A]/60"
                 >
-                  <Plus className="h-3 w-3" /> 渠道报价版
+                  <Plus className="h-2.5 w-2.5" /> 合作报价版
                 </button>
                 <button
                   type="button"
                   onClick={() => handleAddPreset("internal")}
-                  className="inline-flex items-center gap-1 rounded-full border border-[#DDD6FE] bg-[#EDE9FE] px-2.5 py-0.5 text-[11px] font-medium text-[#7C3AED] hover:bg-[#DDD6FE]/60"
+                  className="inline-flex items-center gap-0.5 rounded-full border border-[#DDD6FE] bg-[#EDE9FE] px-2 py-0.5 text-[10.5px] font-medium text-[#7C3AED] hover:bg-[#DDD6FE]/60"
                 >
-                  <Plus className="h-3 w-3" /> 内部推进版
+                  <Plus className="h-2.5 w-2.5" /> 内部推进版
                 </button>
                 <button
                   type="button"
                   onClick={() => handleAddPreset("custom")}
-                  className="inline-flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-0.5 text-[11px] font-medium text-[#475569] hover:bg-[#E2E8F0]"
+                  className="inline-flex items-center gap-0.5 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 text-[10.5px] font-medium text-[#475569] hover:bg-[#E2E8F0]"
                 >
-                  <Plus className="h-3 w-3" /> 自定义
+                  <Plus className="h-2.5 w-2.5" /> 自定义
                 </button>
               </div>
             </div>
 
-            <div className="space-y-3">
+            <div className="space-y-2">
               {versions.map((ver, index) => {
                 const meta = getRoleMeta(ver.role);
                 return (
                   <div
                     key={ver.id}
-                    className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5"
+                    className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-2.5"
                   >
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <span
                         className={cn(
-                          "h-2 w-2 shrink-0 rounded-full",
-                          meta.dotColor
+                          "inline-flex h-5 shrink-0 items-center gap-1 rounded px-1.5 text-[10.5px] font-semibold",
+                          meta.bgColor,
+                          meta.textColor
                         )}
-                      />
-                      <span className="text-[11px] font-medium text-[#64748B]">
-                        版本 {index + 1}
+                      >
+                        <span
+                          className={cn("h-1.5 w-1.5 rounded-full", meta.dotColor)}
+                        />
+                        #{index + 1}
                       </span>
                       <Input
                         value={ver.name}
@@ -580,7 +583,7 @@ export function CreateProjectModal({
                           handleUpdateVersion(ver.id, { name: e.target.value })
                         }
                         placeholder="版本名称"
-                        className="h-8 min-w-[160px] flex-1 bg-white text-[13px] font-medium"
+                        className="h-7 min-w-[160px] flex-1 bg-white text-[12.5px] font-medium"
                       />
                       <Select
                         value={ver.role}
@@ -590,12 +593,12 @@ export function CreateProjectModal({
                           })
                         }
                       >
-                        <SelectTrigger className="h-8 w-[124px] bg-white text-[12px]">
+                        <SelectTrigger className="h-7 w-[112px] bg-white text-[11.5px]">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="client">业主白标</SelectItem>
-                          <SelectItem value="partner">渠道报价</SelectItem>
+                          <SelectItem value="client">客户对外</SelectItem>
+                          <SelectItem value="partner">合作报价</SelectItem>
                           <SelectItem value="internal">内部推进</SelectItem>
                         </SelectContent>
                       </Select>
@@ -604,20 +607,33 @@ export function CreateProjectModal({
                         variant="ghost"
                         size="icon-xs"
                         onClick={() => handleRemoveVersion(ver.id)}
-                        className="text-[#94A3B8] hover:bg-[#FEF2F2] hover:text-[#DC2626]"
+                        className="h-7 w-7 text-[#94A3B8] hover:bg-[#FEF2F2] hover:text-[#DC2626]"
                         aria-label="删除版本"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
                     </div>
 
+                    {/* Notes (rules) */}
+                    <div className="mt-1.5">
+                      <Textarea
+                        value={ver.notes}
+                        onChange={(e) =>
+                          handleUpdateVersion(ver.id, { notes: e.target.value })
+                        }
+                        rows={1}
+                        placeholder="发前注意事项（如：不要出现公司名、不要带底价、未核实项别写死）"
+                        className="min-h-[36px] resize-y bg-white py-1.5 text-[11.5px] leading-snug"
+                      />
+                    </div>
+
                     {/* Tags */}
-                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1">
                       {ver.tags.map((tag) => (
                         <span
                           key={tag}
                           className={cn(
-                            "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium",
+                            "inline-flex items-center gap-0.5 rounded-full border px-2 py-0 text-[10.5px] leading-5 font-medium",
                             meta.bgColor,
                             meta.textColor,
                             meta.borderColor
@@ -648,21 +664,8 @@ export function CreateProjectModal({
                             handleAddTag(ver.id);
                           }
                         }}
-                        placeholder="+ 回车添加标签"
-                        className="h-6 w-[112px] rounded-full border-dashed border-[#CBD5E1] bg-white px-2 text-[11px]"
-                      />
-                    </div>
-
-                    {/* Notes (rules) */}
-                    <div className="mt-2.5">
-                      <Textarea
-                        value={ver.notes}
-                        onChange={(e) =>
-                          handleUpdateVersion(ver.id, { notes: e.target.value })
-                        }
-                        rows={2}
-                        placeholder="本版本注意事项（将直接转化为 AI 审校红线，如：不要出现公司名、不要带报价、标题注明样例）"
-                        className="min-h-[56px] bg-white text-[12px] leading-relaxed"
+                        placeholder="+ 回车加标签"
+                        className="h-5.5 w-[96px] rounded-full border-dashed border-[#CBD5E1] bg-white px-2 text-[10.5px]"
                       />
                     </div>
                   </div>
@@ -672,15 +675,15 @@ export function CreateProjectModal({
           </div>
 
           {/* Step 3: Material Import */}
-          <div className="space-y-3">
+          <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-[13px] font-semibold text-[#0F172A]">
-                3. 导入原始物料
+              <h3 className="text-[12.5px] font-semibold text-[#0F172A]">
+                3. 导入原始记录
               </h3>
               <button
                 type="button"
                 onClick={handleFillSample}
-                className="inline-flex items-center gap-1 rounded-full border border-[#DBEAFE] bg-[#EFF6FF] px-3 py-1 text-[11px] font-semibold text-[#1D4ED8] transition-colors hover:bg-[#DBEAFE]"
+                className="inline-flex items-center gap-1 rounded-full border border-[#DBEAFE] bg-[#EFF6FF] px-2.5 py-0.5 text-[10.5px] font-semibold text-[#1D4ED8] transition-colors hover:bg-[#DBEAFE]"
               >
                 <Sparkles className="h-3 w-3" />
                 填入测试样例物料
@@ -690,12 +693,12 @@ export function CreateProjectModal({
             <Textarea
               value={rawText}
               onChange={(e) => setRawText(e.target.value)}
-              rows={5}
+              rows={4}
               placeholder="粘贴微信聊天记录、手机随记、原项目卡或录音转写文本..."
-              className="min-h-[112px] bg-[#FFFFFF] text-[12px] leading-relaxed"
+              className="min-h-[88px] bg-[#FFFFFF] text-[12px] leading-relaxed"
             />
 
-            {/* Drag and Drop file zone */}
+            {/* Compact Drag and Drop file bar */}
             <div
               onDragOver={(e) => {
                 e.preventDefault();
@@ -717,7 +720,7 @@ export function CreateProjectModal({
                 }
               }}
               className={cn(
-                "flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed px-4 py-4 text-center transition-colors",
+                "flex cursor-pointer flex-col gap-1.5 rounded-xl border border-dashed px-4 py-2.5 transition-colors sm:flex-row sm:items-center sm:justify-between",
                 isDragging
                   ? "border-[#2563EB] bg-[#EFF6FF]"
                   : "border-[#CBD5E1] bg-[#F8FAFC] hover:border-[#94A3B8] hover:bg-white"
@@ -734,17 +737,19 @@ export function CreateProjectModal({
                   e.target.value = "";
                 }}
               />
-              {isParsingFile ? (
-                <Loader2 className="h-5 w-5 animate-spin text-[#2563EB]" />
-              ) : (
-                <UploadCloud className="h-5 w-5 text-[#64748B]" />
-              )}
-              <p className="mt-1.5 text-[12px] font-medium text-[#334155]">
-                点击上传或拖拽附件到此处
-              </p>
-              <p className="mt-0.5 text-[11px] text-[#64748B]">
-                支持 <code>.xlsx</code> / <code>.xls</code> / <code>.csv</code>（SheetJS 浏览器端真实解析）及 <code>.txt</code> / <code>.md</code> / <code>.json</code>
-              </p>
+              <div className="flex items-center gap-2">
+                {isParsingFile ? (
+                  <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#2563EB]" />
+                ) : (
+                  <UploadCloud className="h-4 w-4 shrink-0 text-[#64748B]" />
+                )}
+                <span className="text-[12px] font-medium text-[#334155]">
+                  点击上传或拖拽附件到此处
+                </span>
+              </div>
+              <span className="text-[10.5px] text-[#64748B]">
+                支持 <code>.xlsx</code> / <code>.xls</code> / <code>.csv</code> / <code>.txt</code> / <code>.md</code> / <code>.json</code>
+              </span>
             </div>
 
             {uploadedFiles.length > 0 ? (
@@ -786,7 +791,7 @@ export function CreateProjectModal({
           </div>
         </div>
 
-        <DialogFooter className="items-center justify-between gap-3 border-t border-[#E2E8F0] bg-[#F8FAFC] px-6 py-3.5 sm:justify-between">
+        <DialogFooter className="items-center justify-between gap-3 border-t border-[#E2E8F0] bg-[#F8FAFC] px-5 py-3 sm:justify-between">
           <div className="text-[11px] text-[#64748B]">
             {isSubmitting ? (
               <span className="inline-flex items-center gap-1.5 font-medium text-[#2563EB]">
@@ -794,9 +799,7 @@ export function CreateProjectModal({
                 {parseStage}
               </span>
             ) : (
-              <span>
-                优先调用 DeepSeek API 解析，未接入或无 Key 时自动降级本地初筛引擎
-              </span>
+              <span>将使用 DeepSeek Flash 自动整理多版本草稿并开启发前检查</span>
             )}
           </div>
           <div className="flex items-center gap-2">
