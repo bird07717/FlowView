@@ -40,9 +40,9 @@ import {
   getProjectIssueCounts,
   getProjectUrgencyTier,
   sortProjectsByUrgency,
-} from "@/lib/project-urgency";
+} from "@/lib/domain/project-urgency";
 import { cn } from "@/lib/utils";
-import { getRoleMeta } from "@/lib/role-meta";
+import { getRoleMeta } from "@/lib/domain/role-meta";
 import type { ExportHistoryItem, Project } from "@/types/flowview";
 
 type SidebarTab = "timeline" | "history";

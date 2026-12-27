@@ -24,7 +24,7 @@ import {
   buildDeliveryEnvelope,
   type DeliveryHopKind,
   type DeliveryRouteHop,
-} from "@/lib/delivery-envelope";
+} from "@/lib/domain/delivery-envelope";
 import { cn } from "@/lib/utils";
 import type { AuditIssue, Project, ProjectVersion } from "@/types/flowview";
 

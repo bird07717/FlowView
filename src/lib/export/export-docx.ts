@@ -20,13 +20,13 @@ import {
   buildSafeExportFileName,
   formatEngineeringHeaderMeta,
   sanitizeFileBaseName,
-} from "@/lib/export-naming";
-import type { ExportDocumentOptions } from "@/lib/export-pdf";
+} from "@/lib/export/export-naming";
+import type { ExportDocumentOptions } from "@/lib/export/export-pdf";
 import {
   DEFAULT_VIDEO_INDEX_COLUMNS,
   DEFAULT_VIDEO_INDEX_TITLE,
   hasWideVideoIndex,
-} from "@/lib/video-index-defaults";
+} from "@/lib/domain/video-index-defaults";
 import type { ProjectVersion } from "@/types/flowview";
 
 const FONT_ZH = "Microsoft YaHei";

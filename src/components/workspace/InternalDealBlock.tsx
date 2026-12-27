@@ -13,7 +13,7 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { AutoResizeTextarea } from "@/components/workspace/AutoResizeTextarea";
-import { buildCrmUpdateSummary } from "@/lib/sales-collab-kit";
+import { buildCrmUpdateSummary } from "@/lib/domain/sales-collab-kit";
 import { cn } from "@/lib/utils";
 import type {
   HiddenOpportunity,

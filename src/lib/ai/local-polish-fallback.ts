@@ -2,17 +2,17 @@ import {
   getProjectIssueCounts,
   getProjectUrgencyTier,
   sortProjectsByUrgency,
-} from "@/lib/project-urgency";
+} from "@/lib/domain/project-urgency";
 import {
   buildGapFollowUpDraft,
   buildOutboundCompanionNote,
-} from "@/lib/sales-collab-kit";
+} from "@/lib/domain/sales-collab-kit";
 import {
   detectHubRouteKey,
   extractSearchTokens,
   extractTimeKeywords,
   HUB_ROUTE_LABELS,
-} from "@/lib/search-tokens";
+} from "@/lib/domain/search-tokens";
 import type {
   AudienceRole,
   GuardrailRule,

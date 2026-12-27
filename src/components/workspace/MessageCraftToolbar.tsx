@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Loader2, Sparkles } from "lucide-react";
 import { toast } from "sonner";
-import { runLocalMessageCraft } from "@/lib/local-polish-fallback";
+import { runLocalMessageCraft } from "@/lib/ai/local-polish-fallback";
 import { cn } from "@/lib/utils";
 import type { Project, ProjectGap, ProjectVersion } from "@/types/flowview";
 

@@ -1,19 +1,19 @@
 import type {
   BlockRewritePreset,
   HubCommand,
-} from "@/lib/local-polish-fallback";
+} from "@/lib/ai/local-polish-fallback";
 import {
   getProjectIssueCounts,
   getProjectUrgencyTier,
   sortProjectsByUrgency,
-} from "@/lib/project-urgency";
-import { clampInputText } from "@/lib/rate-limit";
+} from "@/lib/domain/project-urgency";
+import { clampInputText } from "@/lib/ai/rate-limit";
 import {
   detectHubRouteKey,
   extractTimeKeywords,
   HUB_ROUTE_LABELS,
   type HubPromptRouteKey,
-} from "@/lib/search-tokens";
+} from "@/lib/domain/search-tokens";
 import type {
   AudienceRole,
   GuardrailRule,

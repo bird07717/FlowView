@@ -17,8 +17,8 @@ import { HistoryPreviewModal } from "@/components/home/HistoryPreviewModal";
 import { ApiSettingsModal } from "@/components/home/ApiSettingsModal";
 import { useFlowViewStore } from "@/store/useFlowViewStore";
 import { useHydrated } from "@/lib/use-hydrated";
-import { exportVersionToPdf } from "@/lib/export-pdf";
-import { exportVersionToDocx } from "@/lib/export-docx";
+import { exportVersionToPdf } from "@/lib/export/export-pdf";
+import { exportVersionToDocx } from "@/lib/export/export-docx";
 import type { ExportHistoryItem } from "@/types/flowview";
 
 function HomeSkeleton() {

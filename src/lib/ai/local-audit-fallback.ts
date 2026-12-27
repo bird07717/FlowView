@@ -1,5 +1,5 @@
-import { extractSearchTokens } from "@/lib/search-tokens";
-import { hasWideVideoIndex } from "@/lib/video-index-defaults";
+import { extractSearchTokens } from "@/lib/domain/search-tokens";
+import { hasWideVideoIndex } from "@/lib/domain/video-index-defaults";
 import type {
   AppendRippleResult,
   AuditIssue,

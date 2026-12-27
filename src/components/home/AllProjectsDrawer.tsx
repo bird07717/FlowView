@@ -37,7 +37,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
-import { getRoleMeta } from "@/lib/role-meta";
+import { getRoleMeta } from "@/lib/domain/role-meta";
 import type { Project } from "@/types/flowview";
 
 interface AllProjectsDrawerProps {

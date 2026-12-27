@@ -3,12 +3,12 @@ import {
   buildBlockRewritePromptConfig,
   buildHubQueryPromptConfig,
   buildMessageCraftPromptConfig,
-} from "@/lib/ai-prompt-router";
+} from "@/lib/ai/ai-prompt-router";
 import {
   callDeepSeekJson,
   DEEPSEEK_MODEL,
   hasServerDeepSeekKey,
-} from "@/lib/deepseek";
+} from "@/lib/ai/deepseek";
 import {
   runLocalAdaptVersion,
   runLocalBlockRewrite,
@@ -21,8 +21,8 @@ import {
   type HubQueryResult,
   type MessageCraftResult,
   type PolishTask,
-} from "@/lib/local-polish-fallback";
-import { checkAndConsumeRateLimit, clampInputText } from "@/lib/rate-limit";
+} from "@/lib/ai/local-polish-fallback";
+import { checkAndConsumeRateLimit, clampInputText } from "@/lib/ai/rate-limit";
 import type {
   AudienceRole,
   GuardrailRule,

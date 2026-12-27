@@ -1,13 +1,13 @@
-import { hasWideVideoIndex } from "@/lib/video-index-defaults";
+import { hasWideVideoIndex } from "@/lib/domain/video-index-defaults";
 import { NextResponse } from "next/server";
-import { callDeepSeekJson, DEEPSEEK_MODEL, hasServerDeepSeekKey } from "@/lib/deepseek";
-import { runLocalAppendParse, runLocalAudit } from "@/lib/local-audit-fallback";
+import { callDeepSeekJson, DEEPSEEK_MODEL, hasServerDeepSeekKey } from "@/lib/ai/deepseek";
+import { runLocalAppendParse, runLocalAudit } from "@/lib/ai/local-audit-fallback";
 import {
   buildLocalProjectFromDraft,
   extractDraftFieldsLocally,
   type CreateProjectDraftInput,
-} from "@/lib/local-parse-fallback";
-import { checkAndConsumeRateLimit, clampInputText } from "@/lib/rate-limit";
+} from "@/lib/ai/local-parse-fallback";
+import { checkAndConsumeRateLimit, clampInputText } from "@/lib/ai/rate-limit";
 import type {
   GuardrailRule,
   Project,

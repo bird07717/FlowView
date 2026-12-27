@@ -3,7 +3,7 @@
 import { FolderSearch, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ProjectCard } from "@/components/home/ProjectCard";
-import { sortProjectsByUrgency } from "@/lib/project-urgency";
+import { sortProjectsByUrgency } from "@/lib/domain/project-urgency";
 import type { Project } from "@/types/flowview";
 
 interface ProjectGridRowProps {

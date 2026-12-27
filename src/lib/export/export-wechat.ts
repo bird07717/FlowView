@@ -1,4 +1,4 @@
-import { DEFAULT_VIDEO_INDEX_TITLE } from "@/lib/video-index-defaults";
+import { DEFAULT_VIDEO_INDEX_TITLE } from "@/lib/domain/video-index-defaults";
 import type { ProjectVersion } from "@/types/flowview";
 
 export function buildWechatText(

@@ -25,8 +25,8 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
-import { getRoleMeta } from "@/lib/role-meta";
-import { isDeadlineUrgent } from "@/lib/project-urgency";
+import { getRoleMeta } from "@/lib/domain/role-meta";
+import { isDeadlineUrgent } from "@/lib/domain/project-urgency";
 import type { Project } from "@/types/flowview";
 
 interface ProjectCardProps {

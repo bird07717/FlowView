@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { MessageCraftToolbar } from "@/components/workspace/MessageCraftToolbar";
-import { buildOutboundCompanionNote } from "@/lib/sales-collab-kit";
+import { buildOutboundCompanionNote } from "@/lib/domain/sales-collab-kit";
 import type { Project, ProjectVersion } from "@/types/flowview";
 
 interface PostExportCompanionModalProps {

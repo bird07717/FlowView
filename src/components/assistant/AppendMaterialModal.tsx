@@ -33,8 +33,8 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   mergeLocalAuditIssues,
   runLocalAudit,
-} from "@/lib/local-audit-fallback";
-import { getRoleMeta } from "@/lib/role-meta";
+} from "@/lib/ai/local-audit-fallback";
+import { getRoleMeta } from "@/lib/domain/role-meta";
 import { cn } from "@/lib/utils";
 import type {
   AppendRippleResult,

@@ -11,7 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import type { BlockRewritePreset } from "@/lib/local-polish-fallback";
+import type { BlockRewritePreset } from "@/lib/ai/local-polish-fallback";
 import { cn } from "@/lib/utils";
 import type { ProjectVersion } from "@/types/flowview";
 

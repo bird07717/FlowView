@@ -15,7 +15,7 @@ import type {
   ChatMessage,
 } from "@/types/flowview";
 import { SEED_EXPORT_HISTORY, SEED_PROJECTS } from "@/data/seed-projects";
-import { buildProjectFromOpportunity } from "@/lib/sales-collab-kit";
+import { buildProjectFromOpportunity } from "@/lib/domain/sales-collab-kit";
 
 function cloneData<T>(data: T): T {
   return JSON.parse(JSON.stringify(data)) as T;

@@ -35,7 +35,7 @@ yarn-error.log*
 !.env.local.example
 
 # raw competition binary documents
-Documents/*.docx
+Documents/**/*.docx
 
 # vercel
 .vercel

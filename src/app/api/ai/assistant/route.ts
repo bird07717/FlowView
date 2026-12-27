@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { callDeepSeekJson, DEEPSEEK_MODEL, hasServerDeepSeekKey } from "@/lib/deepseek";
-import { runLocalAssistant } from "@/lib/local-audit-fallback";
-import { checkAndConsumeRateLimit, clampInputText } from "@/lib/rate-limit";
+import { callDeepSeekJson, DEEPSEEK_MODEL, hasServerDeepSeekKey } from "@/lib/ai/deepseek";
+import { runLocalAssistant } from "@/lib/ai/local-audit-fallback";
+import { checkAndConsumeRateLimit, clampInputText } from "@/lib/ai/rate-limit";
 import type { GuardrailRule, Project, ProjectVersion } from "@/types/flowview";
 
 export const maxDuration = 60;

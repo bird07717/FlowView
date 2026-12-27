@@ -1,12 +1,12 @@
-import { hasWideVideoIndex } from "@/lib/video-index-defaults";
+import { hasWideVideoIndex } from "@/lib/domain/video-index-defaults";
 import { NextResponse } from "next/server";
-import { callDeepSeekJson, DEEPSEEK_MODEL, hasServerDeepSeekKey } from "@/lib/deepseek";
+import { callDeepSeekJson, DEEPSEEK_MODEL, hasServerDeepSeekKey } from "@/lib/ai/deepseek";
 import {
   blockTextContains,
   collectVersionBlocks,
   runLocalAudit,
-} from "@/lib/local-audit-fallback";
-import { checkAndConsumeRateLimit, clampInputText } from "@/lib/rate-limit";
+} from "@/lib/ai/local-audit-fallback";
+import { checkAndConsumeRateLimit, clampInputText } from "@/lib/ai/rate-limit";
 import type { AuditIssue, ProjectVersion, SourceMaterial } from "@/types/flowview";
 
 export const maxDuration = 60;

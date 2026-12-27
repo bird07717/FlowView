@@ -46,13 +46,13 @@ import {
   estimateA4PageCount,
   formatEngineeringHeaderMeta,
   isSampleStampEnabled,
-} from "@/lib/export-naming";
+} from "@/lib/export/export-naming";
 import {
   createCompactVideoStarterRows,
   DEFAULT_VIDEO_INDEX_COLUMNS,
   DEFAULT_VIDEO_INDEX_TITLE,
   hasWideVideoIndex,
-} from "@/lib/video-index-defaults";
+} from "@/lib/domain/video-index-defaults";
 import { cn } from "@/lib/utils";
 import type {
   AuditIssue,

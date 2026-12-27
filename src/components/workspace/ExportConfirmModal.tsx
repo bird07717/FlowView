@@ -33,8 +33,8 @@ import {
   estimateA4PageCount,
   isSampleStampEnabled,
   sanitizeFileBaseName,
-} from "@/lib/export-naming";
-import { buildOutboundCompanionNote } from "@/lib/sales-collab-kit";
+} from "@/lib/export/export-naming";
+import { buildOutboundCompanionNote } from "@/lib/domain/sales-collab-kit";
 import { cn } from "@/lib/utils";
 import type { AuditIssue, Project, ProjectVersion } from "@/types/flowview";
 

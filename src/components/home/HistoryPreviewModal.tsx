@@ -21,14 +21,14 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { getRoleMeta } from "@/lib/role-meta";
+import { getRoleMeta } from "@/lib/domain/role-meta";
 import {
   estimateA4PageCount,
   formatEngineeringHeaderMeta,
-} from "@/lib/export-naming";
-import { exportVersionToPdf } from "@/lib/export-pdf";
-import { exportVersionToDocx } from "@/lib/export-docx";
-import { DEFAULT_VIDEO_INDEX_COLUMNS } from "@/lib/video-index-defaults";
+} from "@/lib/export/export-naming";
+import { exportVersionToPdf } from "@/lib/export/export-pdf";
+import { exportVersionToDocx } from "@/lib/export/export-docx";
+import { DEFAULT_VIDEO_INDEX_COLUMNS } from "@/lib/domain/video-index-defaults";
 import type { ExportHistoryItem } from "@/types/flowview";
 
 interface HistoryPreviewModalProps {

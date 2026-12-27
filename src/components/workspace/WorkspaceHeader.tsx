@@ -60,13 +60,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { getRoleMeta } from "@/lib/role-meta";
-import { runLocalAudit } from "@/lib/local-audit-fallback";
+import { getRoleMeta } from "@/lib/domain/role-meta";
+import { runLocalAudit } from "@/lib/ai/local-audit-fallback";
 import {
   runLocalAdaptVersion,
   type AdaptVersionResult,
-} from "@/lib/local-polish-fallback";
-import { buildOutboundCompanionNote } from "@/lib/sales-collab-kit";
+} from "@/lib/ai/local-polish-fallback";
+import { buildOutboundCompanionNote } from "@/lib/domain/sales-collab-kit";
 import type {
   AudienceRole,
   ExportHistoryItem,

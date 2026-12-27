@@ -41,15 +41,15 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { getRoleMeta } from "@/lib/role-meta";
-import { parseImportedFile, type ParsedImportedFile } from "@/lib/parse-excel";
+import { getRoleMeta } from "@/lib/domain/role-meta";
+import { parseImportedFile, type ParsedImportedFile } from "@/lib/export/parse-excel";
 import {
   buildLocalProjectFromDraft,
   extractDraftFieldsLocally,
   isPureProjectTitleInput,
   type PrefillDraftResult,
   type VersionDraftConfig,
-} from "@/lib/local-parse-fallback";
+} from "@/lib/ai/local-parse-fallback";
 import {
   SAMPLE_CREATE_PROJECT_INPUT,
   TRIAL_RAW_FRAGMENT_SAMPLES,

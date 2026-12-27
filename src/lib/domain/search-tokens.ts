@@ -1,4 +1,4 @@
-import type { HubCommand } from "@/lib/local-polish-fallback";
+import type { HubCommand } from "@/lib/ai/local-polish-fallback";
 
 export type HubPromptRouteKey =
   | "schedule_todo"

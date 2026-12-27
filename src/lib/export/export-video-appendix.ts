@@ -16,7 +16,7 @@ import { domToPng } from "modern-screenshot";
 import {
   buildSafeExportFileName,
   formatEngineeringHeaderMeta,
-} from "@/lib/export-naming";
+} from "@/lib/export/export-naming";
 import type { ProjectVersion, VideoAppendixFrame } from "@/types/flowview";
 
 const FONT_ZH = "Microsoft YaHei";

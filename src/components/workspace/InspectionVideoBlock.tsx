@@ -32,13 +32,13 @@ import {
   downloadSingleAppendixFrame,
   exportVideoAppendixToDocx,
   exportVideoAppendixToPdf,
-} from "@/lib/export-video-appendix";
+} from "@/lib/export/export-video-appendix";
 import {
   DEFAULT_VIDEO_INDEX_COLUMNS,
   formatSecondsToTimecode,
   parseTimecodeToSeconds,
   type VideoIndexColumns,
-} from "@/lib/video-index-defaults";
+} from "@/lib/domain/video-index-defaults";
 import { cn } from "@/lib/utils";
 import type {
   InspectionRow,

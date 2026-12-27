@@ -13,7 +13,7 @@ import { ChatQueryTab } from "@/components/assistant/ChatQueryTab";
 import { MaterialsGapsTab } from "@/components/assistant/MaterialsGapsTab";
 import { SourceMaterialsDrawer } from "@/components/assistant/SourceMaterialsDrawer";
 import { AppendMaterialModal } from "@/components/assistant/AppendMaterialModal";
-import { mergeLocalAuditIssues } from "@/lib/local-audit-fallback";
+import { mergeLocalAuditIssues } from "@/lib/ai/local-audit-fallback";
 import type {
   AppendRippleResult,
   AppliedFixRecord,

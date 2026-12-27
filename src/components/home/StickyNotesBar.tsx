@@ -26,7 +26,7 @@ import {
 import {
   getShortProjectName,
   matchProjectFromText,
-} from "@/lib/project-intent-match";
+} from "@/lib/domain/project-intent-match";
 import { cn } from "@/lib/utils";
 import type { Project, StickyNote } from "@/types/flowview";
 

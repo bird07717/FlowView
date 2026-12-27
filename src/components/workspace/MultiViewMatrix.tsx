@@ -18,9 +18,9 @@ import {
   Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { buildDeliveryEnvelope } from "@/lib/delivery-envelope";
-import { getRoleMeta } from "@/lib/role-meta";
-import { DEFAULT_VIDEO_INDEX_TITLE } from "@/lib/video-index-defaults";
+import { buildDeliveryEnvelope } from "@/lib/domain/delivery-envelope";
+import { getRoleMeta } from "@/lib/domain/role-meta";
+import { DEFAULT_VIDEO_INDEX_TITLE } from "@/lib/domain/video-index-defaults";
 import { cn } from "@/lib/utils";
 import type { Project, ProjectVersion } from "@/types/flowview";
 

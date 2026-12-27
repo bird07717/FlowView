@@ -1,4 +1,4 @@
-import { isSampleStampEnabled } from "@/lib/export-naming";
+import { isSampleStampEnabled } from "@/lib/export/export-naming";
 import type { Project, ProjectVersion } from "@/types/flowview";
 
 export type DeliveryHopKind =

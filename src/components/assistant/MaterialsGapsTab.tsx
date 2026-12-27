@@ -22,7 +22,7 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { MessageCraftToolbar } from "@/components/workspace/MessageCraftToolbar";
-import { buildGapFollowUpDraft } from "@/lib/sales-collab-kit";
+import { buildGapFollowUpDraft } from "@/lib/domain/sales-collab-kit";
 import { cn } from "@/lib/utils";
 import type { Project, ProjectGap, SourceMaterial } from "@/types/flowview";
 

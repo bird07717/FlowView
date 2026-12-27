@@ -34,9 +34,9 @@ import { MessageCraftToolbar } from "@/components/workspace/MessageCraftToolbar"
 import {
   estimateA4PageCount,
   formatEngineeringHeaderMeta,
-} from "@/lib/export-naming";
-import { buildOutboundCompanionNote } from "@/lib/sales-collab-kit";
-import { DEFAULT_VIDEO_INDEX_TITLE } from "@/lib/video-index-defaults";
+} from "@/lib/export/export-naming";
+import { buildOutboundCompanionNote } from "@/lib/domain/sales-collab-kit";
+import { DEFAULT_VIDEO_INDEX_TITLE } from "@/lib/domain/video-index-defaults";
 import type {
   Project,
   ProjectVersion,

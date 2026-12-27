@@ -18,12 +18,12 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { getProjectIssueCounts, getProjectUrgencyTier } from "@/lib/project-urgency";
+import { getProjectIssueCounts, getProjectUrgencyTier } from "@/lib/domain/project-urgency";
 import type {
   HubCommand,
   HubQueryResult,
   HubSuggestedAction,
-} from "@/lib/local-polish-fallback";
+} from "@/lib/ai/local-polish-fallback";
 import { cn } from "@/lib/utils";
 import type { Project } from "@/types/flowview";
 

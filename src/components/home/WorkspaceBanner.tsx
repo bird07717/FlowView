@@ -36,12 +36,12 @@ import {
   inferTargetVersionId,
   matchProjectFromText,
   type DetectedTextIntent,
-} from "@/lib/project-intent-match";
+} from "@/lib/domain/project-intent-match";
 import type {
   HubCommand,
   HubQueryResult,
   HubSuggestedAction,
-} from "@/lib/local-polish-fallback";
+} from "@/lib/ai/local-polish-fallback";
 import { cn } from "@/lib/utils";
 import type { Project, StickyNote } from "@/types/flowview";
 

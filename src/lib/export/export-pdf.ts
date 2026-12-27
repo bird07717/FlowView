@@ -5,11 +5,11 @@ import {
   estimateA4PageCount,
   formatEngineeringHeaderMeta,
   sanitizeFileBaseName,
-} from "@/lib/export-naming";
+} from "@/lib/export/export-naming";
 import {
   DEFAULT_VIDEO_INDEX_COLUMNS,
   DEFAULT_VIDEO_INDEX_TITLE,
-} from "@/lib/video-index-defaults";
+} from "@/lib/domain/video-index-defaults";
 import type { ProjectVersion } from "@/types/flowview";
 
 export interface ExportDocumentOptions {

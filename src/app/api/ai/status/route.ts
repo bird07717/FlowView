@@ -3,8 +3,8 @@ import {
   DEEPSEEK_BASE_URL,
   DEEPSEEK_MODEL,
   hasServerDeepSeekKey,
-} from "@/lib/deepseek";
-import { peekRateLimitStatus } from "@/lib/rate-limit";
+} from "@/lib/ai/deepseek";
+import { peekRateLimitStatus } from "@/lib/ai/rate-limit";
 
 export const dynamic = "force-dynamic";
 

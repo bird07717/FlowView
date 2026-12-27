@@ -14,9 +14,9 @@ import {
   buildSafeExportFileName,
   estimateA4PageCount,
   formatEngineeringHeaderMeta,
-} from "@/lib/export-naming";
-import { exportVersionToPdf } from "@/lib/export-pdf";
-import { DEFAULT_VIDEO_INDEX_TITLE } from "@/lib/video-index-defaults";
+} from "@/lib/export/export-naming";
+import { exportVersionToPdf } from "@/lib/export/export-pdf";
+import { DEFAULT_VIDEO_INDEX_TITLE } from "@/lib/domain/video-index-defaults";
 import { cn } from "@/lib/utils";
 import type { Project, ProjectVersion } from "@/types/flowview";
 

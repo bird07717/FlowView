@@ -20,11 +20,11 @@ import { ScenarioStoryGuide } from "@/components/home/ScenarioStoryGuide";
 import { FlowViewAssistant } from "@/components/assistant/FlowViewAssistant";
 import { useFlowViewStore } from "@/store/useFlowViewStore";
 import { useHydrated } from "@/lib/use-hydrated";
-import { computeAllFixesPatch, computeIssueFixPatch } from "@/lib/apply-issue-fix";
-import { mergeLocalAuditIssues } from "@/lib/local-audit-fallback";
-import { exportVersionToPdf } from "@/lib/export-pdf";
-import { exportVersionToDocx } from "@/lib/export-docx";
-import { buildWechatText, copyVersionToWechat } from "@/lib/export-wechat";
+import { computeAllFixesPatch, computeIssueFixPatch } from "@/lib/domain/apply-issue-fix";
+import { mergeLocalAuditIssues } from "@/lib/ai/local-audit-fallback";
+import { exportVersionToPdf } from "@/lib/export/export-pdf";
+import { exportVersionToDocx } from "@/lib/export/export-docx";
+import { buildWechatText, copyVersionToWechat } from "@/lib/export/export-wechat";
 import type { SharedLocalVideo } from "@/components/workspace/InspectionVideoBlock";
 import type {
   AppliedFixRecord,
