@@ -8,10 +8,11 @@
 <p>一处录入零散记录 · 按收件人权限自动分稿 · 发前防越界纠错 · 防截断专业交付</p>
 
 <p>
-  <a href="#demo"><img src="https://img.shields.io/badge/Live_Demo-No_Login-2563EB?style=for-the-badge&logo=rocket&logoColor=white" alt="Live Demo" /></a>
-  <a href="#features"><img src="https://img.shields.io/badge/Features-Core_Modules-4F46E5?style=for-the-badge&logo=sparkles&logoColor=white" alt="Features" /></a>
+  <a href="#preview"><img src="https://img.shields.io/badge/Screenshots-UI_Preview-2563EB?style=for-the-badge&logo=images&logoColor=white" alt="UI Preview" /></a>
+  <a href="#thinking"><img src="https://img.shields.io/badge/Product_Thinking-Trade--offs-4F46E5?style=for-the-badge&logo=target&logoColor=white" alt="Product Thinking" /></a>
+  <a href="#demo"><img src="https://img.shields.io/badge/Live_Demo-No_Login-0D9488?style=for-the-badge&logo=rocket&logoColor=white" alt="Live Demo" /></a>
   <a href="#quickstart"><img src="https://img.shields.io/badge/Quick_Start-Local_Setup-059669?style=for-the-badge&logo=gnubash&logoColor=white" alt="Quick Start" /></a>
-  <a href="#adr"><img src="https://img.shields.io/badge/ADR_Docs-001--005-0F172A?style=for-the-badge&logo=bookstack&logoColor=white" alt="ADR Docs" /></a>
+  <a href="#adr"><img src="https://img.shields.io/badge/ADR_&_Log-70_Commits-0F172A?style=for-the-badge&logo=bookstack&logoColor=white" alt="ADR and Git Log" /></a>
 </p>
 
 <p>
@@ -26,10 +27,11 @@
 </p>
 
 <p>
-  <a href="#overview">产品形态</a> ·
+  <a href="#preview">实机预览</a> ·
+  <a href="#thinking">设计取舍</a> ·
   <a href="#guardrails">三大防线</a> ·
   <a href="#features">核心功能</a> ·
-  <a href="#demo">3 分钟体验</a> ·
+  <a href="#demo">场景 B 对照与体验</a> ·
   <a href="#transparency">透明边界</a> ·
   <a href="#quickstart">本地启动</a> ·
   <a href="#adr">目录与 ADR</a>
@@ -39,15 +41,33 @@
 
 > [!TIP]
 > **在线体验地址（免登录直开）**：`待部署后填入`  
-> FlowView 不是再造一个单文档生成器，而是解决 B2B 销售在多方协同项目中 **“同一批零散记录发给业主、渠道与内部团队时，易泄密、易乱承诺、易漏事”** 的 AI 项目工作台。
+> FlowView 不是再造一个单文档生成器，而是从真实 B2B 销售拜访场景出发，解决 **“同一批零散原始记录同时发给业主、渠道与内部团队时，易泄密、易乱承诺、易漏事、易打印裁切”** 的 AI 项目工作台。
 
 ---
 
-<a id="overview"></a>
+<a id="preview"></a>
 
-## 产品形态与核心闭环
+## 产品形态与实机界面预览
 
-从杂乱微信记录、手机随记、Excel 表格与现场视频原片出发，经过统一 AI 编排与权限路由，输出彼此隔离、发前过检、不裁切的专业交付件：
+### 1. 首页 · 全局项目指挥台
+
+<p align="center">
+  <img src="./Documents/assets/home.png" alt="FlowView 首页全局项目指挥台" width="100%" />
+</p>
+<p align="center">
+  <sub>左侧聚焦跟进紧急度时间线、外发留痕与场景导览；中央提供双模式超级输入框（<strong>全局项目助手 <code>@ /</code></strong> ↔ <strong>整理新项目解析</strong>），下方跨项目提醒条可直接联动关联待办并一键跳转对应项目卡片。</sub>
+</p>
+
+### 2. 工作台 · 三栏协同编辑室（`CT-26110` 望桐桥巡查）
+
+<p align="center">
+  <img src="./Documents/assets/workspace.png" alt="FlowView 工作台三栏协同编辑室" width="100%" />
+</p>
+<p align="center">
+  <sub>顶部可视化<strong>发件流转路径管线</strong>清晰标注经代理转呈关系与风险分级；中央 A4 画布实时标红敏感词并给出 <strong>7 列宽表纵向裁切红虚线预警</strong>；右侧 <strong>FlowView 助手</strong>逐条给出改写前后对比与原始微信依据溯源。</sub>
+</p>
+
+### 3. 核心闭环与三端形态
 
 ```mermaid
 flowchart LR
@@ -60,26 +80,40 @@ flowchart LR
   <tr>
     <td width="33%" valign="top">
       <strong>首页 · 全局项目指挥台</strong><br /><br />
-      左侧集中呈现跟进紧急度时间线、外发留痕与随手记便签；中央搭载双模式超级输入框，可在<strong>全局项目助手（<code>@</code> / <code>/</code>）</strong>与<strong>整理新项目解析</strong>之间一键切换，无需翻找多个目录即可盘点全部在跟项目。
+      侧栏紧急度时间线 + 外发留痕 + 随手记便签 + 双模式超级输入框（<code>@ /</code> 全局检索与提问 ↔ 新建项目解析）。
     </td>
     <td width="33%" valign="top">
       <strong>工作台 · 三栏协同编辑室</strong><br /><br />
-      顶部为<strong>发件流转路径管线</strong>与版本切换栏；中央为支持 A4 纵向/横向无缝切换的可编辑交付画布（宽表自动预警）；右侧为悬浮玻璃 Tab 的 <strong>FlowView 助手</strong>，聚合发前纠错、AI 对话与资料待办。
+      顶部发件流转路径管线 + 中央 A4 纵/横可视化交付画布 + 右侧悬浮玻璃 Tab AI 助手（发前纠错 / AI 对话 / 资料与待办）。
     </td>
     <td width="33%" valign="top">
       <strong>收件侧 · 物理隔离只读页</strong><br /><br />
-      通过独立参数路径（<code>?preview=1&amp;version=...</code>）渲染纯净的单版本只读视图，完全剥离编辑栏、审校面板与其他内部受众版本入口，真实还原发给外部客户时的安全视角。
+      通过独立参数路径（<code>?preview=1&amp;version=...</code>）渲染纯净单版本只读视图，不含编辑栏与其他内部版本入口。
     </td>
   </tr>
 </table>
 
 ---
 
+<a id="thinking"></a>
+
+## 问题定义与产品设计取舍
+
+> **为什么这样定义问题？**  
+> 在「沧汀水下科技」的拜访材料中，销售林可面对的真正瓶颈并不是“写不出一句话”，而是要在周五/周一截止前，把**零散微信、便签、残缺 Excel 和现场录像**同时拆成发给**业主、渠道代理、内部研发/商务**的多个版本——过程中极易发生**白标稿漏出原厂名与打包价、未核实参数写死承诺、跨项目反馈遗漏、宽表 PDF 右列裁切、照片与视频脱节**等真实业务事故。
+
+| 设计维度 | 我们的取舍（做了什么 vs 刻意不做） | 背后原因 |
+| :--- | :--- | :--- |
+| **产品边界** | 聚焦 **「单源多视角交付工作台」**，不重做传统 CRM | 销售已有原项目卡/CRM，最缺的是把碎片记录安全拆成可发交付件并防错的「最后一公里」 |
+| **场景泛化** | **深度还原场景 B**，同时保持底座 **100% 行业无关** | 不写死“林可”或水下机器人逻辑；任何 B2B 团队粘贴微信记录、上传 `.xlsx/.csv` 或 `.mp4` 都能新建项目 |
+| **AI 介入方式** | 坚持 **「人在回路」的克制 AI**，拒绝静默覆写正文 | 补充进展需逐版本勾选（未受影响版本默认隔离、手动纳入可微调并触发敏感词预警）；未核价项显式留空挂起；保留 10 步撤销栈 |
+| **多媒体与性能** | 采用 **本地零上传视频打点截帧**，内存态严格隔离 | 通过 `<video>` + `<canvas>` 本地跳秒与截取 JPEG，绝不写入 `localStorage`，兼顾隐私安全与 5MB 存储配额稳定 |
+
+---
+
 <a id="guardrails"></a>
 
 ## 三大业务硬防线
-
-一线 B2B 销售在多方协同项目中，最容易出事故的不是“写不出来”，而是**发错内容、乱给承诺、漏掉后续**。FlowView 围绕三条硬防线构建产品规则：
 
 <table>
   <tr>
@@ -121,7 +155,7 @@ flowchart LR
   <tr>
     <td width="50%" valign="top">
       <strong>3. 三层语义发前纠错与安全撤销</strong><br /><br />
-      右侧<strong>发前纠错</strong>将问题逐条定位到画布高亮区域，提供清晰的改写前后对比与受众边界说明；支持单条采纳、一键全修、段落级撤回，以及工作台级 <strong>10 步撤销栈</strong>，改错随时可退回。
+      右侧<strong>发前纠错</strong>将问题逐条定位到画布高亮区域，提供清晰的改写前后对比与原文溯源引用；支持单条采纳、一键全修、段落级撤回，以及工作台级 <strong>10 步撤销栈</strong>，改错随时可退回。
     </td>
     <td width="50%" valign="top">
       <strong>4. 补充新进展：全版本勾选、手动纳入与即时建版</strong><br /><br />
@@ -144,23 +178,33 @@ flowchart LR
 
 <a id="demo"></a>
 
-## 3 分钟体验指南与内置演示标杆
+## 以林可身份体验场景 B（`CT-26110`）与 3 分钟路线
 
-打开首页免登录即可直接体验 3 个预置跨场景示例项目，也可随时导入任意行业的 B2B 聊天记录或 Excel 表格创建新项目：
+### 原始线索 → 产品能力逐条映射
+
+| 赛题中的真实线索（北洄河桥梁巡查 · `CT-26110`） | FlowView 对应解法 | 可直接验证的交互 |
+| :--- | :--- | :--- |
+| 周一 17:00 前给贺工一页样例 | 首页紧急度时间线置顶 + 4 幕导览 | 首页左侧栏直达 `CT-26110`，点击画布工具栏 **「北洄河导览 · 4 幕」** |
+| 贺旭 13:49：「公司名先别放，我拿去给袁工看下」 | 白标防泄密语义审校 + 原文溯源 | 右侧「发前纠错」标红页眉/导语原厂名并引用微信依据，一键采纳改写 |
+| 袁工：7 号/8 号墩分不清；随记：点照片跳视频那几秒 | 时间码联动 + 关键帧附录下载 | 点击表格时间码跳秒；点行尾 **「截帧」** 或底部批量截帧并下载附录 PDF/Word |
+| 贺旭 12/22：「7 号墩那张表打出来最右边一列没了」 | 跨项目待办联动 + A4 横向预警 | 首页跨项目横幅一键跳转，画布红虚线预警后点击 **「切换 A4 横向」** |
+| 贺旭 13:52：「机器价单独发我，抬头开沅砺，别放袁工那份里」 | 三方物理隔离 + 去敏导出命名 | 顶部切换「渠道报价版 · 贺旭」查看抬头锁定；外部只读页验证彻底隔离 |
+| 随记：「6.8 万算的两座，只跑望桐怎么算？问闫姐」 | 对内待办缺口 + 补充进展联动 | 在「内部推进版 · 闫姐」与「资料与待办 → 补充新进展」模拟核价回填 |
+
+### 全部预置示例项目（免登录直开）
 
 | 项目编号 | 示例项目 | 场景定位 | 推荐体验重点 |
 | :--- | :--- | :--- | :--- |
-| **`CT-26110`** | **北洄河跨河桥梁水下巡查**（主标杆） | 业主白标 + 渠道报价 + 内部推进 | 跟随 **「北洄河导览 · 4 幕」** 完整走通发前纠错、宽表横向、视频打点截帧与附录导出 |
+| **`CT-26110`** | **北洄河跨河桥梁水下巡查**（主标杆） | 业主白标 + 渠道报价 + 内部推进 | 跟随 **「北洄河导览 · 4 幕」** 走通发前纠错、宽表横向、视频打点截帧与附录导出 |
 | `CT-26107` | 湾屿理工近岸水下观测移动实验平台 | 高校课题组汇报 + 分项报价 + 内部协同 | 未知选配项留空挂起、技术参数核实前不写死承诺 |
-| `CT-26114` | 砚湖大坝水下检查及进水口杂物清理 | 极简现场协同单 + 渠道结算 + 内部研发商务 | 多版本隔离、发件管线风险定位与快速微信话术导出 |
+| `CT-26114` | 砚湖大坝水下检查及进水口杂物清理 | 极简现场协同单 + 渠道结算 + 内部研发商务 | 跨项目引用望桐桥 7 号墩表、多版本隔离与快速微信话术导出 |
 
-**推荐体验路线（5 步）**：
-
-1. **首页 `@ /` 检索**：在默认全局项目助手中输入 `/` 体验 `/时间线` 与 `/待办与风险`，或输入 `@` 定向提问；也可切换「整理新项目」粘贴任意行业记录试跑。
-2. **进入 `CT-26110` 走完 4 幕导览**：点击工作台画布工具栏右侧的 **「北洄河导览 · 4 幕」**（支持 `Esc` 关闭），体验顶部发件流转管线切换、右侧发前纠错定位与一键修复。
-3. **测试补充新进展联动**：打开 **「资料与待办 → 补充新进展」** 解析一条新消息，勾选或取消任意版本卡片、手动纳入原隔离版本或点击 **「+ 手动新增版本」** 原子写入。
-4. **体验视频打点与附录下载**：在视频模块点击行尾 **「截帧」** 或底部 **「一键截取全部打点」**（可拖入任意本地 `.mp4/.webm` 原片实截，无原片时自动渲染仿真帧），随后在附录区一键下载 **附录 PDF** / **附录 Word**。
-5. **切换 A4 横向、去敏导出与隔离预览**：切换到 **A4 横向** 后点击导出并确认去敏文件名，最后通过 **「预览 → 新窗口打开隔离页」** 查看纯净收件方只读视角。
+**推荐 5 步快速体验**：
+1. 在首页默认全局项目助手中输入 `/` 体验 `/时间线` 与 `/待办与风险`，或切换「整理新项目」粘贴任意行业记录试跑。
+2. 进入 **`CT-26110`**，点击画布工具栏右侧 **「北洄河导览 · 4 幕」**（支持 `Esc` 关闭），体验流转管线切换、发前纠错定位与一键修复。
+3. 打开 **「资料与待办 → 补充新进展」** 解析一条新消息，测试全版本复选框勾选、手动纳入原隔离版本或 **「+ 手动新增版本」**。
+4. 在视频模块点击 **「截帧」** 或 **「一键截取全部打点」**（可拖入本地 `.mp4/.webm` 原片实截），随后下载 **附录 PDF / 附录 Word**。
+5. 切换 **A4 横向**，导出并确认去敏文件名，最后通过 **「预览 → 新窗口打开隔离页」** 验证纯净收件方视角。
 
 ---
 
@@ -209,7 +253,7 @@ npm run start
 
 <a id="adr"></a>
 
-## 工程目录与架构决策
+## 工程目录、迭代脉络与架构决策
 
 <details>
 <summary>📂 <strong>展开查看：项目目录结构与文件分类</strong></summary>
@@ -217,6 +261,9 @@ npm run start
 ```text
 FlowView/
 ├── Documents/
+│   ├── assets/                         # README 实机界面截图（1440×900）
+│   │   ├── home.png
+│   │   └── workspace.png
 │   ├── specs/                          # 基线赛题、任务大纲、前端设计与 AI 工程规范文档
 │   │   ├── 00_原始赛题与三场景物料基线.md
 │   │   ├── 01_FlowView_整体任务大纲.md
@@ -264,10 +311,20 @@ FlowView/
 </details>
 
 <details>
-<summary>🧭 <strong>展开查看：架构决策记录（ADR-001 ~ ADR-005）与工程避坑规范</strong></summary>
+<summary>🧭 <strong>展开查看：Git 迭代脉络（70 次渐进式提交）、人工纠偏 AI 案例与 ADR</strong></summary>
 
-开发过程中的关键问题排查与技术取舍沉淀在 `Documents/ADR/`：
+### Git 迭代脉络（摘要）
+- **Phase 0 脚手架与基线**：规格文档入库 → Next.js 15 / Tailwind v4 / shadcn/ui 初始化 → 三场景种子数据与 Zustand Store。
+- **Phase 1–2 核心工作台**：Banner 风格首页 → 70/30 三栏编辑室、多视角版本隔离、视频时间码联动与 A4 宽表截断预警。
+- **Phase 3–4 AI 路由与产品化**：接入服务端 DeepSeek Flash API → 首页 `@ /` 双模式指令路由 → 跨项目待办联动核销与去敏命名导出。
+- **深度打磨与 E2E 闭环**：发件流转路径可视化节点管线 → 端到端巡检修复（意图识别、顶栏裁切、表格溢出、本地兜底泄密）→ 补充资料全版本勾选与手动建版 → 视频打点逐帧截帧并导出内嵌图片附录 PDF/Word → 仓库结构整理与 README 文档优化。
 
+### 3 个「人工判断并调整 AI 方案」典型案例
+1. **砍掉出戏的红色工程斜角印章**：初版打磨方案曾建议开启「样例模式」时在纸张右上角加盖红色斜角章，实机评审后判定过于戏剧化、削弱真实工程交付感，果断移除并改为克制的页眉来源标识。
+2. **E2E 巡检拦截「本地兜底泄密」**：端到端测试发现离线规则兜底解析时可能将内部敏感字段带入对外版本摘要，立即收紧 `local-parse-fallback` 脱敏边界并增加客户对外版敏感词琥珀色预警。
+3. **补齐「补充新进展」手动勾选与弹窗即时建版**：实际按裁判视角试用发现 AI 仅按自身判断路由变动版本，缺乏人工复核与临时新增受众版本入口，遂重构为全版本复选框（支持全选 / 仅选 AI 建议 / 全不选）+ 手动纳入微调 + 弹窗内原子新建版本。
+
+### 架构决策记录（ADR-001 ~ ADR-005）
 - [ADR-001](Documents/ADR/ADR-001-nextjs-scaffold-naming.md)：Next.js 脚手架初始化与目录命名约定
 - [ADR-002](Documents/ADR/ADR-002-deepseek-flash-reasoning-and-ratelimit.md)：DeepSeek Flash 推理参数适配、服务端托管 Key 与防刷限流策略
 - [ADR-003](Documents/ADR/ADR-003-hero-banner-image-503-fallback.md)：首页横幅底图加载异常与静态资源回退方案
@@ -275,7 +332,6 @@ FlowView/
 - [ADR-005](Documents/ADR/ADR-005-sheet-scrollarea-and-portal-scroll.md)：`Sheet` 抽屉滚动与 Portal 层叠滚动隔离修复
 
 **四大核心工程避坑约束**：
-
 - **PDF 中文导出防崩溃**：`modern-screenshot` + `jsPDF` 在独立离屏纯 HEX 容器内渲染中文 HTML（规避 Tailwind v4 `oklch()` 解析崩溃），页脚采用纯 ASCII 避开 `jsPDF` 内置字体中文乱码；视频附录按页分块渲染杜绝图片跨页截断。
 - **中文 IME 输入光标安全**：表格与正文输入框保持受控轻量化并配合 `isComposing` 判断，避免中文拼音输入过程断字或跳光标。
 - **`localStorage` 配额保护**：本地视频 Blob URL 与视频附录 JPEG Data URL 严格保存在页面内存状态中，绝不写入 Zustand `persist`，杜绝 5MB 配额溢出。
