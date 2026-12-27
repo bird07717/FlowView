@@ -371,6 +371,11 @@ export const useFlowViewStore = create<FlowViewState>()(
               };
             });
 
+            const appendedNewVersions = (ripple.createdVersions ?? []).filter(
+              (nv) => !nextVersions.some((v) => v.id === nv.id)
+            );
+            const mergedVersions = [...nextVersions, ...appendedNewVersions];
+
             const resolvedSet = new Set(ripple.resolvedGapIds);
             const updatedGaps = p.gaps.map((g) =>
               resolvedSet.has(g.id) ? { ...g, resolved: true } : g
@@ -386,7 +391,11 @@ export const useFlowViewStore = create<FlowViewState>()(
               ...p,
               updatedAt: nowStamp(),
               materials: [...p.materials, material],
-              versions: nextVersions,
+              versions: mergedVersions,
+              activeVersionId:
+                mergedVersions.some((v) => v.id === p.activeVersionId)
+                  ? p.activeVersionId
+                  : (mergedVersions[0]?.id ?? p.activeVersionId),
               gaps: [...updatedGaps, ...addedGaps],
             };
           });

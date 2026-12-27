@@ -985,11 +985,15 @@ export default function WorkspacePage() {
                 applyCrossViewAppend(project.id, mat, ripple)
               );
               const impacted = ripple.versionDispatches.filter((d) => d.impacted);
-              setRecentlyUpdatedVersionIds(impacted.map((d) => d.versionId));
+              const createdIds = (ripple.createdVersions ?? []).map((v) => v.id);
+              const allUpdatedIds = Array.from(
+                new Set([...impacted.map((d) => d.versionId), ...createdIds])
+              );
+              setRecentlyUpdatedVersionIds(allUpdatedIds);
               setDirtyByVersion((prev) => {
                 const next = { ...prev };
-                impacted.forEach((d) => {
-                  next[d.versionId] = true;
+                allUpdatedIds.forEach((id) => {
+                  next[id] = true;
                 });
                 return next;
               });

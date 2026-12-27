@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  AlertTriangle,
   ArrowRight,
   CheckCircle2,
   ChevronDown,
@@ -9,9 +10,11 @@ import {
   GitBranch,
   Loader2,
   MessageSquarePlus,
+  Plus,
   Shield,
   ShieldCheck,
   Sparkles,
+  Trash2,
   Zap,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -25,11 +28,18 @@ import {
 } from "@/components/ui/dialog";
 import { AiStageProgress } from "@/components/ui/ai-stage-progress";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  mergeLocalAuditIssues,
+  runLocalAudit,
+} from "@/lib/local-audit-fallback";
 import { getRoleMeta } from "@/lib/role-meta";
 import { cn } from "@/lib/utils";
 import type {
   AppendRippleResult,
+  AudienceRole,
+  GuardrailRule,
   Project,
   ProjectGap,
   ProjectVersion,
@@ -59,6 +69,147 @@ function truncateExcerpt(text: string, maxLen = 78): string {
   return normalized.length > maxLen
     ? `${normalized.slice(0, maxLen)}…`
     : normalized;
+}
+
+const CLIENT_SENSITIVE_PATTERN = /底价|成本|原厂|渠道价|内部价|采购价|拿货价/;
+
+function buildTempVersionRules(
+  versionId: string,
+  role: AudienceRole,
+  notes: string
+): GuardrailRule[] {
+  const rules: GuardrailRule[] = [];
+  if (role === "client") {
+    rules.push(
+      {
+        id: `${versionId}-rule-mask-brand`,
+        label: "白标与原厂身份脱敏",
+        type: "mask_brand",
+        enabled: true,
+        description:
+          "面向客户对外版本，避免暴露内部原厂身份、生产部门或无关品牌宣传。",
+        keywords: ["原厂", "研发部", "企业简介", "公司介绍"],
+        sourceRef: "补充进展新增版本自动规则",
+      },
+      {
+        id: `${versionId}-rule-block-price`,
+        label: "价格与底价隔离",
+        type: "block_price",
+        enabled: true,
+        description: "对外版本不得混入内部成本、结算底价或单独渠道报价金额。",
+        keywords: ["底价", "成本价", "渠道价", "结算价"],
+        sourceRef: "补充进展新增版本自动规则",
+      }
+    );
+  } else if (role === "partner") {
+    rules.push({
+      id: `${versionId}-rule-lock-header`,
+      label: "合作方抬头核对",
+      type: "lock_header",
+      enabled: true,
+      description:
+        "确保合作方版本的单位抬头与报价分项准确无误，不与最终客户版混发。",
+      sourceRef: "补充进展新增版本自动规则",
+    });
+  }
+
+  if (notes.trim()) {
+    rules.push({
+      id: `${versionId}-rule-custom`,
+      label: "版本注意事项红线",
+      type: "custom_semantic",
+      enabled: true,
+      description: notes.trim(),
+      sourceRef: "新增版本时设定",
+    });
+  }
+  return rules;
+}
+
+function buildTempNewVersion(
+  project: Project,
+  name: string,
+  role: AudienceRole,
+  notes: string
+): ProjectVersion {
+  const id = `ver-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
+  const source =
+    project.versions.find((v) => v.role === role) ?? project.versions[0];
+  const rules = buildTempVersionRules(id, role, notes);
+
+  const base: ProjectVersion = {
+    id,
+    name: name.trim(),
+    role,
+    tags:
+      role === "client"
+        ? ["白标脱敏"]
+        : role === "partner"
+          ? ["渠道专供"]
+          : ["内部可见"],
+    notes: notes.trim(),
+    docHeaderBrand:
+      source?.role === role
+        ? source.docHeaderBrand
+        : role === "client"
+          ? `${project.name}项目组（样页）`
+          : role === "partner"
+            ? "渠道合作部 · 报价草稿"
+            : "内部协同推进单",
+    docTitle: source?.docTitle || project.name,
+    docSubtitle: `面向「${name.trim()}」定制视角`,
+    introText: source?.introText || "",
+    sections: (source?.sections ?? []).map((s, idx) => ({
+      id: `${id}-sec-${idx + 1}`,
+      heading: s.heading,
+      body: s.body,
+    })),
+    genericTable: source?.genericTable
+      ? (JSON.parse(JSON.stringify(source.genericTable)) as ProjectVersion["genericTable"])
+      : undefined,
+    quoteHeader:
+      role === "partner" && source?.role === "partner"
+        ? source.quoteHeader
+        : undefined,
+    quoteItems:
+      role === "partner" && source?.quoteItems
+        ? (JSON.parse(JSON.stringify(source.quoteItems)) as ProjectVersion["quoteItems"])
+        : undefined,
+    internalDealBoard:
+      role === "internal" && source?.internalDealBoard
+        ? (JSON.parse(JSON.stringify(source.internalDealBoard)) as ProjectVersion["internalDealBoard"])
+        : undefined,
+    footerNote: source?.footerNote ?? "",
+    printOrientation: source?.printOrientation ?? "portrait",
+    rules,
+    issues: [],
+  };
+
+  const audit = runLocalAudit(base, project.materials);
+  return { ...base, issues: audit.issues };
+}
+
+function appendManualSectionPatch(
+  version: ProjectVersion,
+  manualBody: string,
+  targetGap: ProjectGap | null | undefined,
+  materials: Project["materials"]
+): { sections: ProjectVersion["sections"]; issues: ProjectVersion["issues"] } {
+  const heading = targetGap ? "待办回填与补充说明" : "补充进展说明";
+  const newSec = {
+    id: `sec-manual-append-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+    heading,
+    body: manualBody,
+  };
+  const nextSections = [...version.sections, newSec];
+  const merged = mergeLocalAuditIssues(
+    { ...version, sections: nextSections },
+    materials
+  );
+  return {
+    sections: nextSections,
+    issues: merged ?? version.issues,
+  };
 }
 
 function summarizePatchDiffs(
@@ -329,6 +480,16 @@ export function AppendMaterialModal({
   const [selectedVersions, setSelectedVersions] = useState<
     Record<string, boolean>
   >({});
+  const [manualAppendTextByVersion, setManualAppendTextByVersion] = useState<
+    Record<string, string>
+  >({});
+  const [pendingNewVersions, setPendingNewVersions] = useState<
+    ProjectVersion[]
+  >([]);
+  const [showAddVersionForm, setShowAddVersionForm] = useState(false);
+  const [newVerName, setNewVerName] = useState("");
+  const [newVerRole, setNewVerRole] = useState<AudienceRole>("client");
+  const [newVerNotes, setNewVerNotes] = useState("");
   const [expandedDiffIds, setExpandedDiffIds] = useState<
     Record<string, boolean>
   >({});
@@ -345,6 +506,11 @@ export function AppendMaterialModal({
       }
       setLoading(true);
       setResult(null);
+      setPendingNewVersions([]);
+      setManualAppendTextByVersion({});
+      setShowAddVersionForm(false);
+      setNewVerName("");
+      setNewVerNotes("");
       const analysisInput = targetGap
         ? `【回填核销待确认项：${targetGap.text}】\n${effectiveText}`
         : effectiveText;
@@ -412,6 +578,9 @@ export function AppendMaterialModal({
       setText("");
     }
     setResult(null);
+    setPendingNewVersions([]);
+    setManualAppendTextByVersion({});
+    setShowAddVersionForm(false);
 
     if (autoAnalyze && trimmedInit) {
       const nonceKey = autoAnalyzeNonce ?? 0;
@@ -422,20 +591,225 @@ export function AppendMaterialModal({
     }
   }, [open, initialText, targetGap, autoAnalyze, autoAnalyzeNonce, handleAnalyze]);
 
+  const ensureManualText = (versionId: string) => {
+    setManualAppendTextByVersion((prev) => {
+      if (typeof prev[versionId] === "string") return prev;
+      return { ...prev, [versionId]: text.trim() };
+    });
+  };
+
+  const handleToggleVersionCheck = (
+    dispatch: VersionRippleAction,
+    checked: boolean
+  ) => {
+    setSelectedVersions((prev) => ({
+      ...prev,
+      [dispatch.versionId]: checked,
+    }));
+    if (checked && !dispatch.impacted) {
+      ensureManualText(dispatch.versionId);
+    }
+  };
+
+  const handleSelectAllVersions = () => {
+    if (!result) return;
+    const nextChecked: Record<string, boolean> = {};
+    const nextManual: Record<string, string> = { ...manualAppendTextByVersion };
+    for (const d of result.versionDispatches) {
+      nextChecked[d.versionId] = true;
+      if (!d.impacted && typeof nextManual[d.versionId] !== "string") {
+        nextManual[d.versionId] = text.trim();
+      }
+    }
+    setSelectedVersions(nextChecked);
+    setManualAppendTextByVersion(nextManual);
+  };
+
+  const handleSelectOnlyAiSuggested = () => {
+    if (!result) return;
+    const pendingIds = new Set(pendingNewVersions.map((v) => v.id));
+    const nextChecked: Record<string, boolean> = {};
+    for (const d of result.versionDispatches) {
+      nextChecked[d.versionId] = d.impacted && !pendingIds.has(d.versionId);
+    }
+    setSelectedVersions(nextChecked);
+  };
+
+  const handleClearAllVersions = () => {
+    if (!result) return;
+    const nextChecked: Record<string, boolean> = {};
+    for (const d of result.versionDispatches) {
+      nextChecked[d.versionId] = false;
+    }
+    setSelectedVersions(nextChecked);
+  };
+
+  const handleAddTempVersion = () => {
+    const trimmedName = newVerName.trim();
+    if (!trimmedName) {
+      toast.warning("请填写新版本名称（例如：监理方汇报版 · 张工）");
+      return;
+    }
+    if (!result) return;
+
+    const created = buildTempNewVersion(
+      project,
+      trimmedName,
+      newVerRole,
+      newVerNotes
+    );
+    const meta = getRoleMeta(newVerRole);
+
+    const newDispatch: VersionRippleAction = {
+      versionId: created.id,
+      versionName: created.name,
+      role: created.role,
+      impacted: false,
+      actionBadge: "新建并同步",
+      changeSummary: `将在「一键联动分发」时新增此${meta.shortLabel}受众版本，并按下方说明写入补充内容。`,
+      newRules: [],
+    };
+
+    setPendingNewVersions((prev) => [...prev, created]);
+    setResult((prev) =>
+      prev
+        ? {
+            ...prev,
+            versionDispatches: [...prev.versionDispatches, newDispatch],
+          }
+        : prev
+    );
+    setSelectedVersions((prev) => ({ ...prev, [created.id]: true }));
+    setManualAppendTextByVersion((prev) => ({
+      ...prev,
+      [created.id]: text.trim(),
+    }));
+    setNewVerName("");
+    setNewVerNotes("");
+    setShowAddVersionForm(false);
+    toast.success(`已添加待新建版本「${created.name}」并默认勾选`);
+  };
+
+  const handleRemoveTempVersion = (versionId: string) => {
+    setPendingNewVersions((prev) => prev.filter((v) => v.id !== versionId));
+    setResult((prev) =>
+      prev
+        ? {
+            ...prev,
+            versionDispatches: prev.versionDispatches.filter(
+              (d) => d.versionId !== versionId
+            ),
+          }
+        : prev
+    );
+    setSelectedVersions((prev) => {
+      const next = { ...prev };
+      delete next[versionId];
+      return next;
+    });
+    setManualAppendTextByVersion((prev) => {
+      const next = { ...prev };
+      delete next[versionId];
+      return next;
+    });
+  };
+
   const handleConfirmDispatch = () => {
     if (!result) return;
+    const pendingMap = new Map(pendingNewVersions.map((v) => [v.id, v]));
+    const finalCreatedVersions: ProjectVersion[] = [];
+
     const filteredDispatches = result.versionDispatches.map((d) => {
-      const keep = d.impacted && selectedVersions[d.versionId] !== false;
-      if (keep) return d;
+      const isChecked = Boolean(selectedVersions[d.versionId]);
+      const pendingNewVer = pendingMap.get(d.versionId);
+
+      // Case 1: User-created temporary new version
+      if (pendingNewVer) {
+        if (!isChecked) {
+          return {
+            ...d,
+            impacted: false,
+            actionBadge: "已跳过新建",
+            changeSummary: "已取消勾选，本次不创建该受众版本。",
+            newRules: [],
+            patch: undefined,
+          };
+        }
+        const manualBody = (
+          manualAppendTextByVersion[d.versionId] ?? text
+        ).trim();
+        let finalized = pendingNewVer;
+        if (manualBody) {
+          const updated = appendManualSectionPatch(
+            pendingNewVer,
+            manualBody,
+            targetGap,
+            project.materials
+          );
+          finalized = {
+            ...pendingNewVer,
+            sections: updated.sections,
+            issues: updated.issues,
+          };
+        } else {
+          finalized = {
+            ...pendingNewVer,
+            issues: runLocalAudit(pendingNewVer, project.materials).issues,
+          };
+        }
+        finalCreatedVersions.push(finalized);
+        return {
+          ...d,
+          impacted: true,
+          actionBadge: "新建版本并同步",
+          changeSummary: manualBody
+            ? "已新建该受众版本并写入补充说明。"
+            : "已按同角色骨架新建该受众版本。",
+        };
+      }
+
+      // Case 2: Existing version originally marked impacted by AI/fallback
+      if (d.impacted) {
+        if (isChecked) return d;
+        return {
+          ...d,
+          impacted: false,
+          actionBadge: "已按勾选跳过",
+          changeSummary: "您已手动取消勾选此版本，本次不改写该视角文稿。",
+          newRules: [],
+          patch: undefined,
+        };
+      }
+
+      // Case 3: Existing version originally NOT impacted, manually opted in by user
+      if (!isChecked) return d;
+      const currentVer = project.versions.find((v) => v.id === d.versionId);
+      const manualBody = (
+        manualAppendTextByVersion[d.versionId] ?? text
+      ).trim();
+      if (!currentVer || !manualBody) {
+        return {
+          ...d,
+          impacted: false,
+          actionBadge: "未填写内容",
+          changeSummary: "补充说明为空，本次未改写该版本。",
+        };
+      }
+      const patchResult = appendManualSectionPatch(
+        currentVer,
+        manualBody,
+        targetGap,
+        project.materials
+      );
       return {
         ...d,
-        impacted: false,
-        actionBadge: d.impacted ? "已按勾选跳过" : d.actionBadge,
-        changeSummary: d.impacted
-          ? "您已手动取消勾选此版本，本次不改写该视角文稿。"
-          : d.changeSummary,
-        newRules: [],
-        patch: undefined,
+        impacted: true,
+        actionBadge: "手动纳入更新",
+        changeSummary: "已按您的手动勾选，将补充说明写入此版本正文。",
+        patch: {
+          sections: patchResult.sections,
+          issues: patchResult.issues,
+        },
       };
     });
 
@@ -446,6 +820,8 @@ export function AppendMaterialModal({
       ...result,
       resolvedGapIds: Array.from(resolvedSet),
       versionDispatches: filteredDispatches,
+      createdVersions:
+        finalCreatedVersions.length > 0 ? finalCreatedVersions : undefined,
     };
 
     const recordedContent = targetGap
@@ -453,23 +829,57 @@ export function AppendMaterialModal({
       : text.trim();
 
     onApplyRipple(recordedContent, finalResult);
-    const impactedCount = filteredDispatches.filter((d) => d.impacted).length;
+    const createdIds = new Set(finalCreatedVersions.map((v) => v.id));
+    const updatedExistingCount = filteredDispatches.filter(
+      (d) => d.impacted && !createdIds.has(d.versionId)
+    ).length;
+    const createdCount = finalCreatedVersions.length;
+
     setText("");
     setResult(null);
+    setPendingNewVersions([]);
+    setManualAppendTextByVersion({});
+    setShowAddVersionForm(false);
     onOpenChange(false);
-    toast.success(
-      impactedCount > 0
-        ? `已完成联动分发：同步更新 ${impactedCount} 个版本${resolvedSet.size > 0 ? `并核销 ${resolvedSet.size} 项待办` : ""}`
-        : resolvedSet.size > 0
+
+    if (updatedExistingCount > 0 && createdCount > 0) {
+      toast.success(
+        `已完成联动分发：更新 ${updatedExistingCount} 个版本并新建 ${createdCount} 个版本${resolvedSet.size > 0 ? `，核销 ${resolvedSet.size} 项待办` : ""}`
+      );
+    } else if (createdCount > 0) {
+      toast.success(
+        `已完成联动分发：新建 ${createdCount} 个受众版本并同步补充内容`
+      );
+    } else if (updatedExistingCount > 0) {
+      toast.success(
+        `已完成联动分发：同步更新 ${updatedExistingCount} 个版本${resolvedSet.size > 0 ? `并核销 ${resolvedSet.size} 项待办` : ""}`
+      );
+    } else {
+      toast.success(
+        resolvedSet.size > 0
           ? `已归档答复并核销 ${resolvedSet.size} 项待办`
           : "已将补充内容归档至项目原始物料库"
-    );
+      );
+    }
   };
 
-  const checkedImpactCount =
+  const pendingNewIdSet = new Set(pendingNewVersions.map((v) => v.id));
+  const totalDispatchCount = result?.versionDispatches.length ?? 0;
+  const aiSuggestedCount =
     result?.versionDispatches.filter(
-      (d) => d.impacted && selectedVersions[d.versionId] !== false
+      (d) => d.impacted && !pendingNewIdSet.has(d.versionId)
     ).length ?? 0;
+  const checkedExistingCount =
+    result?.versionDispatches.filter(
+      (d) =>
+        !pendingNewIdSet.has(d.versionId) && Boolean(selectedVersions[d.versionId])
+    ).length ?? 0;
+  const checkedNewCount =
+    result?.versionDispatches.filter(
+      (d) =>
+        pendingNewIdSet.has(d.versionId) && Boolean(selectedVersions[d.versionId])
+    ).length ?? 0;
+  const checkedTotalCount = checkedExistingCount + checkedNewCount;
 
   return (
     <Dialog
@@ -633,17 +1043,143 @@ export function AppendMaterialModal({
                 {result.summary}
               </p>
 
+              {/* Quick Selection & Manual Add Version Toolbar */}
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#DBEAFE] bg-white/90 px-3 py-2">
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <span className="font-semibold text-[#0F172A]">
+                    已勾选 {checkedTotalCount} / {totalDispatchCount} 个版本
+                  </span>
+                  <span className="mx-0.5 text-[#CBD5E1]">|</span>
+                  <button
+                    type="button"
+                    onClick={handleSelectAllVersions}
+                    className="cursor-pointer rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 font-medium text-[#334155] transition-colors hover:border-[#93C5FD] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
+                  >
+                    全选
+                  </button>
+                  {aiSuggestedCount > 0 ? (
+                    <button
+                      type="button"
+                      onClick={handleSelectOnlyAiSuggested}
+                      className="cursor-pointer rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 font-medium text-[#334155] transition-colors hover:border-[#93C5FD] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
+                    >
+                      仅选 AI 建议
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={handleClearAllVersions}
+                    className="cursor-pointer rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 font-medium text-[#64748B] transition-colors hover:border-[#CBD5E1] hover:bg-[#F1F5F9] hover:text-[#0F172A]"
+                  >
+                    全不选
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowAddVersionForm((prev) => !prev)}
+                  className={cn(
+                    "inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors",
+                    showAddVersionForm
+                      ? "border-[#2563EB] bg-[#EFF6FF] text-[#1D4ED8]"
+                      : "border-[#93C5FD] bg-white text-[#1D4ED8] hover:bg-[#EFF6FF]"
+                  )}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  手动新增版本
+                </button>
+              </div>
+
+              {/* Inline Create New Recipient Version Card */}
+              {showAddVersionForm ? (
+                <div className="space-y-2.5 rounded-xl border border-[#93C5FD] bg-white p-3 shadow-2xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[12px] font-semibold text-[#0F172A]">
+                      新增受众版本并纳入本次同步
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowAddVersionForm(false)}
+                      className="text-[11px] text-[#64748B] hover:text-[#0F172A]"
+                    >
+                      收起
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                    <div className="sm:col-span-2">
+                      <Input
+                        value={newVerName}
+                        onChange={(e) => setNewVerName(e.target.value)}
+                        placeholder="版本名称（如：监理方汇报版 · 张工）"
+                        className="h-8 text-[12px]"
+                      />
+                    </div>
+                    <select
+                      value={newVerRole}
+                      onChange={(e) =>
+                        setNewVerRole(e.target.value as AudienceRole)
+                      }
+                      aria-label="选择受众角色"
+                      className="h-8 rounded-md border border-[#CBD5E1] bg-white px-2 text-[12px] text-[#0F172A] outline-none focus:border-[#2563EB]"
+                    >
+                      <option value="client">客户对外 (client)</option>
+                      <option value="partner">合作报价 (partner)</option>
+                      <option value="internal">内部协同 (internal)</option>
+                    </select>
+                  </div>
+                  <Input
+                    value={newVerNotes}
+                    onChange={(e) => setNewVerNotes(e.target.value)}
+                    placeholder="可选：填写该版本的注意事项或禁提红线（自动生成防越界规则）"
+                    className="h-8 text-[12px]"
+                  />
+                  <div className="flex items-center justify-end gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      onClick={() => setShowAddVersionForm(false)}
+                    >
+                      取消
+                    </Button>
+                    <Button
+                      type="button"
+                      size="xs"
+                      onClick={handleAddTempVersion}
+                      className="gap-1 bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
+                    >
+                      <Plus className="h-3 w-3" />
+                      添加并勾选同步
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+
               {/* Visual Flow Spine -> Version Branch Cards */}
               <div className="relative ml-2.5 space-y-2.5 border-l-2 border-[#93C5FD] pl-4">
                 {result.versionDispatches.map((dispatch) => {
                   const meta = getRoleMeta(dispatch.role);
-                  const currentVer = project.versions.find(
-                    (v) => v.id === dispatch.versionId
-                  );
+                  const isTempNew = pendingNewIdSet.has(dispatch.versionId);
+                  const currentVer = isTempNew
+                    ? pendingNewVersions.find(
+                        (v) => v.id === dispatch.versionId
+                      )
+                    : project.versions.find(
+                        (v) => v.id === dispatch.versionId
+                      );
                   const diffs = summarizePatchDiffs(currentVer, dispatch);
-                  const isChecked =
-                    dispatch.impacted &&
-                    selectedVersions[dispatch.versionId] !== false;
+                  const isChecked = Boolean(
+                    selectedVersions[dispatch.versionId]
+                  );
+                  const isManualOptIn =
+                    isChecked && !dispatch.impacted && !isTempNew;
+                  const showManualEditor =
+                    isChecked && (!dispatch.impacted || isTempNew);
+                  const manualValue =
+                    manualAppendTextByVersion[dispatch.versionId] ?? text;
+                  const hasClientSensitiveRisk =
+                    dispatch.role === "client" &&
+                    CLIENT_SENSITIVE_PATTERN.test(manualValue);
                   const isDiffExpanded = Boolean(
                     expandedDiffIds[dispatch.versionId]
                   );
@@ -665,25 +1201,23 @@ export function AppendMaterialModal({
                           "rounded-xl border p-3 transition-all",
                           isChecked
                             ? "border-[#93C5FD] bg-white shadow-2xs"
-                            : "border-[#E2E8F0] bg-[#F8FAFC]/80 opacity-80"
+                            : "border-[#E2E8F0] bg-[#F8FAFC]/80 opacity-85"
                         )}
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
-                            {dispatch.impacted ? (
-                              <input
-                                type="checkbox"
-                                checked={isChecked}
-                                onChange={(e) =>
-                                  setSelectedVersions((prev) => ({
-                                    ...prev,
-                                    [dispatch.versionId]: e.target.checked,
-                                  }))
-                                }
-                                aria-label={`同步更新 ${dispatch.versionName}`}
-                                className="h-4 w-4 cursor-pointer rounded accent-[#2563EB]"
-                              />
-                            ) : null}
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={(e) =>
+                                handleToggleVersionCheck(
+                                  dispatch,
+                                  e.target.checked
+                                )
+                              }
+                              aria-label={`同步更新 ${dispatch.versionName}`}
+                              className="h-4 w-4 cursor-pointer rounded accent-[#2563EB]"
+                            />
                             <span
                               className={cn(
                                 "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] font-semibold",
@@ -704,6 +1238,11 @@ export function AppendMaterialModal({
                             <span className="text-[12.5px] font-semibold text-[#0F172A]">
                               {dispatch.versionName}
                             </span>
+                            {isTempNew ? (
+                              <span className="rounded bg-[#DBEAFE] px-1.5 py-0.5 text-[10px] font-semibold text-[#1D4ED8]">
+                                新建
+                              </span>
+                            ) : null}
                           </div>
 
                           <div className="flex items-center gap-1.5">
@@ -740,16 +1279,66 @@ export function AppendMaterialModal({
                               ) : (
                                 <ShieldCheck className="h-3 w-3 text-[#059669]" />
                               )}
-                              {dispatch.impacted && !isChecked
-                                ? "已取消勾选"
-                                : dispatch.actionBadge}
+                              {isTempNew
+                                ? isChecked
+                                  ? "新建并同步"
+                                  : "已取消新建"
+                                : isManualOptIn
+                                  ? "手动纳入更新"
+                                  : dispatch.impacted && !isChecked
+                                    ? "已取消勾选"
+                                    : dispatch.actionBadge}
                             </span>
+                            {isTempNew ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleRemoveTempVersion(dispatch.versionId)
+                                }
+                                title="移除此次临时新增版本"
+                                aria-label={`移除新建版本 ${dispatch.versionName}`}
+                                className="cursor-pointer rounded p-1 text-[#94A3B8] hover:bg-[#FEF2F2] hover:text-[#DC2626]"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            ) : null}
                           </div>
                         </div>
 
                         <p className="mt-1.5 text-[11.5px] leading-relaxed text-[#475569]">
-                          {dispatch.changeSummary}
+                          {isManualOptIn
+                            ? "已由您手动勾选纳入更新；可按此受众口径微调下方追加内容。"
+                            : dispatch.changeSummary}
                         </p>
+
+                        {/* Editable append content for manually opted-in or newly added version */}
+                        {showManualEditor ? (
+                          <div className="mt-2.5 space-y-1.5 rounded-lg border border-[#DBEAFE] bg-[#F8FAFC] p-2.5">
+                            <label className="block text-[11px] font-semibold text-[#334155]">
+                              将追加写入该版本的补充说明（可按受众口径微调）
+                            </label>
+                            {hasClientSensitiveRisk ? (
+                              <div className="flex items-start gap-1.5 rounded-md border border-[#FDE68A] bg-[#FFFBEB] px-2 py-1.5 text-[11px] text-[#B45309]">
+                                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#D97706]" />
+                                <span>
+                                  检测到疑似底价或原厂敏感词，建议删改后再写入客户对外版
+                                </span>
+                              </div>
+                            ) : null}
+                            <Textarea
+                              rows={2}
+                              value={manualValue}
+                              onChange={(e) =>
+                                setManualAppendTextByVersion((prev) => ({
+                                  ...prev,
+                                  [dispatch.versionId]: e.target.value,
+                                }))
+                              }
+                              placeholder="请输入要追加到该版本正文的说明内容..."
+                              className="bg-white text-[12px] leading-relaxed md:text-[12px]"
+                            />
+                          </div>
+                        ) : null}
 
                         {/* Before vs After Field Diff Preview */}
                         {dispatch.impacted &&
@@ -818,11 +1407,15 @@ export function AppendMaterialModal({
               >
                 <Sparkles className="h-3.5 w-3.5" />
                 一键联动分发
-                {checkedImpactCount > 0
-                  ? `（更新 ${checkedImpactCount} 个视角）`
-                  : result.resolvedGapIds.length > 0
-                    ? "（归档并核销待办）"
-                    : "（仅归档记录）"}
+                {checkedExistingCount > 0 && checkedNewCount > 0
+                  ? `（更新 ${checkedExistingCount} 个 · 新建 ${checkedNewCount} 个版本）`
+                  : checkedNewCount > 0
+                    ? `（新建 ${checkedNewCount} 个版本）`
+                    : checkedExistingCount > 0
+                      ? `（更新 ${checkedExistingCount} 个版本）`
+                      : result.resolvedGapIds.length > 0
+                        ? "（归档并核销待办）"
+                        : "（仅归档记录）"}
               </Button>
             </>
           ) : (

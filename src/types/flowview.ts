@@ -147,6 +147,7 @@ export interface AppendRippleResult {
   newGaps: { text: string; sourceRef: string }[];
   resolvedGapIds: string[];
   versionDispatches: VersionRippleAction[];
+  createdVersions?: ProjectVersion[];
 }
 
 export interface ChatMessage {
