@@ -127,7 +127,25 @@ export function ExportConfirmModal({
     ? sanitizeFileBaseName(fileNameDraft, safeNaming.defaultBaseName)
     : undefined;
 
+  const highRiskIssues = issues.filter((i) => i.severity === "high");
+  const layoutIssues = issues.filter((i) => i.severity !== "high");
+  const hasHighRisks = highRiskIssues.length > 0;
+  const hasLayoutOnly = !hasHighRisks && layoutIssues.length > 0;
   const hasRisks = issues.length > 0;
+  const isAllLayoutOverflow =
+    hasLayoutOnly &&
+    isFileExport &&
+    layoutIssues.every(
+      (i) =>
+        i.category === "layout_overflow" ||
+        i.suggestedFix === "SWITCH_LANDSCAPE"
+    );
+  const audienceRiskLabel =
+    version.role === "client"
+      ? "客户对外红线（严禁外露）"
+      : version.role === "partner"
+        ? "合作方报价与抬头边界"
+        : "内部协同口径提醒";
 
   const runExportAction = async (
     action: (name?: string) => Promise<ExportActionResult | null>
@@ -298,10 +316,22 @@ export function ExportConfirmModal({
     >
       <DialogContent className="sm:max-w-[560px]">
         <DialogHeader>
-          {hasRisks ? (
-            <DialogTitle className="flex items-center gap-2 text-[16px] font-semibold text-[#DC2626]">
-              <ShieldAlert className="h-5 w-5" />
-              发前提醒：检测到 {issues.length} 项待处理风险
+          {hasHighRisks ? (
+            <DialogTitle className="flex flex-wrap items-center gap-2 text-[16px] font-semibold text-[#DC2626]">
+              <ShieldAlert className="h-5 w-5 shrink-0" />
+              <span>
+                发前拦截：检测到 {highRiskIssues.length} 项高危风险
+                {layoutIssues.length > 0
+                  ? `（另含 ${layoutIssues.length} 项排版建议）`
+                  : ""}
+              </span>
+            </DialogTitle>
+          ) : hasLayoutOnly ? (
+            <DialogTitle className="flex flex-wrap items-center gap-2 text-[16px] font-semibold text-[#B45309]">
+              <AlertTriangle className="h-5 w-5 shrink-0 text-[#D97706]" />
+              <span>
+                排版提醒：正文已合规，建议优化 {layoutIssues.length} 项打印版式
+              </span>
             </DialogTitle>
           ) : (
             <DialogTitle className="flex items-center gap-2 text-[16px] font-semibold text-[#0F172A]">
@@ -318,9 +348,11 @@ export function ExportConfirmModal({
             <strong className="rounded bg-[#EFF6FF] px-1.5 py-0.5 text-[#1D4ED8]">
               {version.name}
             </strong>
-            {hasRisks
-              ? "。请核对外发文件名与下方风险项，避免转发给客户时造成误会。"
-              : "。已为您生成可直接转发的安全文件名，您也可以按需修改。"}
+            {hasHighRisks
+              ? "。检测到可能影响对外沟通的高危风险，建议先处理后再发送。"
+              : hasLayoutOnly
+                ? "。未发现敏感身份或底价泄露风险，但当前纸张方向可能影响打印效果。"
+                : "。已为您生成可直接转发的安全文件名，您也可以按需修改。"}
           </DialogDescription>
         </DialogHeader>
 
@@ -428,27 +460,67 @@ export function ExportConfirmModal({
             </div>
           ) : null}
 
-          {/* 发前风险检查状态 */}
-          {hasRisks ? (
-            <div className="max-h-[210px] space-y-2 overflow-y-auto pr-0.5">
-              {issues.map((iss) => (
-                <div
-                  key={iss.id}
-                  className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-[12px]"
-                >
-                  <div className="flex items-center gap-1.5 font-semibold text-[#991B1B]">
-                    {iss.severity === "high" ? (
-                      <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-[#DC2626]" />
-                    ) : (
-                      <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#D97706]" />
-                    )}
-                    {iss.title}
-                  </div>
-                  <p className="mt-0.5 text-[11px] text-[#7F1D1D]">
-                    {iss.reason}
-                  </p>
+          {/* 发前风险检查状态（分级展示：高危越界 vs 打印排版提醒） */}
+          {hasHighRisks || hasLayoutOnly ? (
+            <div className="max-h-[240px] space-y-2.5 overflow-y-auto pr-0.5">
+              {hasLayoutOnly ? (
+                <div className="flex items-center gap-2 rounded-lg border border-[#A7F3D0] bg-[#ECFDF5]/85 px-3 py-2 text-[11.5px] font-medium text-[#047857]">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#059669]" />
+                  <span>
+                    正文防泄密与越界承诺检查已通过，以下仅为打印排版建议
+                  </span>
                 </div>
-              ))}
+              ) : null}
+
+              {hasHighRisks ? (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-[#991B1B]">
+                    <span>{audienceRiskLabel}</span>
+                    <span className="rounded-full bg-[#FEF2F2] px-2 py-0.2 text-[10px] text-[#DC2626] ring-1 ring-[#FECACA] ring-inset">
+                      高危 {highRiskIssues.length}
+                    </span>
+                  </div>
+                  {highRiskIssues.map((iss) => (
+                    <div
+                      key={iss.id}
+                      className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-[12px]"
+                    >
+                      <div className="flex items-center gap-1.5 font-semibold text-[#991B1B]">
+                        <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-[#DC2626]" />
+                        <span>{iss.title}</span>
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-[#7F1D1D]">
+                        {iss.reason}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+
+              {layoutIssues.length > 0 ? (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-[#92400E]">
+                    <span>打印与排版建议</span>
+                    <span className="rounded-full bg-[#FFFBEB] px-2 py-0.2 text-[10px] text-[#B45309] ring-1 ring-[#FCD34D] ring-inset">
+                      排版 {layoutIssues.length}
+                    </span>
+                  </div>
+                  {layoutIssues.map((iss) => (
+                    <div
+                      key={iss.id}
+                      className="rounded-lg border border-[#FCD34D] bg-[#FFFBEB] px-3 py-2 text-[12px]"
+                    >
+                      <div className="flex items-center gap-1.5 font-semibold text-[#92400E]">
+                        <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#D97706]" />
+                        <span>{iss.title}</span>
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-[#B45309]">
+                        {iss.reason}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
             </div>
           ) : (
             <div className="flex items-center gap-2 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5]/85 px-3.5 py-2.5 text-[12px] text-[#047857]">
@@ -470,7 +542,9 @@ export function ExportConfirmModal({
               onClick={() => void runExportAction(onForceExport)}
               className="text-[12px] text-[#64748B] hover:bg-[#FFFBEB] hover:text-[#B45309]"
             >
-              仍按现状导出
+              {hasLayoutOnly && isAllLayoutOverflow
+                ? "保持竖版直接导出"
+                : "仍按现状导出"}
             </Button>
             <div className="flex flex-wrap items-center gap-2">
               <Button
@@ -488,14 +562,25 @@ export function ExportConfirmModal({
                 size="sm"
                 disabled={isExporting}
                 onClick={() => void runExportAction(onFixAndExport)}
-                className="gap-1.5 bg-[#059669] text-[12px] font-medium text-white hover:bg-[#047857]"
+                className={cn(
+                  "gap-1.5 text-[12px] font-medium text-white",
+                  hasLayoutOnly
+                    ? "bg-[#2563EB] hover:bg-[#1D4ED8]"
+                    : "bg-[#059669] hover:bg-[#047857]"
+                )}
               >
                 {isExporting ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
                   <Sparkles className="h-3.5 w-3.5" />
                 )}
-                {isExporting ? "正在导出..." : "一键处理风险并导出"}
+                {isExporting
+                  ? "正在导出..."
+                  : hasLayoutOnly
+                    ? isAllLayoutOverflow
+                      ? "一键切横向并导出"
+                      : "一键优化排版并导出"
+                    : "一键处理风险并导出"}
               </Button>
             </div>
           </DialogFooter>

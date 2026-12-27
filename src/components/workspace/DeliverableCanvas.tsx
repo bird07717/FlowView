@@ -374,6 +374,7 @@ export function DeliverableCanvas({
           <DeliveryEnvelopeBar
             project={project}
             version={version}
+            onSelectVersion={onSelectVersion}
             onFocusFirstIssue={(issue) => {
               onSelectIssue?.(issue);
               if (issue.targetBlockId) {

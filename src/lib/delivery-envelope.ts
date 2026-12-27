@@ -15,6 +15,8 @@ export interface DeliveryRouteHop {
   stepRole?: string; // 如 "出稿发起" | "代理转呈" | "最终收件" | "渠道独享" | "内部协同"
   edgeLabel?: string; // 指向当前节点的连接线动作文案，如 "先交代理" | "白标转呈" | "独立直发" | "内部流转"
   kind?: DeliveryHopKind;
+  targetVersionId?: string; // 若该节点对应本项目的另一个版本，点击可直接切换
+  targetVersionHint?: string; // 如 "切至渠道版" | "看内部版" | "切至对外版"
 }
 
 export interface DeliveryEnvelopeInfo {
@@ -38,7 +40,68 @@ function extractRecipientAfterDot(versionName: string): string | null {
  * 构建当前版本的「收件人人际流转信封头」数据：
  * 既对预置三场景还原真实人物流转链路，也对任意跨行业新建项目动态推导收件路径与防错红线。
  */
-export function buildDeliveryEnvelope(
+/**
+ * 为流转管线节点自动挂载「一键直切对应版本」目标，确保所有预置与新建项目通用且永不空跳。
+ */
+function attachHopVersionTargets(
+  project: Project,
+  currentVersion: ProjectVersion,
+  hops: DeliveryRouteHop[]
+): DeliveryRouteHop[] {
+  const others = project.versions.filter((v) => v.id !== currentVersion.id);
+  if (others.length === 0) return hops;
+
+  return hops.map((hop) => {
+    if (hop.isRecipient) return hop;
+
+    if (hop.kind === "relay") {
+      const partnerVer =
+        others.find(
+          (v) =>
+            v.role === "partner" &&
+            hop.label &&
+            v.name.includes(hop.label)
+        ) ?? others.find((v) => v.role === "partner");
+      if (partnerVer) {
+        return {
+          ...hop,
+          targetVersionId: partnerVer.id,
+          targetVersionHint: "切至渠道版",
+        };
+      }
+      return hop;
+    }
+
+    if (hop.kind === "sender") {
+      if (currentVersion.role !== "internal") {
+        const internalVer = others.find((v) => v.role === "internal");
+        if (internalVer) {
+          return {
+            ...hop,
+            targetVersionId: internalVer.id,
+            targetVersionHint: "看内部版",
+          };
+        }
+      } else {
+        const outwardVer =
+          others.find((v) => v.role === "client") ??
+          others.find((v) => v.role === "partner");
+        if (outwardVer) {
+          return {
+            ...hop,
+            targetVersionId: outwardVer.id,
+            targetVersionHint:
+              outwardVer.role === "client" ? "切至对外版" : "切至渠道版",
+          };
+        }
+      }
+    }
+
+    return hop;
+  });
+}
+
+function buildDeliveryEnvelopeRaw(
   project: Project,
   version: ProjectVersion
 ): DeliveryEnvelopeInfo {
@@ -407,5 +470,16 @@ export function buildDeliveryEnvelope(
         ? pillsFromTags
         : ["保留真实成本与缺口", "禁止直接外发客户"],
     channelHint: "仅限内部团队可见",
+  };
+}
+
+export function buildDeliveryEnvelope(
+  project: Project,
+  version: ProjectVersion
+): DeliveryEnvelopeInfo {
+  const info = buildDeliveryEnvelopeRaw(project, version);
+  return {
+    ...info,
+    hops: attachHopVersionTargets(project, version, info.hops),
   };
 }

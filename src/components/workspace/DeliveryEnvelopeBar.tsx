@@ -2,8 +2,10 @@
 
 import { Fragment, useState } from "react";
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowRight,
+  ArrowUpRight,
   Briefcase,
   Building2,
   Check,
@@ -17,6 +19,7 @@ import {
   UserPen,
   Users,
 } from "lucide-react";
+import { toast } from "sonner";
 import {
   buildDeliveryEnvelope,
   type DeliveryHopKind,
@@ -29,6 +32,7 @@ interface DeliveryEnvelopeBarProps {
   project: Project;
   version: ProjectVersion;
   onFocusFirstIssue?: (issue: AuditIssue) => void;
+  onSelectVersion?: (versionId: string) => void;
 }
 
 const ROLE_ACCENT = {
@@ -93,11 +97,17 @@ export function DeliveryEnvelopeBar({
   project,
   version,
   onFocusFirstIssue,
+  onSelectVersion,
 }: DeliveryEnvelopeBarProps) {
   const [collapsed, setCollapsed] = useState(false);
   const envelope = buildDeliveryEnvelope(project, version);
   const unresolvedIssues = version.issues.filter((i) => !i.resolved);
-  const hasRisks = unresolvedIssues.length > 0;
+  const highRiskIssues = unresolvedIssues.filter((i) => i.severity === "high");
+  const layoutIssues = unresolvedIssues.filter((i) => i.severity !== "high");
+  const hasHighRisks = highRiskIssues.length > 0;
+  const hasLayoutOnly = !hasHighRisks && layoutIssues.length > 0;
+  const hasAnyIssues = unresolvedIssues.length > 0;
+  const primaryFocusIssue = highRiskIssues[0] ?? layoutIssues[0];
   const accent = ROLE_ACCENT[version.role] ?? ROLE_ACCENT.client;
 
   const headerTitle =
@@ -139,18 +149,35 @@ export function DeliveryEnvelopeBar({
             <span>{envelope.timingNote}</span>
           </span>
 
-          {hasRisks ? (
+          {hasHighRisks ? (
             <button
               type="button"
               onClick={() => {
-                if (onFocusFirstIssue && unresolvedIssues[0]) {
-                  onFocusFirstIssue(unresolvedIssues[0]);
+                if (onFocusFirstIssue && primaryFocusIssue) {
+                  onFocusFirstIssue(primaryFocusIssue);
                 }
               }}
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#FCA5A5] bg-[#FEF2F2] px-3 py-1 text-[11.5px] font-semibold text-[#DC2626] shadow-2xs transition-colors hover:bg-[#FEE2E2]"
             >
               <ShieldAlert className="h-3.5 w-3.5" />
-              <span>{unresolvedIssues.length} 项风险待核对</span>
+              <span>
+                {highRiskIssues.length} 项高危风险
+                {layoutIssues.length > 0 ? ` · ${layoutIssues.length} 项排版` : ""}
+              </span>
+              <ArrowRight className="h-3 w-3" />
+            </button>
+          ) : hasLayoutOnly ? (
+            <button
+              type="button"
+              onClick={() => {
+                if (onFocusFirstIssue && primaryFocusIssue) {
+                  onFocusFirstIssue(primaryFocusIssue);
+                }
+              }}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#FCD34D] bg-[#FFFBEB] px-3 py-1 text-[11.5px] font-semibold text-[#B45309] shadow-2xs transition-colors hover:bg-[#FEF3C7]"
+            >
+              <AlertTriangle className="h-3.5 w-3.5" />
+              <span>内容合规 · {layoutIssues.length} 项排版提醒</span>
               <ArrowRight className="h-3 w-3" />
             </button>
           ) : (
@@ -190,26 +217,48 @@ export function DeliveryEnvelopeBar({
                   idx,
                   envelope.hops.length
                 );
+                const canJumpVersion = Boolean(
+                  !isRecipient && hop.targetVersionId && onSelectVersion
+                );
+                const handleHopJump = () => {
+                  if (!canJumpVersion || !hop.targetVersionId || !onSelectVersion) {
+                    return;
+                  }
+                  const targetVer = project.versions.find(
+                    (v) => v.id === hop.targetVersionId
+                  );
+                  onSelectVersion(hop.targetVersionId);
+                  if (targetVer) {
+                    toast.info(`已切换至「${targetVer.name}」`);
+                  }
+                };
 
                 return (
                   <Fragment key={`${hop.label}-${idx}`}>
                     {idx > 0 ? (
                       <>
-                        {/* 桌面端：横向动态门禁连接轨 */}
-                        <div className="hidden shrink-0 flex-col items-center justify-center px-2 md:flex md:min-w-[92px]">
+                        {/* 桌面端：横向动态门禁连接轨（区分高危红态 / 排版琥珀态 / 放行绿态） */}
+                        <div className="hidden shrink-0 flex-col items-center justify-center px-2 md:flex md:min-w-[100px]">
                           {isLastEdge ? (
                             <span
                               className={cn(
                                 "mb-1.5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] font-semibold whitespace-nowrap",
-                                hasRisks
+                                hasHighRisks
                                   ? "border-[#FECACA] bg-[#FEF2F2] text-[#DC2626]"
-                                  : "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]"
+                                  : hasLayoutOnly
+                                    ? "border-[#FCD34D] bg-[#FFFBEB] text-[#B45309]"
+                                    : "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]"
                               )}
                             >
-                              {hasRisks ? (
+                              {hasHighRisks ? (
                                 <>
                                   <ShieldAlert className="h-3 w-3" />
-                                  发前拦截 ({unresolvedIssues.length})
+                                  高危拦截 ({highRiskIssues.length})
+                                </>
+                              ) : hasLayoutOnly ? (
+                                <>
+                                  <AlertTriangle className="h-3 w-3" />
+                                  排版待调 ({layoutIssues.length})
                                 </>
                               ) : (
                                 <>
@@ -229,9 +278,11 @@ export function DeliveryEnvelopeBar({
                               className={cn(
                                 "h-0 flex-1 border-t-2",
                                 isLastEdge
-                                  ? hasRisks
+                                  ? hasHighRisks
                                     ? "border-dashed border-[#EF4444]"
-                                    : "border-[#10B981]"
+                                    : hasLayoutOnly
+                                      ? "border-dashed border-[#F59E0B]"
+                                      : "border-[#10B981]"
                                   : "border-[#93C5FD]"
                               )}
                             />
@@ -239,9 +290,11 @@ export function DeliveryEnvelopeBar({
                               className={cn(
                                 "-ml-1 h-4 w-4 shrink-0",
                                 isLastEdge
-                                  ? hasRisks
+                                  ? hasHighRisks
                                     ? "text-[#DC2626]"
-                                    : "text-[#059669]"
+                                    : hasLayoutOnly
+                                      ? "text-[#D97706]"
+                                      : "text-[#059669]"
                                   : "text-[#3B82F6]"
                               )}
                             />
@@ -253,96 +306,155 @@ export function DeliveryEnvelopeBar({
                           <ArrowDown
                             className={cn(
                               "h-3.5 w-3.5 shrink-0",
-                              isLastEdge && hasRisks
+                              isLastEdge && hasHighRisks
                                 ? "text-[#DC2626]"
-                                : isLastEdge
-                                  ? "text-[#059669]"
-                                  : "text-[#3B82F6]"
+                                : isLastEdge && hasLayoutOnly
+                                  ? "text-[#D97706]"
+                                  : isLastEdge
+                                    ? "text-[#059669]"
+                                    : "text-[#3B82F6]"
                             )}
                           />
                           <span
                             className={cn(
                               "rounded-full border px-2 py-0.5 text-[10.5px] font-semibold",
-                              isLastEdge && hasRisks
+                              isLastEdge && hasHighRisks
                                 ? "border-[#FECACA] bg-[#FEF2F2] text-[#DC2626]"
-                                : isLastEdge
-                                  ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]"
-                                  : "border-[#DBEAFE] bg-[#EFF6FF] text-[#1D4ED8]"
+                                : isLastEdge && hasLayoutOnly
+                                  ? "border-[#FCD34D] bg-[#FFFBEB] text-[#B45309]"
+                                  : isLastEdge
+                                    ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]"
+                                    : "border-[#DBEAFE] bg-[#EFF6FF] text-[#1D4ED8]"
                             )}
                           >
-                            {isLastEdge && hasRisks
-                              ? `发前拦截 (${unresolvedIssues.length} 项待处理)`
-                              : hop.edgeLabel || "流转"}
+                            {isLastEdge && hasHighRisks
+                              ? `高危拦截 (${highRiskIssues.length} 项待处理)`
+                              : isLastEdge && hasLayoutOnly
+                                ? `排版待调 (${layoutIssues.length} 项打印建议)`
+                                : hop.edgeLabel || "流转"}
                           </span>
                         </div>
                       </>
                     ) : null}
 
-                    {/* 节点卡片主体 */}
-                    <div
-                      className={cn(
-                        "relative flex min-w-0 flex-1 items-start gap-3 rounded-xl border px-3.5 py-3 transition-all",
-                        isRecipient
-                          ? accent.recipientCard
-                          : hop.kind === "relay"
-                            ? "border-[#BFDBFE] bg-[#F8FBFF]"
-                            : "border-[#E2E8F0] bg-white"
-                      )}
-                    >
-                      <div
+                    {/* 节点卡片主体（中转/发起节点支持直切对应版本） */}
+                    {canJumpVersion ? (
+                      <button
+                        type="button"
+                        onClick={handleHopJump}
+                        title={`点击直接切换至对应的「${hop.targetVersionHint || "关联版本"}」`}
                         className={cn(
-                          "mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl",
-                          isRecipient
-                            ? accent.recipientIcon
-                            : hop.kind === "relay"
-                              ? "border border-[#BFDBFE] bg-[#EFF6FF]"
-                              : "border border-[#E2E8F0] bg-[#F1F5F9]"
+                          "group/hop relative flex min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-xl border px-3.5 py-3 text-left transition-all hover:shadow-xs active:scale-[0.99]",
+                          hop.kind === "relay"
+                            ? "border-[#BFDBFE] bg-[#F8FBFF] hover:border-[#60A5FA] hover:bg-[#EFF6FF]"
+                            : "border-[#E2E8F0] bg-white hover:border-[#93C5FD] hover:bg-[#F8FAFC]"
                         )}
                       >
-                        {renderHopIcon(hop.kind, isRecipient)}
-                      </div>
+                        <div
+                          className={cn(
+                            "mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-transform group-hover/hop:scale-105",
+                            hop.kind === "relay"
+                              ? "border border-[#BFDBFE] bg-[#EFF6FF]"
+                              : "border border-[#E2E8F0] bg-[#F1F5F9]"
+                          )}
+                        >
+                          {renderHopIcon(hop.kind, false)}
+                        </div>
 
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span
-                            className={cn(
-                              "font-mono-tabular text-[10.5px] font-semibold tracking-wide",
-                              isRecipient
-                                ? accent.recipientStep
-                                : "text-[#64748B]"
-                            )}
-                          >
-                            {stepNum} · {stepLabel}
-                          </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center justify-between gap-1.5">
+                            <span className="font-mono-tabular text-[10.5px] font-semibold tracking-wide text-[#64748B]">
+                              {stepNum} · {stepLabel}
+                            </span>
+                            <span className="inline-flex items-center gap-0.5 rounded-full border border-[#DBEAFE] bg-white px-1.5 py-0.2 text-[9.5px] font-semibold text-[#2563EB] transition-colors group-hover/hop:border-[#2563EB] group-hover/hop:bg-[#2563EB] group-hover/hop:text-white">
+                              <span>{hop.targetVersionHint || "切换"}</span>
+                              <ArrowUpRight className="h-2.5 w-2.5" />
+                            </span>
+                          </div>
 
-                          {isRecipient ? (
-                            <span
-                              title={
-                                hasRisks
-                                  ? "存在待处理风险，拦截中"
-                                  : "已通过发前检查，可安全放行"
-                              }
-                              className={cn(
-                                "h-2 w-2 shrink-0 rounded-full",
-                                hasRisks
-                                  ? "animate-pulse bg-[#DC2626] ring-2 ring-[#FECACA]"
-                                  : "bg-[#10B981] ring-2 ring-[#A7F3D0]"
-                              )}
-                            />
+                          <div className="mt-0.5 text-[14.5px] leading-snug font-bold text-[#0F172A] group-hover/hop:text-[#1D4ED8]">
+                            {hop.label}
+                          </div>
+
+                          {hop.detail ? (
+                            <div className="mt-0.5 text-[11.5px] leading-snug text-[#475569]">
+                              {hop.detail}
+                            </div>
                           ) : null}
                         </div>
-
-                        <div className="mt-0.5 text-[14.5px] leading-snug font-bold text-[#0F172A]">
-                          {hop.label}
+                      </button>
+                    ) : (
+                      <div
+                        className={cn(
+                          "relative flex min-w-0 flex-1 items-start gap-3 rounded-xl border px-3.5 py-3 transition-all",
+                          isRecipient
+                            ? accent.recipientCard
+                            : hop.kind === "relay"
+                              ? "border-[#BFDBFE] bg-[#F8FBFF]"
+                              : "border-[#E2E8F0] bg-white"
+                        )}
+                      >
+                        <div
+                          className={cn(
+                            "mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl",
+                            isRecipient
+                              ? accent.recipientIcon
+                              : hop.kind === "relay"
+                                ? "border border-[#BFDBFE] bg-[#EFF6FF]"
+                                : "border border-[#E2E8F0] bg-[#F1F5F9]"
+                          )}
+                        >
+                          {renderHopIcon(hop.kind, isRecipient)}
                         </div>
 
-                        {hop.detail ? (
-                          <div className="mt-0.5 text-[11.5px] leading-snug text-[#475569]">
-                            {hop.detail}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className={cn(
+                                "font-mono-tabular text-[10.5px] font-semibold tracking-wide",
+                                isRecipient
+                                  ? accent.recipientStep
+                                  : "text-[#64748B]"
+                              )}
+                            >
+                              {stepNum} · {stepLabel}
+                            </span>
+
+                            {isRecipient ? (
+                              <span
+                                title={
+                                  hasHighRisks
+                                    ? "存在高危风险，拦截中"
+                                    : hasLayoutOnly
+                                      ? "正文已合规，建议调整打印版式"
+                                      : hasAnyIssues
+                                        ? "存在待确认项"
+                                        : "已通过发前检查，可安全放行"
+                                }
+                                className={cn(
+                                  "h-2 w-2 shrink-0 rounded-full",
+                                  hasHighRisks
+                                    ? "animate-pulse bg-[#DC2626] ring-2 ring-[#FECACA]"
+                                    : hasLayoutOnly
+                                      ? "bg-[#F59E0B] ring-2 ring-[#FDE68A]"
+                                      : "bg-[#10B981] ring-2 ring-[#A7F3D0]"
+                                )}
+                              />
+                            ) : null}
                           </div>
-                        ) : null}
+
+                          <div className="mt-0.5 text-[14.5px] leading-snug font-bold text-[#0F172A]">
+                            {hop.label}
+                          </div>
+
+                          {hop.detail ? (
+                            <div className="mt-0.5 text-[11.5px] leading-snug text-[#475569]">
+                              {hop.detail}
+                            </div>
+                          ) : null}
+                        </div>
                       </div>
-                    </div>
+                    )}
                   </Fragment>
                 );
               })}
