@@ -180,23 +180,23 @@ export function ProjectCard({
       >
         <div>
           {/* Scene tag & code */}
-          <div className="flex items-center gap-2 pr-14">
+          <div className="flex items-center gap-2 pr-12">
             {isCompleted ? (
-              <span className="inline-flex items-center gap-1 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 py-0.5 text-[11px] font-semibold text-[#047857]">
-                <CheckCircle2 className="h-3 w-3" />
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap text-[#047857]">
+                <CheckCircle2 className="h-3 w-3 shrink-0" />
                 已完结
               </span>
             ) : project.isFeaturedDemo ? (
-              <span className="inline-flex items-center gap-1 rounded-full border border-[#FDE68A] bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-semibold text-[#B45309]">
-                <Star className="h-3 w-3 fill-[#D97706] text-[#D97706]" />
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#FDE68A] bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap text-[#B45309]">
+                <Star className="h-3 w-3 shrink-0 fill-[#D97706] text-[#D97706]" />
                 深度演示标杆
               </span>
             ) : (
-              <span className="inline-flex items-center rounded-full bg-[#F1F5F9] px-2.5 py-0.5 text-[11px] font-medium text-[#475569]">
+              <span className="inline-flex min-w-0 items-center truncate rounded-full bg-[#F1F5F9] px-2.5 py-0.5 text-[11px] font-medium text-[#475569]">
                 {project.sceneTag}
               </span>
             )}
-            <span className="font-mono-tabular text-[11px] text-[#94A3B8]">
+            <span className="font-mono-tabular shrink-0 text-[11px] whitespace-nowrap text-[#94A3B8]">
               {project.code}
             </span>
           </div>

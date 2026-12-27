@@ -372,7 +372,8 @@ export function WorkspaceHeader({
           >
             <Link href="/">
               <ArrowLeft className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">返回首页</span>
+              <span className="hidden sm:inline 2xl:hidden">返回</span>
+              <span className="hidden 2xl:inline">返回首页</span>
             </Link>
           </Button>
           <span
@@ -385,7 +386,7 @@ export function WorkspaceHeader({
           <div className="flex min-w-0 items-center gap-1">
             <h1
               title={project.name}
-              className="max-w-[145px] truncate text-[14px] font-semibold text-[#0F172A] sm:max-w-[180px] xl:max-w-[195px]"
+              className="max-w-[125px] truncate text-[13.5px] font-semibold text-[#0F172A] sm:max-w-[145px] xl:max-w-[155px] 2xl:max-w-[205px] 2xl:text-[14px]"
             >
               {project.name}
             </h1>
@@ -413,7 +414,7 @@ export function WorkspaceHeader({
                     : "交付结束后点击标记为已完结"
                 }
                 className={cn(
-                  "hidden shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] font-semibold transition-colors sm:inline-flex",
+                  "hidden shrink-0 items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10.5px] font-semibold transition-colors sm:inline-flex 2xl:px-2",
                   project.status === "completed"
                     ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857] hover:bg-[#D1FAE5]"
                     : "border-[#E2E8F0] bg-white/80 text-[#64748B] hover:border-[#A7F3D0] hover:bg-[#ECFDF5] hover:text-[#047857]"
@@ -426,134 +427,137 @@ export function WorkspaceHeader({
           </div>
         </div>
 
-        {/* Middle: Version Switcher + Active Version Manage Menu */}
-        <div className="min-w-0 flex-1 overflow-x-auto py-0.5 [scrollbar-width:none]">
-          <div className="mx-auto flex w-fit items-center gap-1 px-1">
-          {project.versions.map((ver) => {
-            const meta = getRoleMeta(ver.role);
-            const isActive = ver.id === activeVersion.id;
-            const verHigh = ver.issues.filter(
-              (i) => !i.resolved && i.severity === "high"
-            ).length;
+        {/* Middle: Version Switcher + Always-visible Add Button */}
+        <div className="flex min-w-0 flex-1 items-center justify-center gap-1">
+          <div className="min-w-0 overflow-x-auto py-0.5 [scrollbar-width:none]">
+            <div className="flex w-fit items-center gap-1 px-0.5">
+            {project.versions.map((ver) => {
+              const meta = getRoleMeta(ver.role);
+              const isActive = ver.id === activeVersion.id;
+              const verHigh = ver.issues.filter(
+                (i) => !i.resolved && i.severity === "high"
+              ).length;
 
-            if (isActive && (onUpdateVersionMeta || onDeleteVersion)) {
-              return (
-                <div
-                  key={ver.id}
-                  className={cn(
-                    "inline-flex shrink-0 items-center rounded-full border shadow-xs transition-all",
-                    meta.bgColor,
-                    meta.textColor,
-                    meta.borderColor
-                  )}
-                >
-                  <button
-                    type="button"
-                    onClick={() => onSelectVersion(ver.id)}
-                    title={ver.name}
-                    className="inline-flex items-center gap-1.5 py-1 pr-1.5 pl-2.5 text-[12px] font-medium"
+              if (isActive && (onUpdateVersionMeta || onDeleteVersion)) {
+                return (
+                  <div
+                    key={ver.id}
+                    className={cn(
+                      "inline-flex shrink-0 items-center rounded-full border shadow-xs transition-all",
+                      meta.bgColor,
+                      meta.textColor,
+                      meta.borderColor
+                    )}
                   >
-                    <span
-                      className={cn("h-1.5 w-1.5 shrink-0 rounded-full", meta.dotColor)}
-                    />
-                    <span className="max-w-[104px] truncate 2xl:max-w-[132px]">{ver.name}</span>
-                    {recentlyUpdatedVersionIds.includes(ver.id) ? (
-                      <span className="inline-flex shrink-0 items-center rounded-full bg-[#059669] px-1.5 py-0.2 text-[9.5px] font-semibold text-white">
-                        已联动
-                      </span>
-                    ) : null}
-                    {verHigh > 0 ? (
-                      <span className="font-mono-tabular inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-[#DC2626] px-1 text-[10px] font-bold text-white">
-                        {verHigh}
-                      </span>
-                    ) : null}
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => onSelectVersion(ver.id)}
+                      title={ver.name}
+                      className="inline-flex items-center gap-1 py-0.5 pr-1 pl-2 text-[11.5px] font-medium 2xl:gap-1.5 2xl:py-1 2xl:pr-1.5 2xl:pl-2.5 2xl:text-[12px]"
+                    >
+                      <span
+                        className={cn("h-1.5 w-1.5 shrink-0 rounded-full", meta.dotColor)}
+                      />
+                      <span className="max-w-[88px] truncate xl:max-w-[96px] 2xl:max-w-[132px]">{ver.name}</span>
+                      {recentlyUpdatedVersionIds.includes(ver.id) ? (
+                        <span className="inline-flex shrink-0 items-center rounded-full bg-[#059669] px-1.5 py-0.2 text-[9.5px] font-semibold text-white">
+                          已联动
+                        </span>
+                      ) : null}
+                      {verHigh > 0 ? (
+                        <span className="font-mono-tabular inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-[#DC2626] px-1 text-[10px] font-bold text-white">
+                          {verHigh}
+                        </span>
+                      ) : null}
+                    </button>
 
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <button
-                        type="button"
-                        aria-label={`管理版本 ${ver.name}`}
-                        title="重命名或删除此版本"
-                        className="mr-1 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full opacity-75 transition-colors hover:bg-black/10 hover:opacity-100"
-                      >
-                        <MoreHorizontal className="h-3 w-3" />
-                      </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="center" className="w-44">
-                      <DropdownMenuLabel className="text-[11px] font-normal text-[#64748B]">
-                        管理「{ver.name}」
-                      </DropdownMenuLabel>
-                      <DropdownMenuSeparator />
-                      {onUpdateVersionMeta ? (
-                        <DropdownMenuItem
-                          onClick={() => openEditVersionDialog(ver)}
-                          className="cursor-pointer gap-2 text-[12px]"
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <button
+                          type="button"
+                          aria-label={`管理版本 ${ver.name}`}
+                          title="重命名或删除此版本"
+                          className="mr-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full opacity-75 transition-colors hover:bg-black/10 hover:opacity-100"
                         >
-                          <Pencil className="h-3.5 w-3.5 text-[#2563EB]" />
-                          重命名 / 改注意事项
-                        </DropdownMenuItem>
-                      ) : null}
-                      {onDeleteVersion ? (
-                        <DropdownMenuItem
-                          disabled={project.versions.length <= 1}
-                          onClick={() => setDeleteVersionTarget(ver)}
-                          className="cursor-pointer gap-2 text-[12px] text-[#DC2626] focus:text-[#DC2626]"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          删除此版本
-                        </DropdownMenuItem>
-                      ) : null}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
+                          <MoreHorizontal className="h-3 w-3" />
+                        </button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="center" className="w-44">
+                        <DropdownMenuLabel className="text-[11px] font-normal text-[#64748B]">
+                          管理「{ver.name}」
+                        </DropdownMenuLabel>
+                        <DropdownMenuSeparator />
+                        {onUpdateVersionMeta ? (
+                          <DropdownMenuItem
+                            onClick={() => openEditVersionDialog(ver)}
+                            className="cursor-pointer gap-2 text-[12px]"
+                          >
+                            <Pencil className="h-3.5 w-3.5 text-[#2563EB]" />
+                            重命名 / 改注意事项
+                          </DropdownMenuItem>
+                        ) : null}
+                        {onDeleteVersion ? (
+                          <DropdownMenuItem
+                            disabled={project.versions.length <= 1}
+                            onClick={() => setDeleteVersionTarget(ver)}
+                            className="cursor-pointer gap-2 text-[12px] text-[#DC2626] focus:text-[#DC2626]"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            删除此版本
+                          </DropdownMenuItem>
+                        ) : null}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+                );
+              }
+
+              return (
+                <button
+                  key={ver.id}
+                  type="button"
+                  onClick={() => onSelectVersion(ver.id)}
+                  title={ver.name}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/80 bg-white/75 px-2 py-0.5 text-[11.5px] font-medium text-[#64748B] backdrop-blur-sm transition-all hover:border-[#CBD5E1] hover:bg-white hover:text-[#0F172A] 2xl:gap-1.5 2xl:px-2.5 2xl:py-1 2xl:text-[12px]"
+                >
+                  <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", meta.dotColor)} />
+                  <span className="max-w-[88px] truncate xl:max-w-[96px] 2xl:max-w-[132px]">{ver.name}</span>
+                  {recentlyUpdatedVersionIds.includes(ver.id) ? (
+                    <span className="inline-flex shrink-0 items-center rounded-full bg-[#059669] px-1.5 py-0.2 text-[9.5px] font-semibold text-white">
+                      已联动
+                    </span>
+                  ) : null}
+                  {verHigh > 0 ? (
+                    <span className="font-mono-tabular inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-[#DC2626] px-1 text-[10px] font-bold text-white">
+                      {verHigh}
+                    </span>
+                  ) : null}
+                </button>
               );
-            }
-
-            return (
-              <button
-                key={ver.id}
-                type="button"
-                onClick={() => onSelectVersion(ver.id)}
-                title={ver.name}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/80 bg-white/75 px-2.5 py-1 text-[12px] font-medium text-[#64748B] backdrop-blur-sm transition-all hover:border-[#CBD5E1] hover:bg-white hover:text-[#0F172A]"
-              >
-                <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", meta.dotColor)} />
-                <span className="max-w-[104px] truncate 2xl:max-w-[132px]">{ver.name}</span>
-                {recentlyUpdatedVersionIds.includes(ver.id) ? (
-                  <span className="inline-flex shrink-0 items-center rounded-full bg-[#059669] px-1.5 py-0.2 text-[9.5px] font-semibold text-white">
-                    已联动
-                  </span>
-                ) : null}
-                {verHigh > 0 ? (
-                  <span className="font-mono-tabular inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-[#DC2626] px-1 text-[10px] font-bold text-white">
-                    {verHigh}
-                  </span>
-                ) : null}
-              </button>
-            );
-          })}
+            })}
+            </div>
+          </div>
 
           <button
             type="button"
             onClick={() => setAddOpen(true)}
             title="新增受众版本"
-            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-dashed border-[#CBD5E1] bg-white text-[#64748B] transition-colors hover:border-[#2563EB] hover:bg-[#EFF6FF] hover:text-[#2563EB]"
+            aria-label="新增受众版本"
+            className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full border border-dashed border-[#CBD5E1] bg-white text-[#64748B] transition-colors hover:border-[#2563EB] hover:bg-[#EFF6FF] hover:text-[#2563EB]"
           >
             <Plus className="h-3.5 w-3.5" />
           </button>
-          </div>
         </div>
 
         {/* Right: Outbound History + Share Preview + Export */}
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1 2xl:gap-1.5">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
                 variant="outline"
                 size="sm"
                 title="查看本项目最近导出与复制的外发记录"
-                className="h-8 gap-1.5 rounded-lg border-[#E2E8F0]/90 bg-white/80 px-2.5 text-[12px] font-medium text-[#334155] backdrop-blur-sm hover:bg-white"
+                className="h-8 gap-1 rounded-lg border-[#E2E8F0]/90 bg-white/80 px-2 text-[11.5px] font-medium text-[#334155] backdrop-blur-sm hover:bg-white 2xl:gap-1.5 2xl:px-2.5 2xl:text-[12px]"
               >
                 <History className="h-3.5 w-3.5 text-[#64748B]" />
                 <span className="hidden sm:inline">外发留痕</span>
@@ -662,17 +666,18 @@ export function WorkspaceHeader({
             variant="outline"
             size="sm"
             onClick={onOpenPreview}
-            className="h-8 gap-1.5 rounded-lg border-[#E2E8F0]/90 bg-white/80 px-2.5 text-[12px] font-medium text-[#334155] backdrop-blur-sm hover:bg-white"
+            className="h-8 gap-1 rounded-lg border-[#E2E8F0]/90 bg-white/80 px-2 text-[11.5px] font-medium text-[#334155] backdrop-blur-sm hover:bg-white 2xl:gap-1.5 2xl:px-2.5 2xl:text-[12px]"
           >
             <Eye className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">预览分享</span>
+            <span className="hidden sm:inline 2xl:hidden">预览</span>
+            <span className="hidden 2xl:inline">预览分享</span>
           </Button>
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
                 size="sm"
-                className="h-8 gap-1.5 rounded-lg bg-gradient-to-r from-[#2563EB] to-[#4F46E5] px-3 text-[12px] font-medium text-white shadow-xs hover:opacity-95"
+                className="h-8 gap-1 rounded-lg bg-gradient-to-r from-[#2563EB] to-[#4F46E5] px-2.5 text-[11.5px] font-medium text-white shadow-xs hover:opacity-95 2xl:gap-1.5 2xl:px-3 2xl:text-[12px]"
               >
                 <Share2 className="h-3.5 w-3.5" />
                 导出

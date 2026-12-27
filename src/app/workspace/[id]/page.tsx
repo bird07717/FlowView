@@ -951,6 +951,39 @@ export default function WorkspacePage() {
             }
             latestUndoLabel={projectUndoStack[0]?.label ?? null}
             onUndoProjectAction={handleUndoProjectAction}
+            toolbarExtra={
+              project.id === "ct-26110" ? (
+                <ScenarioStoryGuide
+                  placement="workspace"
+                  variant="toolbar-pill"
+                  inFeaturedWorkspace
+                  onStepOpenMaterials={() => {
+                    setViewMode("matrix");
+                    openMaterialsWithRef();
+                  }}
+                  onStepFocusClientAudit={() => {
+                    setActiveVersion(project.id, "ver-b-client");
+                    setViewMode("editor");
+                    setAssistantTab("audit");
+                  }}
+                  onStepSimulateEveningWechat={(msgText) => {
+                    setAssistantTab("materials");
+                    setExternalAppendTrigger({
+                      nonce: Date.now(),
+                      text: msgText,
+                    });
+                  }}
+                  onStepInspectPrintAndShare={() => {
+                    setActiveVersion(project.id, "ver-b-client");
+                    setViewMode("editor");
+                    setForcePrintCheckNonce((n) => n + 1);
+                    window.setTimeout(() => {
+                      locateBlock("inspectionRows", "宽表纸张核对");
+                    }, 80);
+                  }}
+                />
+              ) : null
+            }
             isDirty={Boolean(dirtyByVersion[activeVersion.id])}
             onGoToAudit={() => setAssistantTab("audit")}
             onPatchVersion={handlePatchVersion}
@@ -1142,36 +1175,6 @@ export default function WorkspacePage() {
         item={previewHistoryItem}
         onClose={() => setPreviewHistoryItem(null)}
       />
-      {project.id === "ct-26110" ? (
-        <ScenarioStoryGuide
-          placement="workspace"
-          inFeaturedWorkspace
-          onStepOpenMaterials={() => {
-            setViewMode("matrix");
-            openMaterialsWithRef();
-          }}
-          onStepFocusClientAudit={() => {
-            setActiveVersion(project.id, "ver-b-client");
-            setViewMode("editor");
-            setAssistantTab("audit");
-          }}
-          onStepSimulateEveningWechat={(msgText) => {
-            setAssistantTab("materials");
-            setExternalAppendTrigger({
-              nonce: Date.now(),
-              text: msgText,
-            });
-          }}
-          onStepInspectPrintAndShare={() => {
-            setActiveVersion(project.id, "ver-b-client");
-            setViewMode("editor");
-            setForcePrintCheckNonce((n) => n + 1);
-            window.setTimeout(() => {
-              locateBlock("inspectionRows", "宽表纸张核对");
-            }, 80);
-          }}
-        />
-      ) : null}
     </div>
   );
 }

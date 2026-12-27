@@ -956,37 +956,38 @@ export function InspectionVideoBlock({
           </span>
         </div>
       ) : null}
-        <table className="w-full min-w-[780px] border-collapse text-left text-[12px]">
+        <table className="w-full min-w-[580px] table-fixed border-collapse text-left text-[11.5px]">
           <thead className="bg-[#F8FAFC] text-[#475569]">
             <tr className="border-b border-[#E2E8F0]">
               {columns.map((colLabel, colIdx) => (
                 <th
                   key={colIdx}
                   className={cn(
-                    "px-2.5 py-2 font-semibold whitespace-nowrap",
-                    colIdx === 0 && "w-[82px]",
-                    colIdx === 1 && "w-[76px]",
-                    colIdx === 2 && "w-[92px]",
-                    colIdx === 3 && "w-[126px]",
-                    colIdx === 4 && "w-[122px]",
-                    colIdx === 5 && "w-[92px]",
-                    colIdx === 6 && "min-w-[180px]"
+                    "px-1.5 py-2 font-semibold whitespace-nowrap",
+                    colIdx === 0 && "w-[64px]",
+                    colIdx === 1 && "w-[54px]",
+                    colIdx === 2 && "w-[68px]",
+                    colIdx === 3 && "w-[86px]",
+                    colIdx === 4 && "w-[90px]",
+                    colIdx === 5 && "w-[68px]",
+                    colIdx === 6 && "w-auto"
                   )}
                 >
                   {readOnly || !onChangeColumns ? (
-                    colLabel
+                    <span className="block truncate">{colLabel}</span>
                   ) : (
                     <input
+                      size={1}
                       value={colLabel}
                       onChange={(e) => handleHeaderChange(colIdx, e.target.value)}
-                      title="点击自定义列头名称（导出 PDF/Word 同步生效）"
-                      className="w-full bg-transparent text-[12px] font-semibold text-[#475569] outline-none focus:rounded focus:bg-white focus:px-1 focus:ring-1 focus:ring-[#2563EB]/40"
+                      title={`${colLabel}（点击自定义列头名称，导出同步生效）`}
+                      className="w-full min-w-0 bg-transparent text-[11px] font-semibold text-[#475569] outline-none focus:rounded focus:bg-white focus:px-1 focus:ring-1 focus:ring-[#2563EB]/40"
                     />
                   )}
                 </th>
               ))}
               {!readOnly ? (
-                <th className="w-[96px] px-2 py-2 text-right font-semibold whitespace-nowrap">
+                <th className="w-[74px] px-1 py-2 text-right text-[11px] font-semibold whitespace-nowrap">
                   附录截帧
                 </th>
               ) : null}
@@ -1011,27 +1012,28 @@ export function InspectionVideoBlock({
                     isSelected ? "bg-[#EFF6FF]/80" : "bg-white hover:bg-[#F8FAFC]"
                   )}
                 >
-                  <td className="px-2.5 py-2">
+                  <td className="px-1.5 py-1.5 align-top">
                     {readOnly ? (
-                      <span className="font-medium text-[#0F172A]">
+                      <span className="block break-words font-medium text-[#0F172A]">
                         {row.bridgeName}
                       </span>
                     ) : (
                       <input
+                        size={1}
                         value={row.bridgeName}
                         onClick={(e) => e.stopPropagation()}
                         onChange={(e) =>
                           updateCell(row.id, "bridgeName", e.target.value)
                         }
-                        className="w-full bg-transparent text-[12px] font-medium text-[#0F172A] outline-none focus:rounded focus:bg-white focus:ring-1 focus:ring-[#2563EB]/40"
+                        className="w-full min-w-0 bg-transparent text-[11.5px] font-medium text-[#0F172A] outline-none focus:rounded focus:bg-white focus:ring-1 focus:ring-[#2563EB]/40"
                       />
                     )}
                   </td>
-                  <td className="px-2.5 py-2">
+                  <td className="px-1.5 py-1.5 align-top">
                     {readOnly ? (
                       <span
                         className={cn(
-                          "font-mono-tabular inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-bold",
+                          "font-mono-tabular inline-flex items-center rounded px-1.5 py-0.5 text-[10.5px] font-bold",
                           idx % 2 === 0
                             ? "bg-[#E0F2FE] text-[#0369A1]"
                             : "bg-[#ECFDF5] text-[#047857]"
@@ -1041,47 +1043,53 @@ export function InspectionVideoBlock({
                       </span>
                     ) : (
                       <input
+                        size={1}
                         value={row.pierCode}
                         onClick={(e) => e.stopPropagation()}
                         onChange={(e) =>
                           updateCell(row.id, "pierCode", e.target.value)
                         }
-                        className="font-mono-tabular w-full rounded bg-[#E0F2FE]/60 px-1.5 py-0.5 text-[11px] font-bold text-[#0369A1] outline-none focus:bg-white focus:ring-1 focus:ring-[#2563EB]/40"
+                        className="font-mono-tabular w-full min-w-0 rounded bg-[#E0F2FE]/60 px-1 py-0.5 text-[10.5px] font-bold text-[#0369A1] outline-none focus:bg-white focus:ring-1 focus:ring-[#2563EB]/40"
                       />
                     )}
                   </td>
-                  <td className="px-2.5 py-2">
+                  <td className="px-1.5 py-1.5 align-top">
                     {readOnly ? (
-                      <span className="text-[#334155]">{row.orientation}</span>
+                      <span className="block break-words text-[#334155]">{row.orientation}</span>
                     ) : (
                       <input
+                        size={1}
                         value={row.orientation}
                         onClick={(e) => e.stopPropagation()}
                         onChange={(e) =>
                           updateCell(row.id, "orientation", e.target.value)
                         }
-                        className="w-full bg-transparent text-[12px] text-[#334155] outline-none focus:rounded focus:bg-white focus:ring-1 focus:ring-[#2563EB]/40"
+                        className="w-full min-w-0 bg-transparent text-[11.5px] text-[#334155] outline-none focus:rounded focus:bg-white focus:ring-1 focus:ring-[#2563EB]/40"
                       />
                     )}
                   </td>
-                  <td className="font-mono-tabular px-2.5 py-2 text-[11px] whitespace-nowrap text-[#64748B]">
+                  <td className="font-mono-tabular px-1.5 py-1.5 align-top text-[10.5px] leading-tight text-[#64748B]">
                     {row.capturedAt}
                   </td>
-                  <td className="font-mono-tabular px-2.5 py-2 text-[11px] text-[#475569]">
+                  <td className="font-mono-tabular px-1.5 py-1.5 align-top text-[10.5px] text-[#475569]">
                     {readOnly ? (
-                      row.rawFileName
+                      <span className="block truncate" title={row.rawFileName}>
+                        {row.rawFileName}
+                      </span>
                     ) : (
                       <input
+                        size={1}
                         value={row.rawFileName}
+                        title={row.rawFileName}
                         onClick={(e) => e.stopPropagation()}
                         onChange={(e) =>
                           updateCell(row.id, "rawFileName", e.target.value)
                         }
-                        className="w-full bg-transparent text-[11px] text-[#475569] outline-none focus:rounded focus:bg-white focus:ring-1 focus:ring-[#2563EB]/40"
+                        className="w-full min-w-0 truncate bg-transparent text-[10.5px] text-[#475569] outline-none focus:rounded focus:bg-white focus:ring-1 focus:ring-[#2563EB]/40"
                       />
                     )}
                   </td>
-                  <td className="px-2.5 py-2">
+                  <td className="px-1.5 py-1.5 align-top">
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
@@ -1091,7 +1099,7 @@ export function InspectionVideoBlock({
                           jumpToRow(idx, true);
                         }}
                         className={cn(
-                          "font-mono-tabular inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors",
+                          "font-mono-tabular inline-flex shrink-0 items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[10.5px] font-semibold transition-colors",
                           isSelected
                             ? "bg-[#2563EB] text-white"
                             : "bg-[#E0F2FE] text-[#0284C7] hover:bg-[#BAE6FD]"
@@ -1102,12 +1110,12 @@ export function InspectionVideoBlock({
                       </button>
                     </div>
                   </td>
-                  <td className="px-2.5 py-2">
-                    <div className="flex items-start gap-1.5">
+                  <td className="px-1.5 py-1.5 align-top">
+                    <div className="flex min-w-0 items-start gap-1">
                       {enableUnderwaterSim ? (
                         <span
                           className={cn(
-                            "mt-0.5 shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold",
+                            "mt-0.5 shrink-0 rounded px-1 py-0.5 text-[9.5px] font-semibold",
                             tagStyle.badgeBg,
                             tagStyle.badgeText
                           )}
@@ -1116,13 +1124,13 @@ export function InspectionVideoBlock({
                         </span>
                       ) : null}
                       {readOnly ? (
-                        <span className="block leading-snug whitespace-pre-wrap text-[#334155]">
+                        <span className="block min-w-0 leading-snug whitespace-pre-wrap text-[#334155]">
                           {row.summary}
                         </span>
                       ) : (
                         <div
                           onClick={(e) => e.stopPropagation()}
-                          className="flex min-w-[140px] flex-1 flex-col gap-1"
+                          className="flex min-w-0 flex-1 flex-col gap-1"
                         >
                           <AutoResizeTextarea
                             value={row.summary}
@@ -1130,9 +1138,10 @@ export function InspectionVideoBlock({
                               updateCell(row.id, "summary", val)
                             }
                             minRows={1}
-                            className="text-[12px] leading-snug text-[#334155] focus:rounded focus:bg-white focus:px-1 focus:ring-1 focus:ring-[#2563EB]/40"
+                            className="text-[11.5px] leading-snug text-[#334155] focus:rounded focus:bg-white focus:px-1 focus:ring-1 focus:ring-[#2563EB]/40"
                           />
                           <input
+                            size={1}
                             value={row.videoTimecode}
                             onChange={(e) =>
                               updateCell(row.id, "videoTimecode", e.target.value)
@@ -1145,8 +1154,8 @@ export function InspectionVideoBlock({
                     </div>
                   </td>
                   {!readOnly ? (
-                    <td className="px-2 py-2 text-right align-middle whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1">
+                    <td className="px-1 py-1.5 text-right align-top whitespace-nowrap">
+                      <div className="inline-flex items-center gap-0.5">
                         <button
                           type="button"
                           disabled={isBatchCapturing || capturingRowId !== null}
@@ -1160,18 +1169,18 @@ export function InspectionVideoBlock({
                               : "截取此时间点画面收入影像附录"
                           }
                           className={cn(
-                            "inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-[10.5px] font-medium transition-colors disabled:opacity-50",
+                            "inline-flex cursor-pointer items-center gap-0.5 rounded-md border px-1.5 py-0.5 text-[10px] font-medium transition-colors disabled:opacity-50",
                             appendixByRowId.has(row.id)
                               ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857] hover:bg-[#D1FAE5]"
                               : "border-[#CBD5E1] bg-white text-[#334155] hover:border-[#2563EB] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
                           )}
                         >
                           {capturingRowId === row.id ? (
-                            <Loader2 className="h-3 w-3 animate-spin" />
+                            <Loader2 className="h-2.5 w-2.5 animate-spin" />
                           ) : appendixByRowId.has(row.id) ? (
-                            <Check className="h-3 w-3" />
+                            <Check className="h-2.5 w-2.5" />
                           ) : (
-                            <Camera className="h-3 w-3" />
+                            <Camera className="h-2.5 w-2.5" />
                           )}
                           {appendixByRowId.has(row.id) ? "重截" : "截帧"}
                         </button>
@@ -1183,9 +1192,9 @@ export function InspectionVideoBlock({
                               handleRemoveRow(row.id);
                             }}
                             aria-label="删除时间码行"
-                            className="rounded p-1 text-[#94A3B8] opacity-0 transition-opacity group-hover:opacity-100 hover:bg-[#FEF2F2] hover:text-[#DC2626]"
+                            className="rounded p-0.5 text-[#94A3B8] opacity-0 transition-opacity group-hover:opacity-100 hover:bg-[#FEF2F2] hover:text-[#DC2626]"
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
+                            <Trash2 className="h-3 w-3" />
                           </button>
                         ) : null}
                       </div>

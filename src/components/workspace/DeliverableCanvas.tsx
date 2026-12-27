@@ -81,6 +81,7 @@ interface DeliverableCanvasProps {
   onChangeAppendixFrames?: (frames: VideoAppendixFrame[]) => void;
   latestUndoLabel?: string | null;
   onUndoProjectAction?: () => void;
+  toolbarExtra?: React.ReactNode;
   isDirty?: boolean;
   onGoToAudit?: () => void;
   onPatchVersion: (
@@ -115,6 +116,7 @@ export function DeliverableCanvas({
   onChangeAppendixFrames,
   latestUndoLabel = null,
   onUndoProjectAction,
+  toolbarExtra,
   isDirty = false,
   onGoToAudit,
   onPatchVersion,
@@ -306,6 +308,7 @@ export function DeliverableCanvas({
         />
 
         <div className="flex flex-wrap items-center gap-2">
+          {toolbarExtra}
           {latestUndoLabel && onUndoProjectAction ? (
             <button
               type="button"

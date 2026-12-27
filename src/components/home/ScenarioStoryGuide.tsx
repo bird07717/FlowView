@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 
 interface ScenarioStoryGuideProps {
   placement?: "home" | "workspace";
-  variant?: "floating" | "sidebar-dock";
+  variant?: "floating" | "sidebar-dock" | "toolbar-pill";
   /** 当前若已在 ct-26110 工作台内，可直接触发页内联动免刷新跳转 */
   inFeaturedWorkspace?: boolean;
   onAfterNavigate?: () => void;
@@ -48,7 +48,7 @@ export function ScenarioStoryGuide({
   const router = useRouter();
 
   useEffect(() => {
-    if (!open || variant !== "sidebar-dock") return;
+    if (!open || (variant !== "sidebar-dock" && variant !== "toolbar-pill")) return;
     const handlePointerDown = (e: MouseEvent) => {
       const target = e.target as Node;
       if (
@@ -150,7 +150,9 @@ export function ScenarioStoryGuide({
         "overflow-hidden rounded-2xl border border-[#CBD5E1] bg-white shadow-[0_18px_48px_-12px_rgba(15,23,42,0.28)]",
         variant === "sidebar-dock"
           ? "fixed bottom-16 left-3 z-50 w-[356px] max-w-[calc(100vw-24px)]"
-          : "mb-2.5 w-[340px] sm:w-[376px]"
+          : variant === "toolbar-pill"
+            ? "absolute top-full right-0 z-50 mt-2 w-[360px] max-w-[calc(100vw-24px)] text-left"
+            : "mb-2.5 w-[340px] sm:w-[376px]"
       )}
     >
       <div className="flex items-start justify-between gap-2 border-b border-[#E2E8F0] bg-gradient-to-r from-[#EFF6FF] via-white to-[#F8FAFC] px-4 py-3">
@@ -227,6 +229,43 @@ export function ScenarioStoryGuide({
       </div>
     </div>
   ) : null;
+
+  if (variant === "toolbar-pill") {
+    return (
+      <div className="relative inline-flex">
+        <button
+          ref={triggerRef}
+          type="button"
+          onClick={() => setOpen((prev) => !prev)}
+          className={cn(
+            "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-semibold transition-all active:scale-[0.98]",
+            open
+              ? "border-[#2563EB] bg-[#2563EB] text-white shadow-xs"
+              : "border-[#BFDBFE] bg-[#EFF6FF]/90 text-[#1E3A8A] hover:border-[#60A5FA] hover:bg-white"
+          )}
+        >
+          <Compass
+            className={cn(
+              "h-3.5 w-3.5 shrink-0",
+              open ? "text-white" : "text-[#2563EB]"
+            )}
+          />
+          <span>北洄河导览</span>
+          <span
+            className={cn(
+              "rounded-full px-1.5 py-0.2 text-[9.5px] font-semibold",
+              open
+                ? "bg-white/20 text-white"
+                : "bg-white text-[#2563EB]"
+            )}
+          >
+            4 幕
+          </span>
+        </button>
+        {guidePanel}
+      </div>
+    );
+  }
 
   if (variant === "sidebar-dock") {
     return (
