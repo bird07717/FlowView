@@ -12,7 +12,8 @@
   <a href="#thinking"><img src="https://img.shields.io/badge/Product_Thinking-Trade--offs-4F46E5?style=for-the-badge&logo=target&logoColor=white" alt="Product Thinking" /></a>
   <a href="#demo"><img src="https://img.shields.io/badge/Live_Demo-No_Login-0D9488?style=for-the-badge&logo=rocket&logoColor=white" alt="Live Demo" /></a>
   <a href="#quickstart"><img src="https://img.shields.io/badge/Quick_Start-Local_Setup-059669?style=for-the-badge&logo=gnubash&logoColor=white" alt="Quick Start" /></a>
-  <a href="#adr"><img src="https://img.shields.io/badge/ADR_&_Log-70_Commits-0F172A?style=for-the-badge&logo=bookstack&logoColor=white" alt="ADR and Git Log" /></a>
+  <a href="./Documents/AI使用与开发过程说明.md"><img src="https://img.shields.io/badge/AI_Dev_Notes-Process_&_Case-7C3AED?style=for-the-badge&logo=gitbook&logoColor=white" alt="AI Dev Notes" /></a>
+  <a href="#adr"><img src="https://img.shields.io/badge/ADR_&_Log-70+_Commits-0F172A?style=for-the-badge&logo=bookstack&logoColor=white" alt="ADR and Git Log" /></a>
 </p>
 
 <p>
@@ -34,13 +35,14 @@
   <a href="#demo">场景 B 对照与体验</a> ·
   <a href="#transparency">透明边界</a> ·
   <a href="#quickstart">本地启动</a> ·
+  <a href="./Documents/AI使用与开发过程说明.md">AI 开发过程说明</a> ·
   <a href="#adr">目录与 ADR</a>
 </p>
 
 </div>
 
 > [!TIP]
-> **在线体验地址（免登录直开）**：`待部署后填入`  
+> **在线体验地址（免登录直开）**：`待部署后填入` ｜ **必交研发复盘**：[《AI 使用与开发过程说明》](./Documents/AI使用与开发过程说明.md)  
 > FlowView 不是再造一个单文档生成器，而是从真实 B2B 销售拜访场景出发，解决 **“同一批零散原始记录同时发给业主、渠道与内部团队时，易泄密、易乱承诺、易漏事、易打印裁切”** 的 AI 项目工作台。
 
 ---
@@ -261,6 +263,7 @@ npm run start
 ```text
 FlowView/
 ├── Documents/
+│   ├── AI使用与开发过程说明.md         # 赛题必交：产品思路、人机分工、动态路由案例与透明边界
 │   ├── assets/                         # README 实机界面截图
 │   │   ├── home.jpg
 │   │   └── workspace.png
