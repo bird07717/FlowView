@@ -1,14 +1,27 @@
 "use client";
 
+import { Fragment, useState } from "react";
 import {
+  ArrowDown,
   ArrowRight,
+  Briefcase,
+  Building2,
+  Check,
+  ChevronDown,
+  ChevronUp,
   Clock,
+  Repeat2,
   Send,
   ShieldAlert,
   ShieldCheck,
+  UserPen,
+  Users,
 } from "lucide-react";
-import { buildDeliveryEnvelope } from "@/lib/delivery-envelope";
-import { getRoleMeta } from "@/lib/role-meta";
+import {
+  buildDeliveryEnvelope,
+  type DeliveryHopKind,
+  type DeliveryRouteHop,
+} from "@/lib/delivery-envelope";
 import { cn } from "@/lib/utils";
 import type { AuditIssue, Project, ProjectVersion } from "@/types/flowview";
 
@@ -18,9 +31,62 @@ interface DeliveryEnvelopeBarProps {
   onFocusFirstIssue?: (issue: AuditIssue) => void;
 }
 
+const ROLE_ACCENT = {
+  client: {
+    topBar: "bg-gradient-to-r from-[#2563EB] via-[#3B82F6] to-[#60A5FA]",
+    badge: "border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8]",
+    recipientCard:
+      "border-[#93C5FD] bg-gradient-to-br from-[#EFF6FF] via-white to-[#F8FAFC] shadow-[0_4px_16px_-8px_rgba(37,99,235,0.28)]",
+    recipientIcon: "bg-[#2563EB] text-white",
+    recipientStep: "text-[#1D4ED8]",
+  },
+  partner: {
+    topBar: "bg-gradient-to-r from-[#D97706] via-[#F59E0B] to-[#FBBF24]",
+    badge: "border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]",
+    recipientCard:
+      "border-[#FCD34D] bg-gradient-to-br from-[#FFFBEB] via-white to-[#F8FAFC] shadow-[0_4px_16px_-8px_rgba(217,119,6,0.26)]",
+    recipientIcon: "bg-[#D97706] text-white",
+    recipientStep: "text-[#B45309]",
+  },
+  internal: {
+    topBar: "bg-gradient-to-r from-[#7C3AED] via-[#8B5CF6] to-[#A78BFA]",
+    badge: "border-[#DDD6FE] bg-[#F5F3FF] text-[#6D28D9]",
+    recipientCard:
+      "border-[#C4B5FD] bg-gradient-to-br from-[#F5F3FF] via-white to-[#F8FAFC] shadow-[0_4px_16px_-8px_rgba(124,58,237,0.26)]",
+    recipientIcon: "bg-[#7C3AED] text-white",
+    recipientStep: "text-[#6D28D9]",
+  },
+} as const;
+
+function renderHopIcon(kind: DeliveryHopKind | undefined, isRecipient: boolean) {
+  const cls = cn("h-4 w-4 shrink-0", isRecipient ? "text-white" : "text-[#475569]");
+  switch (kind) {
+    case "sender":
+      return <UserPen className={cls} />;
+    case "relay":
+      return <Repeat2 className={cn("h-4 w-4 shrink-0", isRecipient ? "text-white" : "text-[#2563EB]")} />;
+    case "partner":
+      return <Briefcase className={cls} />;
+    case "internal":
+      return <Users className={cls} />;
+    case "client":
+      return <Building2 className={cls} />;
+    default:
+      return <Send className={cls} />;
+  }
+}
+
+function getStepRoleFallback(hop: DeliveryRouteHop, idx: number, total: number) {
+  if (hop.stepRole) return hop.stepRole;
+  if (idx === 0) return "出稿发起";
+  if (hop.isRecipient || idx === total - 1) return "最终收件";
+  return "中转节点";
+}
+
 /**
- * 编辑态纸张顶部的「收件人人际流转信封头」：
- * 直观交代这份文档发给谁、经谁转呈、什么时间要、有哪些防穿帮红线。
+ * 工作台编辑态顶部的「可视化发件流转管线卡片」：
+ * 借鉴主流 AI 产品（AI Elements 步骤链 / Linear 状态顶栏 / 节点管线卡片）的视觉范式，
+ * 一眼看清「谁发出 → 经谁转呈 → 最终给谁 → 发前防火墙是否放行」。
  * 仅在编辑工作台显示，客户预览与导出 PDF/DOCX 自动剥离。
  */
 export function DeliveryEnvelopeBar({
@@ -28,66 +94,52 @@ export function DeliveryEnvelopeBar({
   version,
   onFocusFirstIssue,
 }: DeliveryEnvelopeBarProps) {
+  const [collapsed, setCollapsed] = useState(false);
   const envelope = buildDeliveryEnvelope(project, version);
-  const roleMeta = getRoleMeta(version.role);
   const unresolvedIssues = version.issues.filter((i) => !i.resolved);
+  const hasRisks = unresolvedIssues.length > 0;
+  const accent = ROLE_ACCENT[version.role] ?? ROLE_ACCENT.client;
+
+  const headerTitle =
+    version.role === "client"
+      ? `对外发件路径 · ${envelope.channelHint}`
+      : version.role === "partner"
+        ? `渠道报价路径 · ${envelope.channelHint}`
+        : `内部协同路径 · ${envelope.channelHint}`;
 
   return (
-    <div className="rounded-2xl border border-[#DBEAFE]/90 bg-white/90 px-4 py-2.5 shadow-[0_2px_10px_-4px_rgba(37,99,235,0.08)] backdrop-blur-md">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {/* 左侧：人际流转链路 */}
-        <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
+    <section className="overflow-hidden rounded-2xl border border-[#CBD5E1]/90 bg-white/95 shadow-[0_8px_28px_-14px_rgba(37,99,235,0.2)] backdrop-blur-md">
+      {/* 顶部角色色强调轨 */}
+      <div aria-hidden="true" className={cn("h-[3px] w-full", accent.topBar)} />
+
+      {/* 第一层：路径主标题 + 截止时间 + 发前门禁状态 + 折叠开关 */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-3 sm:px-5">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <span
             className={cn(
-              "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10.5px] font-semibold",
-              roleMeta.bgColor,
-              roleMeta.textColor,
-              roleMeta.borderColor
+              "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border",
+              accent.badge
             )}
           >
-            <Send className="h-2.5 w-2.5" />
-            发件路径
+            <Send className="h-3.5 w-3.5" />
           </span>
-
-          <div className="flex flex-wrap items-center gap-1">
-            {envelope.hops.map((hop, idx) => (
-              <span key={`${hop.label}-${idx}`} className="inline-flex items-center gap-1">
-                {idx > 0 ? (
-                  <ArrowRight className="h-3 w-3 shrink-0 text-[#94A3B8]" />
-                ) : null}
-                <span
-                  className={cn(
-                    "inline-flex items-center gap-1 rounded-lg px-2 py-0.5",
-                    hop.isRecipient
-                      ? "border border-[#BFDBFE] bg-[#EFF6FF] font-semibold text-[#1E3A8A]"
-                      : "bg-[#F8FAFC] font-medium text-[#475569]"
-                  )}
-                >
-                  <span>{hop.label}</span>
-                  {hop.detail ? (
-                    <span
-                      className={cn(
-                        "text-[10.5px] font-normal",
-                        hop.isRecipient ? "text-[#2563EB]" : "text-[#64748B]"
-                      )}
-                    >
-                      · {hop.detail}
-                    </span>
-                  ) : null}
-                </span>
-              </span>
-            ))}
-          </div>
+          <h2 className="text-[13.5px] font-bold tracking-tight text-[#0F172A]">
+            {headerTitle}
+          </h2>
+          {collapsed ? (
+            <span className="truncate text-[12px] font-medium text-[#64748B]">
+              （{envelope.compactRouteText}）
+            </span>
+          ) : null}
         </div>
 
-        {/* 右侧：时间要求 + 发前就绪状态 */}
-        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-          <span className="inline-flex items-center gap-1 rounded-full bg-[#F8FAFC] px-2.5 py-0.5 font-medium text-[#475569] ring-1 ring-[#E2E8F0] ring-inset">
-            <Clock className="h-3 w-3 text-[#64748B]" />
-            {envelope.timingNote}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1 text-[11.5px] font-semibold text-[#334155]">
+            <Clock className="h-3.5 w-3.5 text-[#64748B]" />
+            <span>{envelope.timingNote}</span>
           </span>
 
-          {unresolvedIssues.length > 0 ? (
+          {hasRisks ? (
             <button
               type="button"
               onClick={() => {
@@ -95,32 +147,225 @@ export function DeliveryEnvelopeBar({
                   onFocusFirstIssue(unresolvedIssues[0]);
                 }
               }}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#FECACA] bg-[#FEF2F2] px-2.5 py-0.5 font-semibold text-[#DC2626] transition-colors hover:bg-[#FEE2E2]"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#FCA5A5] bg-[#FEF2F2] px-3 py-1 text-[11.5px] font-semibold text-[#DC2626] shadow-2xs transition-colors hover:bg-[#FEE2E2]"
             >
-              <ShieldAlert className="h-3 w-3" />
-              {unresolvedIssues.length} 项发前待核对
+              <ShieldAlert className="h-3.5 w-3.5" />
+              <span>{unresolvedIssues.length} 项风险待核对</span>
+              <ArrowRight className="h-3 w-3" />
             </button>
           ) : (
-            <span className="inline-flex items-center gap-1 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 py-0.5 font-semibold text-[#047857]">
-              <ShieldCheck className="h-3 w-3" />
-              可安全外发
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-1 text-[11.5px] font-semibold text-[#047857]">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              <span>检查通过 · 可安全外发</span>
             </span>
           )}
+
+          <button
+            type="button"
+            onClick={() => setCollapsed((prev) => !prev)}
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? "展开发件流转路径" : "收起发件流转路径"}
+            className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#64748B] transition-colors hover:border-[#CBD5E1] hover:bg-[#F8FAFC] hover:text-[#0F172A]"
+          >
+            {collapsed ? (
+              <ChevronDown className="h-4 w-4" />
+            ) : (
+              <ChevronUp className="h-4 w-4" />
+            )}
+          </button>
         </div>
       </div>
 
-      {/* 下排：本版本防穿帮注意事项胶囊 */}
-      <div className="mt-1.5 flex flex-wrap items-center gap-1.5 border-t border-[#F1F5F9] pt-1.5 text-[10.5px] text-[#64748B]">
-        <span className="font-medium text-[#94A3B8]">注意事项：</span>
-        {envelope.guardrailPills.map((pill) => (
-          <span
-            key={pill}
-            className="rounded-md bg-[#F8FAFC] px-1.5 py-0.5 font-medium text-[#475569] ring-1 ring-[#E2E8F0]/90 ring-inset"
-          >
-            {pill}
-          </span>
-        ))}
-      </div>
-    </div>
+      {!collapsed ? (
+        <>
+          {/* 第二层：横向可视化节点管线轨道（小屏自动切纵向） */}
+          <div className="border-t border-[#F1F5F9] bg-gradient-to-b from-[#F8FAFC]/80 to-white px-4 py-3.5 sm:px-5">
+            <div className="flex flex-col gap-2 md:flex-row md:items-stretch md:gap-0">
+              {envelope.hops.map((hop, idx) => {
+                const isRecipient = Boolean(hop.isRecipient);
+                const isLastEdge = idx === envelope.hops.length - 1;
+                const stepNum = String(idx + 1).padStart(2, "0");
+                const stepLabel = getStepRoleFallback(
+                  hop,
+                  idx,
+                  envelope.hops.length
+                );
+
+                return (
+                  <Fragment key={`${hop.label}-${idx}`}>
+                    {idx > 0 ? (
+                      <>
+                        {/* 桌面端：横向动态门禁连接轨 */}
+                        <div className="hidden shrink-0 flex-col items-center justify-center px-2 md:flex md:min-w-[92px]">
+                          {isLastEdge ? (
+                            <span
+                              className={cn(
+                                "mb-1.5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] font-semibold whitespace-nowrap",
+                                hasRisks
+                                  ? "border-[#FECACA] bg-[#FEF2F2] text-[#DC2626]"
+                                  : "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]"
+                              )}
+                            >
+                              {hasRisks ? (
+                                <>
+                                  <ShieldAlert className="h-3 w-3" />
+                                  发前拦截 ({unresolvedIssues.length})
+                                </>
+                              ) : (
+                                <>
+                                  <Check className="h-3 w-3" />
+                                  {hop.edgeLabel || "可放行"}
+                                </>
+                              )}
+                            </span>
+                          ) : (
+                            <span className="mb-1.5 inline-flex items-center rounded-full border border-[#DBEAFE] bg-white px-2 py-0.5 text-[10.5px] font-medium whitespace-nowrap text-[#475569]">
+                              {hop.edgeLabel || "流转"}
+                            </span>
+                          )}
+
+                          <div className="flex w-full items-center">
+                            <span
+                              className={cn(
+                                "h-0 flex-1 border-t-2",
+                                isLastEdge
+                                  ? hasRisks
+                                    ? "border-dashed border-[#EF4444]"
+                                    : "border-[#10B981]"
+                                  : "border-[#93C5FD]"
+                              )}
+                            />
+                            <ArrowRight
+                              className={cn(
+                                "-ml-1 h-4 w-4 shrink-0",
+                                isLastEdge
+                                  ? hasRisks
+                                    ? "text-[#DC2626]"
+                                    : "text-[#059669]"
+                                  : "text-[#3B82F6]"
+                              )}
+                            />
+                          </div>
+                        </div>
+
+                        {/* 移动端：纵向连接指示 */}
+                        <div className="flex items-center gap-2 pl-5 text-[11px] md:hidden">
+                          <ArrowDown
+                            className={cn(
+                              "h-3.5 w-3.5 shrink-0",
+                              isLastEdge && hasRisks
+                                ? "text-[#DC2626]"
+                                : isLastEdge
+                                  ? "text-[#059669]"
+                                  : "text-[#3B82F6]"
+                            )}
+                          />
+                          <span
+                            className={cn(
+                              "rounded-full border px-2 py-0.5 text-[10.5px] font-semibold",
+                              isLastEdge && hasRisks
+                                ? "border-[#FECACA] bg-[#FEF2F2] text-[#DC2626]"
+                                : isLastEdge
+                                  ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]"
+                                  : "border-[#DBEAFE] bg-[#EFF6FF] text-[#1D4ED8]"
+                            )}
+                          >
+                            {isLastEdge && hasRisks
+                              ? `发前拦截 (${unresolvedIssues.length} 项待处理)`
+                              : hop.edgeLabel || "流转"}
+                          </span>
+                        </div>
+                      </>
+                    ) : null}
+
+                    {/* 节点卡片主体 */}
+                    <div
+                      className={cn(
+                        "relative flex min-w-0 flex-1 items-start gap-3 rounded-xl border px-3.5 py-3 transition-all",
+                        isRecipient
+                          ? accent.recipientCard
+                          : hop.kind === "relay"
+                            ? "border-[#BFDBFE] bg-[#F8FBFF]"
+                            : "border-[#E2E8F0] bg-white"
+                      )}
+                    >
+                      <div
+                        className={cn(
+                          "mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl",
+                          isRecipient
+                            ? accent.recipientIcon
+                            : hop.kind === "relay"
+                              ? "border border-[#BFDBFE] bg-[#EFF6FF]"
+                              : "border border-[#E2E8F0] bg-[#F1F5F9]"
+                        )}
+                      >
+                        {renderHopIcon(hop.kind, isRecipient)}
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className={cn(
+                              "font-mono-tabular text-[10.5px] font-semibold tracking-wide",
+                              isRecipient
+                                ? accent.recipientStep
+                                : "text-[#64748B]"
+                            )}
+                          >
+                            {stepNum} · {stepLabel}
+                          </span>
+
+                          {isRecipient ? (
+                            <span
+                              title={
+                                hasRisks
+                                  ? "存在待处理风险，拦截中"
+                                  : "已通过发前检查，可安全放行"
+                              }
+                              className={cn(
+                                "h-2 w-2 shrink-0 rounded-full",
+                                hasRisks
+                                  ? "animate-pulse bg-[#DC2626] ring-2 ring-[#FECACA]"
+                                  : "bg-[#10B981] ring-2 ring-[#A7F3D0]"
+                              )}
+                            />
+                          ) : null}
+                        </div>
+
+                        <div className="mt-0.5 text-[14.5px] leading-snug font-bold text-[#0F172A]">
+                          {hop.label}
+                        </div>
+
+                        {hop.detail ? (
+                          <div className="mt-0.5 text-[11.5px] leading-snug text-[#475569]">
+                            {hop.detail}
+                          </div>
+                        ) : null}
+                      </div>
+                    </div>
+                  </Fragment>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 第三层：清晰可读的防穿帮红线清单 */}
+          <div className="flex flex-wrap items-center gap-2 border-t border-[#E2E8F0]/80 bg-[#F8FAFC]/80 px-4 py-2.5 sm:px-5">
+            <span className="inline-flex shrink-0 items-center gap-1 text-[11.5px] font-semibold text-[#475569]">
+              <ShieldCheck className="h-3.5 w-3.5 text-[#2563EB]" />
+              本版本防错要点：
+            </span>
+            {envelope.guardrailPills.map((pill) => (
+              <span
+                key={pill}
+                className="rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-0.5 text-[11.5px] font-medium text-[#334155] shadow-2xs"
+              >
+                {pill}
+              </span>
+            ))}
+          </div>
+        </>
+      ) : null}
+    </section>
   );
 }

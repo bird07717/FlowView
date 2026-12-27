@@ -1,10 +1,20 @@
 import { isSampleStampEnabled } from "@/lib/export-naming";
 import type { Project, ProjectVersion } from "@/types/flowview";
 
+export type DeliveryHopKind =
+  | "sender"
+  | "relay"
+  | "client"
+  | "partner"
+  | "internal";
+
 export interface DeliveryRouteHop {
   label: string;
   detail?: string;
   isRecipient?: boolean;
+  stepRole?: string; // 如 "出稿发起" | "代理转呈" | "最终收件" | "渠道独享" | "内部协同"
+  edgeLabel?: string; // 指向当前节点的连接线动作文案，如 "先交代理" | "白标转呈" | "独立直发" | "内部流转"
+  kind?: DeliveryHopKind;
 }
 
 export interface DeliveryEnvelopeInfo {
@@ -39,11 +49,25 @@ export function buildDeliveryEnvelope(
     if (version.id === "ver-b-client" || version.role === "client") {
       return {
         hops: [
-          { label: "林可", detail: "我方出稿" },
-          { label: "贺旭", detail: "沅砺工程 · 转呈" },
+          {
+            label: "林可",
+            detail: "我方销售出稿",
+            stepRole: "出稿发起",
+            kind: "sender",
+          },
+          {
+            label: "贺旭",
+            detail: "沅砺工程 · 中转",
+            stepRole: "代理转呈",
+            edgeLabel: "先交代理",
+            kind: "relay",
+          },
           {
             label: "袁工",
             detail: "澄浦市桥梁养护中心",
+            stepRole: "最终收件",
+            edgeLabel: "白标转呈",
+            kind: "client",
             isRecipient: true,
           },
         ],
@@ -63,10 +87,18 @@ export function buildDeliveryEnvelope(
     if (version.id === "ver-b-partner" || version.role === "partner") {
       return {
         hops: [
-          { label: "林可", detail: "渠道商务" },
+          {
+            label: "林可",
+            detail: "渠道商务出稿",
+            stepRole: "出稿发起",
+            kind: "sender",
+          },
           {
             label: "贺旭",
-            detail: "沅砺工程（渠道自留 · 勿转业主）",
+            detail: "沅砺工程（自留 · 勿转业主）",
+            stepRole: "渠道独享",
+            edgeLabel: "独立直发",
+            kind: "partner",
             isRecipient: true,
           },
         ],
@@ -82,10 +114,18 @@ export function buildDeliveryEnvelope(
     }
     return {
       hops: [
-        { label: "林可", detail: "销售经办" },
+        {
+          label: "林可",
+          detail: "销售经办",
+          stepRole: "信息汇总",
+          kind: "sender",
+        },
         {
           label: "闫姐 / 销售主管",
           detail: "内部商务拆单核价",
+          stepRole: "内部协同",
+          edgeLabel: "内部流转",
+          kind: "internal",
           isRecipient: true,
         },
       ],
@@ -105,10 +145,18 @@ export function buildDeliveryEnvelope(
     if (version.role === "client") {
       return {
         hops: [
-          { label: "林可", detail: "我方销售" },
+          {
+            label: "林可",
+            detail: "我方销售出稿",
+            stepRole: "出稿发起",
+            kind: "sender",
+          },
           {
             label: "周岚老师 / 唐沐",
             detail: "湾屿理工海洋实验室",
+            stepRole: "最终收件",
+            edgeLabel: "直发课题组",
+            kind: "client",
             isRecipient: true,
           },
         ],
@@ -124,10 +172,18 @@ export function buildDeliveryEnvelope(
     }
     return {
       hops: [
-        { label: "林可", detail: "销售经办" },
+        {
+          label: "林可",
+          detail: "销售经办",
+          stepRole: "诉求汇总",
+          kind: "sender",
+        },
         {
           label: "魏巍 / 产研团队",
-          detail: "工程固件核查 & 水池样机排期",
+          detail: "工程固件核查 & 样机排期",
+          stepRole: "内部协同",
+          edgeLabel: "内部流转",
+          kind: "internal",
           isRecipient: true,
         },
       ],
@@ -147,10 +203,18 @@ export function buildDeliveryEnvelope(
     if (version.role === "client") {
       return {
         hops: [
-          { label: "林可", detail: "我方对接" },
+          {
+            label: "林可",
+            detail: "我方对接",
+            stepRole: "出稿发起",
+            kind: "sender",
+          },
           {
             label: "邱主任 / 吕师傅",
             detail: "砚湖水库运行中心",
+            stepRole: "最终收件",
+            edgeLabel: "直发运行中心",
+            kind: "client",
             isRecipient: true,
           },
         ],
@@ -167,10 +231,18 @@ export function buildDeliveryEnvelope(
     if (version.role === "partner") {
       return {
         hops: [
-          { label: "林可", detail: "渠道对接" },
+          {
+            label: "林可",
+            detail: "渠道对接",
+            stepRole: "出稿发起",
+            kind: "sender",
+          },
           {
             label: "贺旭",
             detail: "沅砺工程（渠道初版估算）",
+            stepRole: "渠道独享",
+            edgeLabel: "独立直发",
+            kind: "partner",
             isRecipient: true,
           },
         ],
@@ -186,10 +258,18 @@ export function buildDeliveryEnvelope(
     }
     return {
       hops: [
-        { label: "林可", detail: "销售经办" },
+        {
+          label: "林可",
+          detail: "销售经办",
+          stepRole: "风险汇总",
+          kind: "sender",
+        },
         {
           label: "研发 / 内部商务",
-          detail: "机械爪边界评估 & 16 万预期纠偏",
+          detail: "机械爪边界评估 & 16 万纠偏",
+          stepRole: "内部协同",
+          edgeLabel: "内部流转",
+          kind: "internal",
           isRecipient: true,
         },
       ],
@@ -220,19 +300,41 @@ export function buildDeliveryEnvelope(
   if (version.role === "client") {
     const hops: DeliveryRouteHop[] = isChannelScene
       ? [
-          { label: "我方销售" },
-          { label: "合作方转呈" },
+          {
+            label: "我方销售",
+            detail: "出稿人",
+            stepRole: "出稿发起",
+            kind: "sender",
+          },
+          {
+            label: "合作方转呈",
+            detail: "渠道中转",
+            stepRole: "代理转呈",
+            edgeLabel: "先交合作方",
+            kind: "relay",
+          },
           {
             label: recipient || "客户收件人",
             detail: "终端客户",
+            stepRole: "最终收件",
+            edgeLabel: "白标转呈",
+            kind: "client",
             isRecipient: true,
           },
         ]
       : [
-          { label: "我方销售" },
+          {
+            label: "我方销售",
+            detail: "出稿人",
+            stepRole: "出稿发起",
+            kind: "sender",
+          },
           {
             label: recipient || "客户收件人",
             detail: "客户对外交付",
+            stepRole: "最终收件",
+            edgeLabel: "对外直发",
+            kind: "client",
             isRecipient: true,
           },
         ];
@@ -253,15 +355,21 @@ export function buildDeliveryEnvelope(
 
   if (version.role === "partner") {
     const targetName =
-      recipient ||
-      version.quoteHeader ||
-      "合作方对接人";
+      recipient || version.quoteHeader || "合作方对接人";
     return {
       hops: [
-        { label: "我方商务" },
+        {
+          label: "我方商务",
+          detail: "渠道报价",
+          stepRole: "出稿发起",
+          kind: "sender",
+        },
         {
           label: targetName,
           detail: "合作方独享 · 勿混发终端客户",
+          stepRole: "渠道独享",
+          edgeLabel: "独立直发",
+          kind: "partner",
           isRecipient: true,
         },
       ],
@@ -277,10 +385,18 @@ export function buildDeliveryEnvelope(
 
   return {
     hops: [
-      { label: "我方销售" },
+      {
+        label: "我方销售",
+        detail: "记录整理",
+        stepRole: "信息汇总",
+        kind: "sender",
+      },
       {
         label: recipient || "内部产研 / 商务团队",
         detail: "内部协同与核价",
+        stepRole: "内部协同",
+        edgeLabel: "内部流转",
+        kind: "internal",
         isRecipient: true,
       },
     ],
