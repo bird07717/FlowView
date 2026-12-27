@@ -11,7 +11,6 @@ import { WorkspaceBanner } from "@/components/home/WorkspaceBanner";
 import { CrossProjectAlertBar } from "@/components/home/CrossProjectAlertBar";
 import { ProjectGridRow } from "@/components/home/ProjectGridRow";
 import { StickyNotesBar } from "@/components/home/StickyNotesBar";
-import { ScenarioStoryGuide } from "@/components/home/ScenarioStoryGuide";
 import { AllProjectsDrawer } from "@/components/home/AllProjectsDrawer";
 import { CreateProjectModal } from "@/components/home/CreateProjectModal";
 import { HistoryPreviewModal } from "@/components/home/HistoryPreviewModal";
@@ -265,8 +264,6 @@ export default function HomePage() {
           </div>
         </main>
       </div>
-
-      <ScenarioStoryGuide placement="home" />
 
       {/* Modals & Drawers */}
       <CreateProjectModal

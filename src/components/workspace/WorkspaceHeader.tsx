@@ -427,7 +427,8 @@ export function WorkspaceHeader({
         </div>
 
         {/* Middle: Version Switcher + Active Version Manage Menu */}
-        <div className="flex min-w-0 flex-1 items-center justify-center gap-1 overflow-x-auto py-0.5 [scrollbar-width:none]">
+        <div className="min-w-0 flex-1 overflow-x-auto py-0.5 [scrollbar-width:none]">
+          <div className="mx-auto flex w-fit items-center gap-1 px-1">
           {project.versions.map((ver) => {
             const meta = getRoleMeta(ver.role);
             const isActive = ver.id === activeVersion.id;
@@ -541,6 +542,7 @@ export function WorkspaceHeader({
           >
             <Plus className="h-3.5 w-3.5" />
           </button>
+          </div>
         </div>
 
         {/* Right: Outbound History + Share Preview + Export */}

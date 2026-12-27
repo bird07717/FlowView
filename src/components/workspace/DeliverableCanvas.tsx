@@ -416,16 +416,16 @@ export function DeliverableCanvas({
           <div className="overflow-x-auto pb-4">
             <div
               className={cn(
-                "flowview-paper-shadow relative mx-auto rounded-2xl border bg-white p-6 transition-all duration-500 ease-out sm:p-8",
+                "flowview-paper-shadow relative mx-auto rounded-2xl border bg-white transition-all duration-500 ease-out",
                 version.printOrientation === "landscape"
                   ? printCheckMode
-                    ? "max-w-[1060px] border-dashed border-[#10B981] ring-2 ring-[#ECFDF5]"
-                    : "max-w-[1060px] border-[#E2E8F0]"
+                    ? "max-w-full border-dashed border-[#10B981] p-5 ring-2 ring-[#ECFDF5] sm:px-6 sm:py-7"
+                    : "max-w-full border-[#E2E8F0] p-5 sm:px-6 sm:py-7"
                   : isOverflowing
-                    ? "max-w-[840px] border-dashed border-[#FCA5A5]"
+                    ? "max-w-[760px] border-dashed border-[#FCA5A5] p-5 sm:px-9 sm:py-8"
                     : printCheckMode
-                      ? "max-w-[840px] border-dashed border-[#10B981]"
-                      : "max-w-[840px] border-[#E2E8F0]"
+                      ? "max-w-[760px] border-dashed border-[#10B981] p-5 sm:px-9 sm:py-8"
+                      : "max-w-[760px] border-[#E2E8F0] p-5 sm:px-9 sm:py-8"
               )}
             >
               {/* Portrait A4 Red Cutoff Overlay (720px boundary) */}

@@ -537,9 +537,9 @@ export function buildLocalProjectFromDraft(
 
     const introText =
       cfg.role === "client"
-        ? `本交付件依据「${input.name}」原始物料自动整理，严格遵循当前版本注意事项（${cfg.notes.trim() || "面向外部审阅，保持专业克制"}）。`
+        ? `本交付件依据「${input.name}」现场沟通与原始资料整理而成，聚焦范围说明与核心事项对齐，供外部审阅确认。`
         : cfg.role === "partner"
-          ? `本版本为面向合作渠道的独立报价与分工草稿${detectedHeader ? `，已识别建议抬头「${detectedHeader}」` : ""}，请复核待确认项后再行发出。`
+          ? `本版本为面向合作方的独立报价与协作草稿${detectedHeader ? `（建议抬头：${detectedHeader}）` : ""}，待确认选配项已显式留空，核对后可对外发出。`
           : `本版本仅限内部评审与推进使用，汇总当前项目的关键诉求、价格边界与待核查缺口。`;
 
     const footerNote =
@@ -574,11 +574,11 @@ export function buildLocalProjectFromDraft(
             summaryExcerpt ||
             "尚未导入详细文本，可在工作页左侧直接编辑或通过右侧「+ 追加内容」导入更多物料。",
         },
-        ...(cfg.notes.trim()
+        ...(cfg.role === "internal" && cfg.notes.trim()
           ? [
               {
                 id: makeId("sec-note"),
-                heading: "二、本版本交付约束",
+                heading: "二、内部跟进与风控要点",
                 body: cfg.notes.trim(),
               },
             ]

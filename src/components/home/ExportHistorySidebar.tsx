@@ -34,6 +34,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { FlowViewLogo } from "@/components/brand/FlowViewLogo";
+import { ScenarioStoryGuide } from "@/components/home/ScenarioStoryGuide";
 import { GlassSlidingTabs } from "@/components/ui/glass-sliding-tabs";
 import {
   getProjectIssueCounts,
@@ -495,6 +496,13 @@ export function ExportHistorySidebar({
           </div>
         </>
       )}
+
+      {/* Docked Scenario Story Guide (zero overlap with project cards) */}
+      <ScenarioStoryGuide
+        variant="sidebar-dock"
+        placement="home"
+        onAfterNavigate={onNavigateProject}
+      />
 
       {/* Seamless lightweight frosted footer utility bar */}
       <div className="flex items-center justify-between gap-1 border-t border-white/75 bg-white/40 px-2.5 py-2">

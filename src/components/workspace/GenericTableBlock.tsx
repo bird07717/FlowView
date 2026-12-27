@@ -126,8 +126,10 @@ export function GenericTableBlock({
       <div className="overflow-x-auto rounded-xl border border-[#E2E8F0]">
         <table
           className={cn(
-            "w-full table-auto border-collapse text-left text-[12px]",
-            table.columns.length >= 6 && "min-w-[740px]"
+            "w-full border-collapse text-left text-[12px]",
+            table.columns.length >= 6
+              ? "min-w-[740px] table-auto"
+              : "table-fixed"
           )}
         >
           <thead className="bg-[#F8FAFC] text-[#475569]">
@@ -142,10 +144,11 @@ export function GenericTableBlock({
                   ) : (
                     <div className="flex items-center gap-1">
                       <input
+                        size={1}
                         value={col}
                         onChange={(e) => updateColumnHeader(idx, e.target.value)}
                         title="点击修改列头名称"
-                        className="min-w-[56px] flex-1 bg-transparent text-[12px] font-semibold text-[#475569] outline-none focus:rounded focus:bg-white focus:px-1 focus:ring-1 focus:ring-[#2563EB]/40"
+                        className="min-w-0 w-full flex-1 bg-transparent text-[12px] font-semibold text-[#475569] outline-none focus:rounded focus:bg-white focus:px-1 focus:ring-1 focus:ring-[#2563EB]/40"
                       />
                       <button
                         type="button"
@@ -177,7 +180,10 @@ export function GenericTableBlock({
                         value={row[cIdx] ?? ""}
                         onChange={(val) => updateCell(rIdx, cIdx, val)}
                         minRows={1}
-                        className="min-w-[72px] text-[12px] leading-snug text-[#334155] focus:rounded focus:bg-white focus:px-1 focus:ring-1 focus:ring-[#2563EB]/40"
+                        className={cn(
+                          "w-full text-[12px] leading-snug text-[#334155] focus:rounded focus:bg-white focus:px-1 focus:ring-1 focus:ring-[#2563EB]/40",
+                          table.columns.length >= 6 ? "min-w-[72px]" : "min-w-0"
+                        )}
                       />
                     )}
                   </td>

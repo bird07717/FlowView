@@ -299,7 +299,10 @@ export default function WorkspacePage() {
         }
       }
       if (resolvedNames.length > 0) {
-        toast.info(`已同步核销「${resolvedNames.join("、")}」的关联待办`);
+        const msg = `已同步核销「${resolvedNames.join("、")}」的关联待办`;
+        window.setTimeout(() => {
+          toast.info(msg, { id: "cross-gap-sync" });
+        }, 220);
       }
     },
     []
