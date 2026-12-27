@@ -52,7 +52,7 @@
 ### 1. 首页 · 全局项目指挥台
 
 <p align="center">
-  <img src="./Documents/assets/home.png" alt="FlowView 首页全局项目指挥台" width="100%" />
+  <img src="./Documents/assets/home.jpg" alt="FlowView 首页全局项目指挥台" width="100%" />
 </p>
 <p align="center">
   <sub>左侧聚焦跟进紧急度时间线、外发留痕与场景导览；中央提供双模式超级输入框（<strong>全局项目助手 <code>@ /</code></strong> ↔ <strong>整理新项目解析</strong>），下方跨项目提醒条可直接联动关联待办并一键跳转对应项目卡片。</sub>
@@ -261,8 +261,8 @@ npm run start
 ```text
 FlowView/
 ├── Documents/
-│   ├── assets/                         # README 实机界面截图（1440×900）
-│   │   ├── home.png
+│   ├── assets/                         # README 实机界面截图
+│   │   ├── home.jpg
 │   │   └── workspace.png
 │   ├── specs/                          # 基线赛题、任务大纲、前端设计与 AI 工程规范文档
 │   │   ├── 00_原始赛题与三场景物料基线.md
