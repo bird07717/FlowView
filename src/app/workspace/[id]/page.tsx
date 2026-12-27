@@ -34,6 +34,7 @@ import type {
   ProjectGap,
   ProjectVersion,
   SourceMaterial,
+  VideoAppendixFrame,
 } from "@/types/flowview";
 
 interface ProjectUndoSnapshot {
@@ -164,6 +165,7 @@ export default function WorkspacePage() {
 
   useEffect(() => {
     setProjectUndoStack([]);
+    setAppendixFramesByVersion({});
   }, [projectId]);
 
   const pushProjectUndo = useCallback(
@@ -201,6 +203,10 @@ export default function WorkspacePage() {
   // Page-level in-memory local video map shared between canvas & SharePreviewModal (never saved to localStorage)
   const [localVideosByVersion, setLocalVideosByVersion] = useState<
     Record<string, SharedLocalVideo>
+  >({});
+  // Page-level in-memory video keyframe appendix map (kept out of localStorage to avoid 5MB quota overflow)
+  const [appendixFramesByVersion, setAppendixFramesByVersion] = useState<
+    Record<string, VideoAppendixFrame[]>
   >({});
   const managedVideoUrlsRef = useRef<Map<string, string>>(new Map());
   const [dirtyByVersion, setDirtyByVersion] = useState<Record<string, boolean>>(
@@ -936,6 +942,13 @@ export default function WorkspacePage() {
               handleMountLocalVideo(activeVersion.id, file)
             }
             onClearLocalVideo={() => handleClearLocalVideo(activeVersion.id)}
+            appendixFrames={appendixFramesByVersion[activeVersion.id] ?? []}
+            onChangeAppendixFrames={(frames) =>
+              setAppendixFramesByVersion((prev) => ({
+                ...prev,
+                [activeVersion.id]: frames,
+              }))
+            }
             latestUndoLabel={projectUndoStack[0]?.label ?? null}
             onUndoProjectAction={handleUndoProjectAction}
             isDirty={Boolean(dirtyByVersion[activeVersion.id])}
@@ -1110,6 +1123,7 @@ export default function WorkspacePage() {
         project={project}
         version={previewVersion}
         localVideo={localVideosByVersion[previewVersion.id] ?? null}
+        appendixFrames={appendixFramesByVersion[previewVersion.id] ?? []}
         onGoToAudit={() => {
           setSharePreviewOpen(false);
           setPreviewVersionOverrideId(null);

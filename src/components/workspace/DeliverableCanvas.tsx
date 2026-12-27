@@ -59,6 +59,7 @@ import type {
   HiddenOpportunity,
   Project,
   ProjectVersion,
+  VideoAppendixFrame,
 } from "@/types/flowview";
 
 interface DeliverableCanvasProps {
@@ -76,6 +77,8 @@ interface DeliverableCanvasProps {
   localVideo?: SharedLocalVideo | null;
   onMountLocalVideo?: (file: File) => void;
   onClearLocalVideo?: () => void;
+  appendixFrames?: VideoAppendixFrame[];
+  onChangeAppendixFrames?: (frames: VideoAppendixFrame[]) => void;
   latestUndoLabel?: string | null;
   onUndoProjectAction?: () => void;
   isDirty?: boolean;
@@ -108,6 +111,8 @@ export function DeliverableCanvas({
   localVideo,
   onMountLocalVideo,
   onClearLocalVideo,
+  appendixFrames,
+  onChangeAppendixFrames,
   latestUndoLabel = null,
   onUndoProjectAction,
   isDirty = false,
@@ -663,6 +668,7 @@ export function DeliverableCanvas({
                           type="button"
                           onClick={() => {
                             onClearLocalVideo?.();
+                            onChangeAppendixFrames?.([]);
                             onPatchVersion(
                               {
                                 inspectionRows: undefined,
@@ -730,9 +736,14 @@ export function DeliverableCanvas({
                           }
                           mode={version.videoIndexMode ?? "full"}
                           enableUnderwaterSim={project.id === "ct-26110"}
+                          projectName={project.name}
+                          version={version}
+                          updatedAt={project.updatedAt}
                           localVideo={localVideo}
                           onMountLocalVideo={onMountLocalVideo}
                           onClearLocalVideo={onClearLocalVideo}
+                          appendixFrames={appendixFrames}
+                          onChangeAppendixFrames={onChangeAppendixFrames}
                           onChangeRows={(rows) =>
                             onPatchVersion({ inspectionRows: rows })
                           }

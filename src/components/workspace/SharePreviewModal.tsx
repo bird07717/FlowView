@@ -37,7 +37,11 @@ import {
 } from "@/lib/export-naming";
 import { buildOutboundCompanionNote } from "@/lib/sales-collab-kit";
 import { DEFAULT_VIDEO_INDEX_TITLE } from "@/lib/video-index-defaults";
-import type { Project, ProjectVersion } from "@/types/flowview";
+import type {
+  Project,
+  ProjectVersion,
+  VideoAppendixFrame,
+} from "@/types/flowview";
 
 interface SharePreviewModalProps {
   open: boolean;
@@ -45,6 +49,7 @@ interface SharePreviewModalProps {
   project: Project;
   version: ProjectVersion;
   localVideo?: SharedLocalVideo | null;
+  appendixFrames?: VideoAppendixFrame[];
   onGoToAudit?: () => void;
   onRequestExport: (format: "pdf" | "docx" | "wechat") => void;
 }
@@ -55,6 +60,7 @@ export function SharePreviewModal({
   project,
   version,
   localVideo,
+  appendixFrames,
   onGoToAudit,
   onRequestExport,
 }: SharePreviewModalProps) {
@@ -312,7 +318,11 @@ export function SharePreviewModal({
                   rows={version.inspectionRows}
                   columns={version.videoIndexColumns}
                   mode={version.videoIndexMode ?? "full"}
+                  projectName={project.name}
+                  version={version}
+                  updatedAt={project.updatedAt}
                   localVideo={localVideo}
+                  appendixFrames={appendixFrames}
                   enableUnderwaterSim={project.id === "ct-26110"}
                   readOnly
                 />

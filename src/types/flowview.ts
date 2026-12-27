@@ -49,6 +49,20 @@ export interface InspectionRow {
   waterDepth: string;
 }
 
+export interface VideoAppendixFrame {
+  id: string;
+  rowId: string;
+  pierCode: string;
+  bridgeName: string;
+  orientation: string;
+  timecode: string;
+  seconds: number;
+  caption: string;
+  imageDataUrl: string;
+  sourceType: "video_frame" | "simulated_frame";
+  capturedAt: string;
+}
+
 export interface GenericTableData {
   id: string;
   title: string;
