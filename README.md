@@ -8,9 +8,9 @@
 <p>一处录入零散记录 · 按收件人权限自动分稿 · 发前防越界纠错 · 防截断专业交付</p>
 
 <p>
+  <a href="https://37s9mvacjyhzofm2aui.traesite.cn"><img src="https://img.shields.io/badge/Live_Demo-No_Login-0D9488?style=for-the-badge&logo=rocket&logoColor=white" alt="Live Demo" /></a>
   <a href="#preview"><img src="https://img.shields.io/badge/Screenshots-UI_Preview-2563EB?style=for-the-badge&logo=images&logoColor=white" alt="UI Preview" /></a>
   <a href="#thinking"><img src="https://img.shields.io/badge/Product_Thinking-Trade--offs-4F46E5?style=for-the-badge&logo=target&logoColor=white" alt="Product Thinking" /></a>
-  <a href="#demo"><img src="https://img.shields.io/badge/Live_Demo-No_Login-0D9488?style=for-the-badge&logo=rocket&logoColor=white" alt="Live Demo" /></a>
   <a href="#quickstart"><img src="https://img.shields.io/badge/Quick_Start-Local_Setup-059669?style=for-the-badge&logo=gnubash&logoColor=white" alt="Quick Start" /></a>
   <a href="./Documents/AI使用与开发过程说明.md"><img src="https://img.shields.io/badge/AI_Dev_Notes-Process_&_Case-7C3AED?style=for-the-badge&logo=gitbook&logoColor=white" alt="AI Dev Notes" /></a>
   <a href="#adr"><img src="https://img.shields.io/badge/ADR_&_Log-70+_Commits-0F172A?style=for-the-badge&logo=bookstack&logoColor=white" alt="ADR and Git Log" /></a>
@@ -24,10 +24,11 @@
   <a href="https://zustand-demo.pmnd.rs/"><img src="https://img.shields.io/badge/Zustand-5-4338CA?style=flat-square" alt="Zustand 5" /></a>
   <a href="#transparency"><img src="https://img.shields.io/badge/AI-DeepSeek_Flash-4D6BFE?style=flat-square&logo=openai&logoColor=white" alt="DeepSeek Flash" /></a>
   <a href="#features"><img src="https://img.shields.io/badge/Export-PDF_%7C_DOCX_%7C_WeChat-0D9488?style=flat-square" alt="Export PDF DOCX WeChat" /></a>
-  <a href="#demo"><img src="https://img.shields.io/badge/Access-No_Login_Required-16A34A?style=flat-square" alt="No Login Required" /></a>
+  <a href="https://37s9mvacjyhzofm2aui.traesite.cn"><img src="https://img.shields.io/badge/Access-No_Login_Required-16A34A?style=flat-square" alt="No Login Required" /></a>
 </p>
 
 <p>
+  <a href="https://37s9mvacjyhzofm2aui.traesite.cn"><strong>在线体验（免登录）</strong></a> ·
   <a href="#preview">实机预览</a> ·
   <a href="#thinking">设计取舍</a> ·
   <a href="#guardrails">三大防线</a> ·
@@ -42,8 +43,8 @@
 </div>
 
 > [!TIP]
-> **在线体验地址（免登录直开）**：`待部署后填入` ｜ **必交研发复盘**：[《AI 使用与开发过程说明》](./Documents/AI使用与开发过程说明.md)  
-> FlowView 不是再造一个单文档生成器，而是从真实 B2B 销售拜访场景出发，解决 **“同一批零散原始记录同时发给业主、渠道与内部团队时，易泄密、易乱承诺、易漏事、易打印裁切”** 的 AI 项目工作台。
+> **在线体验地址（免登录直开）**：[https://37s9mvacjyhzofm2aui.traesite.cn](https://37s9mvacjyhzofm2aui.traesite.cn) ｜ **必交研发复盘**：[《AI 使用与开发过程说明》](./Documents/AI使用与开发过程说明.md)  
+> 面向「沧汀水下科技」销售林可打造（严格选定 **场景 B：北洄河桥梁巡查 `CT-26110`** 为主攻落地原型）：区别于偏管理监控的“录音转纪要填 CRM”及水土不服的海外二元直销工具，专注解决中国 B2B 渠道销售在 **“原厂—代理商—终端业主—内部团队”多方输出时，易泄密、易乱承诺、易漏事、易打印裁切** 的交付难题。
 
 ---
 
@@ -107,7 +108,7 @@ flowchart LR
 | 设计维度 | 我们的取舍（做了什么 vs 刻意不做） | 背后原因 |
 | :--- | :--- | :--- |
 | **产品边界** | 聚焦 **「单源多视角交付工作台」**，不重做传统 CRM | 销售已有原项目卡/CRM，最缺的是把碎片记录安全拆成可发交付件并防错的「最后一公里」 |
-| **场景泛化** | **深度还原场景 B**，同时保持底座 **100% 行业无关** | 不写死“林可”或水下机器人逻辑；任何 B2B 团队粘贴微信记录、上传 `.xlsx/.csv` 或 `.mp4` 都能新建项目 |
+| **场景取舍与泛化底座** | **主攻场景 B（北洄河桥梁巡查）**，保留 A/C 工作台背景且底座零硬编码 | 既完整还原林可并发跟进多项目与 12/22 跨时间微信线索，又支持真实粘贴新记录、上传 `.xlsx/.csv` 或 `.mp4` 建项验证（非静态假原型） |
 | **AI 介入方式** | 坚持 **「人在回路」的克制 AI**，拒绝静默覆写正文 | 补充进展需逐版本勾选（未受影响版本默认隔离、手动纳入可微调并触发敏感词预警）；未核价项显式留空挂起；保留 10 步撤销栈 |
 | **多媒体与性能** | 采用 **本地零上传视频打点截帧**，内存态严格隔离 | 通过 `<video>` + `<canvas>` 本地跳秒与截取 JPEG，绝不写入 `localStorage`，兼顾隐私安全与 5MB 存储配额稳定 |
 
@@ -314,18 +315,18 @@ FlowView/
 </details>
 
 <details>
-<summary>🧭 <strong>展开查看：Git 迭代脉络（70 次渐进式提交）、人工纠偏 AI 案例与 ADR</strong></summary>
+<summary>🧭 <strong>展开查看：Git 迭代脉络（70+ 次渐进式提交）、人工纠偏 AI 案例与 ADR</strong></summary>
 
 ### Git 迭代脉络（摘要）
 - **Phase 0 脚手架与基线**：规格文档入库 → Next.js 15 / Tailwind v4 / shadcn/ui 初始化 → 三场景种子数据与 Zustand Store。
 - **Phase 1–2 核心工作台**：Banner 风格首页 → 70/30 三栏编辑室、多视角版本隔离、视频时间码联动与 A4 宽表截断预警。
-- **Phase 3–4 AI 路由与产品化**：接入服务端 DeepSeek Flash API → 首页 `@ /` 双模式指令路由 → 跨项目待办联动核销与去敏命名导出。
-- **深度打磨与 E2E 闭环**：发件流转路径可视化节点管线 → 端到端巡检修复（意图识别、顶栏裁切、表格溢出、本地兜底泄密）→ 补充资料全版本勾选与手动建版 → 视频打点逐帧截帧并导出内嵌图片附录 PDF/Word → 仓库结构整理与 README 文档优化。
+- **Phase 3–4 AI 路由与产品化**：接入服务端 DeepSeek Flash API → 首页 `@ /` 双模式指令与动态提示词路由 → 跨项目待办联动核销与去敏命名导出。
+- **深度打磨与 E2E 闭环**：发件流转路径可视化节点管线 → 端到端巡检修复（意图识别、顶栏裁切、表格溢出、本地兜底泄密）→ 补充资料全版本勾选与手动建版 → 视频打点逐帧截帧并导出内嵌图片附录 PDF/Word → 仓库结构整理与文档收官。
 
-### 3 个「人工判断并调整 AI 方案」典型案例
-1. **砍掉出戏的红色工程斜角印章**：初版打磨方案曾建议开启「样例模式」时在纸张右上角加盖红色斜角章，实机评审后判定过于戏剧化、削弱真实工程交付感，果断移除并改为克制的页眉来源标识。
-2. **E2E 巡检拦截「本地兜底泄密」**：端到端测试发现离线规则兜底解析时可能将内部敏感字段带入对外版本摘要，立即收紧 `local-parse-fallback` 脱敏边界并增加客户对外版敏感词琥珀色预警。
-3. **补齐「补充新进展」手动勾选与弹窗即时建版**：实际按裁判视角试用发现 AI 仅按自身判断路由变动版本，缺乏人工复核与临时新增受众版本入口，遂重构为全版本复选框（支持全选 / 仅选 AI 建议 / 全不选）+ 手动纳入微调 + 弹窗内原子新建版本。
+### 人工判断并改进 AI 方案的代表案例（完整复盘见[《AI 使用与开发过程说明》](./Documents/AI使用与开发过程说明.md)）
+1. **诊断单一提示词失焦，主导设计「提示词动态路由架构」**：端到端验收发现询问“周一有什么事要做”漏检硬死线，穿透诊断出“大一统 System Prompt 契约冲突 + `deepseek-flash` 全量上下文注意力稀释”，主导抽离 `src/lib/ai/ai-prompt-router.ts` 实现系统功能点显式控制、语义时间词分流与上下文按需裁剪。
+2. **砍掉出戏的红色工程斜角印章**：初版方案曾建议在样例纸张右上角加盖鲜红斜角章，实机评审判定脱离严肃工程业主语境、显假出戏，果断移除并收敛为克制的页眉来源标识与导出前去敏文件名核对。
+3. **E2E 巡检拦截「本地兜底泄密」与补齐「补充进展全版本手动控制」**：封堵离线兜底解析向对外视角带入敏感摘要的漏洞，并将补充新进展重构为全版本复选框 + 手动纳入敏感词琥珀预警 + 弹窗内原子新建受众版本。
 
 ### 架构决策记录（ADR-001 ~ ADR-005）
 - [ADR-001](Documents/ADR/ADR-001-nextjs-scaffold-naming.md)：Next.js 脚手架初始化与目录命名约定
