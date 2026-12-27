@@ -1,36 +1,151 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# FlowView · AI 项目工作台
 
-## Getting Started
+面向 B2B 销售与交付团队的 **AI 多视角项目工作台**：一处录入零散微信记录、随记、转写稿与 Excel 表格，按 **终端客户 / 合作渠道 / 内部协同** 三方权限自动拆分出稿、溯源问答、发前防越界纠错、视频原片打点截帧并生成防截断交付件。
 
-First, run the development server:
+> **在线体验地址（免登录直开）**：`待部署后填入`  
+> **技术栈**：Next.js 15（App Router + Turbopack）· React 19 · TypeScript 5 · Tailwind CSS v4 · shadcn/ui · Zustand · DeepSeek API（`deepseek-flash`）· modern-screenshot + jsPDF · docx + file-saver · SheetJS（xlsx）
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+---
+
+## 一、核心痛点与三大防线
+
+一线 B2B 销售在多方协同项目中，往往需要把同一批杂乱记录同时发给业主、渠道合作方与内部团队，最容易出事故的不是“写不出来”，而是**发错内容、乱给承诺、漏掉后续**。`FlowView` 围绕三条硬防线设计：
+
+| 防线 | 解决的问题 | 核心能力 |
+| :--- | :--- | :--- |
+| **对外防泄密** | 业主稿误露原厂身份、打包报价、内部底价或带敏感标签的文件名 | 白标脱敏、价格隔离、去敏默认文件名编辑、物理隔离客户只读链接（`?preview=1&version=...`） |
+| **对外防乱承诺** | 研发未实测的参数、未核价的选配项被顺嘴写死 | 未知单价显式留空挂起、语义级发前审校拦截、按受众边界的改写对比与一键修复 |
+| **对内防漏事** | 临时微信反馈散落各处、跨项目共性问题没人跟、延伸商机流失 | 全局待办缺口与跨项目待办联动核销、原商机核价 Diff、隐藏延伸商机一键拆立为独立项目 |
+
+---
+
+## 二、3 分钟快速体验指南
+
+打开首页后无需登录，内置 3 个跨场景预置项目（以 **北洄河跨河桥梁水下巡查 `CT-26110`** 为深度演示标杆），也可直接导入任意行业的聊天记录或 Excel 新建项目。
+
+1. **首页双模式超级输入框 & 紧急度时间线**
+   - 默认处于 **全局项目助手** 模式：输入 `@` 关联指定项目（可选择直接改稿的目标版本），输入 `/` 唤起快捷指令（如 `/时间线`、`/待办与风险`、`/跨项目对比`）。
+   - 切换至 **整理新项目** 模式：粘贴微信记录/随记或上传 `.xlsx` / `.csv` / `.txt` / `.md` / `.json`，AI 自动归纳项目名、截止提醒与受众版本表单。
+   - 左侧栏集中展示跟进紧急度时间线、外发留痕与场景导览入口；底部支持随手记便签，一键转入指定项目「补充新进展」。
+2. **工作台发件流转管线 & 发前纠错闭环（推荐进入 `CT-26110`）**
+   - 顶部工具栏右侧内置 **「北洄河导览 · 4 幕」** 内联胶囊（支持点击展开与 `Esc` 关闭），可按真实业务时间线逐步体验。
+   - 顶部 **发件流转路径管线** 可视化展示各受众版本隔离关系与风险分级（红：高危越界 / 琥珀：版式提醒 / 绿：通过），支持节点直切对应版本。
+   - 右侧助手 **「发前纠错」** 支持逐条定位、采纳改写、一键全修、段落级撤回及工作台 **10 步撤销栈**。
+3. **补充新进展：全版本勾选、手动纳入与手动新增版本**
+   - 在 **「资料与待办 → 补充新进展」** 输入任意补充信息并解析后，**每个版本卡片**均提供复选框，顶部支持 **全选 / 仅选 AI 建议 / 全不选**。
+   - 手动勾选原本「保持隔离不变」的已有版本时，可展开编辑该版本的补充说明；若为客户对外版且检测到 `底价 / 成本 / 原厂 / 渠道价` 等敏感词，立即触发琥珀色提醒。
+   - 支持点击 **「+ 手动新增版本」** 在同一弹窗内创建新受众版本（如监理方汇报版）并原子同步写入。
+4. **视频时间码打点、逐帧截取至影像附录与直接下载**
+   - 支持 **极简打点（2 列）** 与 **完整索引表（7 列）** 切换；可直接上传/拖入任意本地 `.mp4` / `.webm` 原片，点击时间码精准跳秒播放（仅浏览器本地内存播放，不上传服务器）。
+   - 每个打点行末尾均提供 **「截帧 / 重截」** 按钮，底部支持 **「一键截取全部打点」**；截取的画面自动收录至 **「影像关键帧附录」** 卡片区（可跳秒、改图注、删/重截、下载单张 `.jpg`）。
+   - 附录顶栏支持直接 **「下载附录 PDF」**（分块防跨页裁图）与 **「下载附录 Word」**（真实内嵌 JPG 图片）。
+5. **A4 横向防截断排版、去敏导出与物理隔离预览**
+   - 含 7 列宽表时画布自动提示纵向裁切风险，一键切换 **A4 横向** 1 页完整容纳。
+   - 导出 PDF / Word 时弹出文件名核对框，自动剥离「业主白标版 / 内部推进 / 渠道专供」等内部管理标签，导出完成原地呈现配套微信开场话术。
+   - 点击 **「预览分享 → 新窗口打开隔离页」** 可体验收件人侧完全纯净的单版本只读页面。
+
+---
+
+## 三、透明说明：实际实现 / 预先生成 / 模拟部分
+
+| 类别 | 具体模块 | 说明 |
+| :--- | :--- | :--- |
+| **实际实现（实时运行）** | DeepSeek AI 多意图接口 | `/api/ai/{parse,audit,assistant,polish,status}` 由服务端托管 `DEEPSEEK_API_KEY` 实时调用（默认 `deepseek-flash`），含输入裁剪与频控保护 |
+| **实际实现（实时运行）** | 附件解析与多格式导出 | 浏览器端真实解析 `.xlsx/.xls/.csv/.txt/.md/.json`；真实生成高清中文 PDF、Word（`.docx`）、微信排版纯文本及内嵌图片的视频附录 PDF/Word |
+| **实际实现（实时运行）** | 本地视频播控与实截帧 | 上传本地 `.mp4/.webm` 后通过 `<video>` + `<canvas>` 实现真实跳秒、点位联动与逐帧 JPEG 截取（仅保存在浏览器内存） |
+| **实际实现（实时运行）** | 状态持久化与撤销栈 | Zustand `persist` 持久化项目、版本、待办、便签与外发快照；页面级 10 步撤销栈与跨项目待办联动核销实时生效 |
+| **实际实现（实时运行）** | 物理隔离只读预览 | `/workspace/[id]?preview=1&version=...` 独立渲染纯净单版本只读视图，不含编辑栏与其他内部版本信息 |
+| **预先生成（示例数据）** | 预置 3 个项目与初始历史 | `src/data/seed-projects.ts` 中的 `CT-26110`（北洄河桥梁）、`CT-26107`（湾屿理工）、`CT-26114`（砚湖大坝）种子数据及初始导出历史记录 |
+| **模拟 / 兜底部分** | 无 Key / 限流本地兜底 | 当未配置 `DEEPSEEK_API_KEY`、接口超时或触发频控时，自动切换至 `src/lib/ai/local-*-fallback.ts` 确定性规则引擎保障基本可用 |
+| **模拟 / 兜底部分** | 未挂载原片时的演示画面 | 用户尚未上传本地 `.mp4` 时，标杆项目展示内置水下 SVG 仿真帧（通用项目展示时间码信息示意卡），截帧时自动光栅化入附录供无素材体验 |
+| **模拟 / 兜底部分** | 录音转写示例正文 | 原始赛题仅给出录音文件名示例，示例数据中的录音转写全文为基于上下文还原的演示素材（UI 已显式标注） |
+
+---
+
+## 四、项目目录结构与文件分类
+
+```text
+FlowView/
+├── Documents/
+│   ├── specs/                          # 基线赛题、任务大纲、前端设计与 AI 工程规范文档
+│   │   ├── 00_原始赛题与三场景物料基线.md
+│   │   ├── 01_FlowView_整体任务大纲.md
+│   │   ├── 02_FlowView_前端设计文档.md
+│   │   ├── 03_FlowView_AI提示词与工程避坑规范.md
+│   │   └── 产品方向与三场景思路规划.md
+│   └── ADR/                            # 架构决策与工程避坑记录（ADR-001 ~ ADR-005）
+├── public/
+│   └── images/
+│       └── hero-banner-bg.jpg          # 首页横幅背景图
+├── src/
+│   ├── app/
+│   │   ├── api/ai/                     # 服务端 AI 路由（parse / audit / assistant / polish / status）
+│   │   ├── workspace/[id]/page.tsx     # 项目多视角工作台与物理隔离只读预览入口
+│   │   ├── globals.css                 # 全局设计变量与样式（避开 oklch 以兼容 PDF 导出）
+│   │   ├── icon.svg                    # 应用图标
+│   │   ├── layout.tsx                  # 根布局与字体加载
+│   │   └── page.tsx                    # 首页（侧栏时间线 + 双模式输入框 + 项目卡片 + 便签）
+│   ├── components/
+│   │   ├── assistant/                  # 右侧助手、审校、问答、规则设置、补充资料与溯源抽屉
+│   │   ├── brand/                      # FlowView 品牌 Logo
+│   │   ├── home/                       # 首页横幅、指令菜单、项目卡片、新建弹窗、历史侧栏、故事导览、便签
+│   │   ├── ui/                         # shadcn/ui 基础原子组件与滑动玻璃 Tab、AI 分阶段进度条
+│   │   └── workspace/                  # 可编辑画布、发件流转管线、视频打点与附录、表格/报价/商机块、导出弹窗
+│   ├── data/
+│   │   └── seed-projects.ts            # 三场景完整种子数据与初始导出历史
+│   ├── lib/
+│   │   ├── ai/                         # DeepSeek 客户端、意图提示词路由、频控与本地规则兜底引擎
+│   │   ├── domain/                     # 流转管线、紧急度排序、意图匹配、问题修复、角色元信息、视频默认配置
+│   │   ├── export/                     # PDF / DOCX / 视频附录 / 微信文本导出、外发去敏命名、Excel 解析
+│   │   ├── use-hydrated.ts             # Zustand SSR 水合安全钩子
+│   │   └── utils.ts                    # Tailwind 类名合并工具
+│   ├── store/
+│   │   └── useFlowViewStore.ts         # Zustand 持久化状态管理（含跨项目待办核销与快照恢复）
+│   └── types/
+│       └── flowview.ts                 # 核心泛化数据模型定义
+├── .env.local.example                  # 环境变量示例模板
+├── components.json                     # shadcn/ui 配置
+├── eslint.config.mjs                   # ESLint 配置
+├── next.config.ts                      # Next.js 配置
+├── package.json                        # 依赖与脚本
+└── tsconfig.json                       # TypeScript 配置
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+---
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 五、架构决策与工程避坑记录（ADR）
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+开发过程中的关键问题排查与技术取舍沉淀在 `Documents/ADR/`：
 
-## Learn More
+- [ADR-001](Documents/ADR/ADR-001-nextjs-scaffold-naming.md)：Next.js 脚手架初始化与目录命名约定
+- [ADR-002](Documents/ADR/ADR-002-deepseek-flash-reasoning-and-ratelimit.md)：DeepSeek Flash 推理参数适配、服务端托管 Key 与防刷限流策略
+- [ADR-003](Documents/ADR/ADR-003-hero-banner-image-503-fallback.md)：首页横幅底图加载异常与静态资源回退方案
+- [ADR-004](Documents/ADR/ADR-004-radix-scrollarea-display-table-clipping.md)：Radix `ScrollArea` 内部 `display: table` 导致的侧栏内容裁切修复
+- [ADR-005](Documents/ADR/ADR-005-sheet-scrollarea-and-portal-scroll.md)：`Sheet` 抽屉滚动与 Portal 层叠滚动隔离修复
 
-To learn more about Next.js, take a look at the following resources:
+**其他核心工程约束**：
+- **PDF 中文导出防崩溃**：`modern-screenshot` + `jsPDF` 在独立离屏纯 HEX 容器内渲染中文 HTML（规避 Tailwind v4 `oklch()` 解析崩溃），页脚采用纯 ASCII 避开 `jsPDF` 内置字体中文乱码；视频附录按页分块渲染杜绝图片跨页截断。
+- **中文 IME 输入光标安全**：表格与正文输入框保持受控轻量化并配合 `isComposing` 判断，避免中文拼音输入过程断字或跳光标。
+- **`localStorage` 配额保护**：本地视频 Blob URL 与视频附录 JPEG Data URL 严格保存在页面内存状态中，绝不写入 Zustand `persist`，杜绝 5MB 配额溢出。
+- **Word 宽表自适应**：`docx` 导出针对 ≥6 列宽表自动切换横向页面，浏览器端使用 `atob` + `Uint8Array` + `ImageRun` 真实嵌入附录截图。
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+---
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## 六、本地启动与构建
 
-## Deploy on Vercel
+```bash
+# 1. 安装依赖
+npm install
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+# 2. 复制环境变量模板（可选：留空也可通过本地兜底引擎直接体验）
+cp .env.local.example .env.local
+# 在 .env.local 中填入 DEEPSEEK_API_KEY=...（切勿提交 .env.local 至 Git）
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+# 3. 启动开发环境
+npm run dev
+# 访问 http://localhost:3000
+
+# 4. 类型检查、Lint 与生产构建
+npx tsc --noEmit && npm run lint && npm run build
+npm run start
+```
